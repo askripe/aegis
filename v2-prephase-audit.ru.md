@@ -1,6 +1,6 @@
 # Aegis v2 — журнал аудита OpenSpec
 
-**Состояние.** Последний проверенный каталог `procedure-runtime` (Y-1-1671). Следующий по плану — `migration` (Y-1-1672).
+**Состояние.** Последний проверенный каталог `migration` (Y-1-1672). Следующий по плану — `сводка аудита` (Y-1-1673).
 
 Срез для проверки — `243087a94bb497676a4d15c6a3b1da48c2d26ab0`. Справочная реализация и предыдущие тестовые срезы зафиксированы в [плане префаз](v2-prephase-plan.ru.md). Перечни ID ниже сняты из Git на базовом срезе. Ссылки на файлы ведут к текущей рабочей копии.
 
@@ -529,11 +529,19 @@
 
 ## Y-1-1672 — migration
 
-**Состояние.** Ожидает проверки.
+**Состояние.** Сверены 10 активных ID. Пробелы и границы доказательств указаны в таблице.
 
 **Область проверки из плана.** `internal/migrate`, команды migration и replay, shadow-конфигурации. Фактически поддерживаемые сценарии, исторические инструкции, обязанности provision, общие для чистого старта.
 
 **Активные ID (10).** `MIG-1`, `MIG-2`, `MIG-3`, `MIG-4`, `MIG-5`, `MIG-6`, `MIG-9`, `MIG-7`, `MIG-8`, `MIG-10`. [Спецификация](openspec/specs/migration/spec.md)
 
+**Штатный путь и границы.** Чистая установка выполняет provision на пустом состоянии. Takeover, shadow, сравнение с v1 и rollback исторического rollout относятся к операциям перехода.
+
 | Условие или сценарий | Фактическое поведение | Код или YAML | Тест, срез и граница доказательства | ID и правило OpenSpec | Статус | Последствие и каталог-владелец |
 |---|---|---|---|---|---|---|
+| Существующие данные и inventory перед rollout | Для миграции доступны инвентаризация и проверка существующего состояния. Fresh provision создаёт чистую инфраструктуру и не нуждается в экспорте v1, старых consumers или state replay. | [internal/migrate/inventory.go](internal/migrate/inventory.go) · [internal/migrate/provision.go](internal/migrate/provision.go) · [docs/v2/clean-install.md](docs/v2/clean-install.md) · [cmd/aegis/v2_provision_test.go](cmd/aegis/v2_provision_test.go) | TestMIG1_DataStaysInPlace, TestMIG2_InventoryBeforeCutover, TestMIG3_RolloutOrder, TestV2ProvisionFromStoresWithoutConsumers. | `MIG-1`, `MIG-2`, `MIG-3` | Условный режим или legacy | Различия в порядке действий сохранить в migration и clean-install. Общие store/consumer контракты нужны v2. |
+| Shadow host и копии состояния | Есть seed shadow, wiring отдельного host и префиксы subjects; операции использовали бы shadow stores. | [internal/migrate/shadow.go](internal/migrate/shadow.go) · [deploy/shadow/kustomization.yaml](deploy/shadow/kustomization.yaml) · [internal/host](internal/host) | TestMigrationSeedShadowValidationAndRecovery, TestHST9ShadowSubjectRewriting. Локальная конфигурация и автоматические тесты. | `MIG-4` | Условный режим или legacy | Shadow — опциональный эксплуатационный профиль. |
+| Equivalence с v1 под нагрузкой и контролируемый rollout | Срез содержит локальный сценарий чистого v2. Его результат не демонстрирует сравнение одинакового корпуса v1/v2 на трёх ingress или проверку реального production после cutover. | [cmd/aegis/v2_clean_workflow_test.go](cmd/aegis/v2_clean_workflow_test.go) · [openspec/specs/migration/spec.md](openspec/specs/migration/spec.md) | TestV2CleanInstallWorkflow и прежние локальные результаты. Подтверждение заявленных миграционных сценариев для этого среза отсутствует. | `MIG-5`, `MIG-9` | Не подтверждено | Требования относятся к миграции; для чистой установки эту проверку не использовать как её критерий. |
+| Consumer на F+1 и обработка сообщения старой формы | Takeover обеспечивает позицию F+1 на прежнем subject. Linking проверяет schema_version=2 и новые поля. В тесте F+1 событие строится v2 helper `testAlert`, что не подтверждает обработку Alert старого формата. | [internal/migrate/takeover.go](internal/migrate/takeover.go) · [internal/migrate/mig6_test.go](internal/migrate/mig6_test.go) · [procedures/processes/link.yaml](procedures/processes/link.yaml) | TestMIG6_ConsumerCutover, TestMIG6TakeoverCommand; сравнение с v1 описано в MOD-15 и сверено в module-contracts. | `MIG-6` | Расходится | Перенос границы sequence и семантическая обработка исторического сообщения — разные гарантии. Расхождение ограничено путём миграции. |
+| Очистка после выдержки и ручной rollback/replay | Replay имеет инструменты поиска и передачи данных. Closure replay переносит тело старого сообщения, поэтому отсутствие валидного changed_at нельзя исправить заданием replay ID. Cleanup и switch сервиса требуют оператора. | [internal/migrate/replay.go](internal/migrate/replay.go) · [internal/migrate/replay_test.go](internal/migrate/replay_test.go) · [openspec/specs/migration/spec.md](openspec/specs/migration/spec.md) | TestMIG8_ReplayHooksPostsUnconsumedHooksToV1Routes, TestMIG8_ReplayLinksPublishesOneEventPerUnticketedOpenLink, TestMIG6_MIG8_ReplayClosureRepublishesV1MessagesAsStateHooks. Live миграция не выполнялась. | `MIG-7`, `MIG-8` | Условный режим или legacy | Ручной порядок и условие changed_at уже оговорены в MIG-6/MIG-8. Чистый профиль этот набор команд не использует. |
+| Изменение definitions/settings | Definitions подхватываются при рестарте host; skew регистрируется при совместной работе разных ревизий. | [internal/host/service.go](internal/host/service.go) · [internal/registry/register.go](internal/registry/register.go) | TestHST4DefinitionSetAndRolloutSkew. Сверка фактических ревизий, без production действий. | `MIG-10` | Совпадает | Указание на рестарт применимо и для чистой установки. |

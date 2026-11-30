@@ -290,8 +290,7 @@ func (p *Processor) waitingInput(ctx context.Context, cmd effector.Command, numD
 		threshold := time.Duration(*p.manifest.Limits.Rate.WaitSignalAfterMS) * time.Millisecond
 		input.OperationWaitSignalAfter = &threshold
 	}
-	// RLM-9 queued_ahead from the operation's consumer, read at most 5 s
-	// before; the limiter drops an older value (owner's answer E-70, P-143).
+	// RLM-9 bounds the age of queued_ahead metadata to five seconds.
 	if depth := p.effector.cfg.QueueDepth; depth != nil {
 		if ahead, at, ok := depth(ctx, p.op, inConsumer); ok {
 			input.QueuedAhead = &ahead

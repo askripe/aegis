@@ -80,11 +80,8 @@ type Config struct {
 	// LimiterMetrics receives the metric inputs of the limiter built from Rate
 	// when Limiter is nil (RLM-11); nil = local inputs only.
 	LimiterMetrics *limiter.Metrics
-	// QueueDepth answers queued_ahead of an operation's waiting signals (RLM-9)
-	// and the time of the consumer read it comes from; ok false gives null.
-	// inConsumer is false on the recheck path, whose command is not a delivery
-	// of the operation's durable, so the command itself is not subtracted
-	// (owner's answer E-70 to F-1043, P-143). Nil = queued_ahead null.
+	// QueueDepth returns the RLM-9 estimate and observation time. An unavailable reading becomes
+	// null; an EFC-19 recheck is not subtracted from the operation durable's count.
 	QueueDepth func(ctx context.Context, op string, inConsumer bool) (ahead int, at time.Time, ok bool)
 }
 

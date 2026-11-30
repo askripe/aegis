@@ -170,9 +170,8 @@ func grafanaWaitingInput(ctx context.Context, target *grafanaTarget, name string
 		threshold := time.Duration(*operation.Limits.Rate.WaitSignalAfterMS) * time.Millisecond
 		input.OperationWaitSignalAfter = &threshold
 	}
-	// RLM-9 queued_ahead from the operation's consumer, read at most 5 s
-	// before (owner's answer E-70 to F-1043, P-143); every Grafana-family
-	// command is a delivery of the operation's own durable.
+	// RLM-9 estimates queued_ahead from the operation's own durable using consumer information at
+	// most five seconds old.
 	if ahead, at, ok := target.depth.Ahead(ctx, name, true); ok {
 		input.QueuedAhead = &ahead
 		input.QueuedAt = at

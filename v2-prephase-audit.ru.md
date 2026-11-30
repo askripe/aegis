@@ -1,6 +1,6 @@
 # Aegis v2 — журнал аудита OpenSpec
 
-**Состояние.** Последний проверенный каталог `reverse-channel` (Y-1-1654). Следующий по плану — `commands` (Y-1-1655).
+**Состояние.** Последний проверенный каталог `commands` (Y-1-1655). Следующий по плану — `reconciliation` (Y-1-1656).
 
 Срез для проверки — `243087a94bb497676a4d15c6a3b1da48c2d26ab0`. Справочная реализация и предыдущие тестовые срезы зафиксированы в [плане префаз](v2-prephase-plan.ru.md). Перечни ID ниже сняты из Git на базовом срезе. Ссылки на файлы ведут к текущей рабочей копии.
 
@@ -201,14 +201,23 @@
 
 ## Y-1-1655 — commands
 
-**Состояние.** Ожидает проверки.
+**Состояние.** Сверены 20 активных ID. Пробелы и границы доказательств указаны в таблице.
 
 **Область проверки из плана.** `procedures/processes/command.yaml`. Приём и идентичность комментария, права, парсинг, каждый глагол, ответы, close/relink и частичный сбой групповой операции.
 
 **Активные ID (20).** `CMD-1`, `CMD-2`, `CMD-3`, `CMD-4`, `CMD-5`, `CMD-6`, `CMD-7`, `CMD-8`, `CMD-9`, `CMD-10`, `CMD-11`, `CMD-12`, `CMD-13`, `CMD-14`, `CMD-15`, `CMD-16`, `CMD-17`, `CMD-18`, `CMD-19`, `CMD-20`. [Спецификация](openspec/specs/commands/spec.md)
 
+**Штатный путь и границы.** Comment subject normal/shadow и root command из поставляемого CEL. Внутренние link writes выполняет group runtime, replies пишет YouTrack effector. Тестовые доказательства из полного локального 932026b.
+
 | Условие или сценарий | Фактическое поведение | Код или YAML | Тест, срез и граница доказательства | ID и правило OpenSpec | Статус | Последствие и каталог-владелец |
 |---|---|---|---|---|---|---|
+| Старт, повтор comment_id или исправление текста после первого получения | Ключ yt:<comment_id>. Повтор в retained состоянии блокируется runtime, устаревшие входы отсеиваются по original created_ms; отдельного события edit нет. | [procedures/processes/command.yaml](procedures/processes/command.yaml) · [internal/effectrt/engine.go](internal/effectrt/engine.go) | TestCMD01_ProcessType, TestCMD02_DedupBySourceID и TestCMD02_AdmissionOrder на shipped CEL. | `CMD-1`, `CMD-2`, `CMD-20` | Совпадает | Исправление команды требует нового comment ID. |
+| Собственный ответ, цитата, неверный префикс или аргументы | Own login или точный последний marker отсекается. Парсится первая строка. Допустимы help, status, refresh, snooze, unsnooze, check, recreate, close, relink. Ошибки грамматики и аргумента не дают ответа. | [procedures/processes/command.yaml](procedures/processes/command.yaml) · [internal/modules/command/settings.go](internal/modules/command/settings.go) | TestCMD03_OwnOutputMarkerIsExactAndLast, TestCMD04_StrictGrammar, TestCMD05_VerbArgumentRules, TestCMD3OwnLoginFallbackFromManifest. | `CMD-3`, `CMD-4`, `CMD-5` | Совпадает | Аргументы snooze/check/relink проверяются по отдельным правилам. |
+| Актор запрещён, сторонний ticket или команда без текущего link | Allowlist загружается по verb. Issue берётся из комментария. store.get проверяет index и текущие ссылки, status/refresh могут проверять enrich; Telegram запуска нет. | [procedures/processes/command.yaml](procedures/processes/command.yaml) · [procedures/settings/commands.yaml](procedures/settings/commands.yaml) | TestCMD06_ShippedAndConfiguredAllowlists, TestCMD07_TicketBinding, TestCMD08_LinkRecordShapes, TestCMD13_TelegramOutOfChange, TestCMD15HostAllowListsAtLoad. | `CMD-6`, `CMD-7`, `CMD-8`, `CMD-13`, `CMD-15` | Совпадает | Help и check all имеют явно заданные исключения из проверки ticket. |
+| Принята команда диспетчеризации или check force | Pending signals используют ключ нужного process, unsnooze шлёт until 0. Check формирует report/force с reply_to и стабильным rcnreq ID. Bounds выполняются в принимающих модулях. | [procedures/processes/command.yaml](procedures/processes/command.yaml) · [procedures/processes/reconcile_gate.yaml](procedures/processes/reconcile_gate.yaml) | TestCMD09_DispatchIdentities, TestCMD09_SnoozeDurationBounds, TestCMD12_CostBoundedByTarget, TestCMD19_CheckAndForce. | `CMD-9`, `CMD-12`, `CMD-19` | Совпадает | Ответ об отправке команды не равен завершению целевого процесса. |
+| Reply ожидает limiter либо завершается отказом | Прямой youtrack.comment с marker v2:command:<id>, отдельный slot. Waiting обновляет метаданные, срок сохраняется, сбой reply не откатывает dispatch. Outcomes пишет host. | [procedures/processes/command.yaml](procedures/processes/command.yaml) · [internal/effectrt/engine.go](internal/effectrt/engine.go) | TestCMD10_ReplyCallShape, TestCMD11_WaitingReaction и TestCMD14_AuditRecords. | `CMD-10`, `CMD-11`, `CMD-14` | Совпадает | Check делегирует отправку итогового сообщения reconcile. |
+| Close/relink нескольким links, успешный или неудачный write step | Группа меняет links, выполняет YouTrack write последним через effector, при сбое компенсирует. После committed синтетический callback с cmdclose использует время внешней записи. | [procedures/processes/command.yaml](procedures/processes/command.yaml) · [procedures/processes/link.yaml](procedures/processes/link.yaml) | TestCMD16_CloseVerb, TestCMD17_RelinkVerb, TestCMD18_ClosureTriggerFromCommands, TestCMD18_ChangedAtIsTheWriteResolutionTime. | `CMD-16`, `CMD-17`, `CMD-18` | Совпадает | Порядок commit, outbox и callback подтверждён для проверенных переходов. |
+| Группа committed, но финальное событие без changed_at | Dispatch ответа продолжается, synthetic closure trigger отсутствует. | [procedures/processes/command.yaml](procedures/processes/command.yaml) | TestCMD18_CommitWithoutResolutionTimeDeclinesTrigger закрепляет отсутствие callback. | `CMD-18` | Описано неполно | Нужно закрепить ветку пропуска и условия появления changed_at. Владелец commands, отсылка из ingress ING-10. |
 
 ## Y-1-1656 — reconciliation
 

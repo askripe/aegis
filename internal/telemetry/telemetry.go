@@ -19,10 +19,8 @@ import (
 )
 
 const (
-	// E-24 / F-15 (amendment P-20): the processor keeps the OTel SDK default
-	// limits (OTEL_BSP_*): a queue of 2048 spans, batches of up to 512 spans,
-	// a 5 s batch delay and a 30 s export timeout; the numbers are not
-	// configurable (IF-18 does not grow).
+	// The OBS-2 exporter uses fixed queue, batch and timeout limits matching the OpenTelemetry SDK
+	// defaults.
 	DefaultQueueSize     = 2048
 	DefaultBatchSize     = 512
 	DefaultBatchDelay    = 5 * time.Second

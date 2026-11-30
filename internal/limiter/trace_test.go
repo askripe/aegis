@@ -10,9 +10,8 @@ import (
 	"go.opentelemetry.io/otel/trace"
 )
 
-// TestOBS6LimiterAcquireSpanExported proves token acquisition runs inside one
-// limiter.acquire INTERNAL span of the target (F-81) carrying the closed OBS-6
-// attribute set, with the refusal reason as the outcome of a denied request.
+// TestOBS6LimiterAcquireSpanExported checks the OBS-6 limiter.acquire span and its bounded target
+// attributes.
 func TestOBS6LimiterAcquireSpanExported(t *testing.T) {
 	rate := newMemoryStore(nil)
 	clock := newFakeClock()

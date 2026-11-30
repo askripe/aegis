@@ -13,11 +13,8 @@ import (
 	"go.opentelemetry.io/otel/trace"
 )
 
-// TestOBS7HostHandlingContextCarriesTrace proves the F-84 fix: the host's
-// handling context restores the delivery's W3C trace into an OpenTelemetry
-// span context beside the bus trace value, so every host log record of the
-// handling carries trace_id and span_id (OBS-7) also without a telemetry
-// runtime (OBS-2), while the bus trace value stays unchanged.
+// TestOBS7HostHandlingContextCarriesTrace checks OBS-4 and OBS-7: a delivery restores its trace
+// context for host logs.
 func TestOBS7HostHandlingContextCarriesTrace(t *testing.T) {
 	delivery := bus.NewTraceContext(bus.TraceContext{})
 	ctx := hostHandlingContext(context.Background(), delivery)

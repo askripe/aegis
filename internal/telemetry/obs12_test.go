@@ -258,11 +258,8 @@ func TestOBS2DisabledOrFailingExporterIsNoOp(t *testing.T) {
 	})
 }
 
-// TestOBS2SDKDefaultLimits pins the processor numbers of E-24 / F-15
-// (amendment P-20): the OTel SDK defaults OTEL_BSP_* — queue 2048 spans, batch
-// up to 512, batch delay 5 s, export timeout 30 s — are constants, not
-// configuration, and a span that does not fit the queue is dropped and counted
-// in aegis_trace_spans_dropped_total.
+// TestOBS2SDKDefaultLimits checks the asynchronous exporter limits supporting OBS-2. The queue
+// holds 2048 spans; batch size, delay and export timeout follow the SDK defaults.
 func TestOBS2SDKDefaultLimits(t *testing.T) {
 	if DefaultQueueSize != 2048 || DefaultBatchSize != 512 {
 		t.Fatalf("queue/batch limits = %d/%d, want 2048/512", DefaultQueueSize, DefaultBatchSize)

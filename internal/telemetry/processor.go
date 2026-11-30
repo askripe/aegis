@@ -59,11 +59,8 @@ func (p *asyncProcessor) OnEnd(span sdktrace.ReadOnlySpan) {
 func (p *asyncProcessor) run() {
 	defer close(p.workerDone)
 	for {
-		// E-24 / F-15 (amendment P-20): a batch waits up to the 5 s OTel SDK
-		// batch delay for more spans and never exceeds the 512-span batch
-		// limit. ForceFlush keeps flushSeq moving until its spans are
-		// exported; the worker drains the queue at once when it sees the
-		// counter change, which closes the wake race without a channel.
+		// The batch worker enforces the delay and size limits of the bounded asynchronous exporter in
+		// OBS-2. Flush drains queued spans without waiting for a full batch.
 		batch := []sdktrace.ReadOnlySpan{}
 		batchFlushSeq := p.flushSeq.Load()
 		deadline := time.NewTimer(DefaultBatchDelay)

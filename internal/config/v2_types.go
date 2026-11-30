@@ -134,15 +134,12 @@ type HostConfig struct {
 	// Defaults are ten minutes and three failures.
 	GroupStepWait  time.Duration
 	GroupHaltAfter int
-	// AllowedStates and AllowedLinkTypes are the host copies of the YouTrack
-	// effector lists (IF-18 as amended by P-46, owner answer E-35, F-536): the
-	// host checks settings/commands.yaml against them at load (CMD-15).
+	// AllowedStates and AllowedLinkTypes are the host-side lists CMD-15 uses to validate command
+	// settings at startup (IF-18).
 	AllowedStates    []string
 	AllowedLinkTypes []string
-	// GrafanaBaseURL and GrafanaDatasources are the host copy of the base
-	// datasources of the Grafana effectors, without the token (owner answer
-	// E-41, S-74): the host checks enrichment settings and variables modules
-	// against them.
+	// GrafanaBaseURL and GrafanaDatasources hold the IF-18 host-side metadata used by ENR-23
+	// settings validation. Upstream credentials belong to the effector.
 	GrafanaBaseURL     string
 	GrafanaDatasources map[string]string
 }
@@ -175,10 +172,8 @@ type YouTrackConfig struct {
 	WritableFields   []string
 	AllowedStates    []string
 	AllowedLinkTypes []string
-	// GrafanaBaseURL and GrafanaDatasources are the host copy of the base
-	// datasources of the Grafana effectors, without the token (owner answer
-	// E-41, S-74): the host checks enrichment settings and variables modules
-	// against them.
+	// GrafanaBaseURL and GrafanaDatasources are the credential-free host copy used by IF-18 and
+	// ENR-23 validation.
 	GrafanaBaseURL     string
 	GrafanaDatasources map[string]string
 	AllowedTags        []string

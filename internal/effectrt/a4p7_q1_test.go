@@ -11,11 +11,8 @@ import (
 	"github.com/nats-io/nats.go"
 )
 
-// TestF1148ProcessMessageWithoutMetadataTerminated checks P-153
-// (owner answer E-72 (a') to blocker F-1146, D-233) for a host process consumer: a
-// delivery whose metadata does not parse is terminated once, never handed
-// back, and one ERROR `consumer message without metadata` names the consumer
-// and the subject.
+// TestF1148ProcessMessageWithoutMetadataTerminated checks IF-24: invalid delivery metadata causes
+// one terminal attempt and no handler invocation.
 func TestF1148ProcessMessageWithoutMetadataTerminated(t *testing.T) {
 	m := newMeteredEngine(t, rootYAML(`  start: '{"state":"idle"}'`), nil, nil)
 	var out bytes.Buffer

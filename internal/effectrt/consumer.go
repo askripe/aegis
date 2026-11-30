@@ -205,10 +205,8 @@ func RunNamedProcessConsumer(ctx context.Context, consumer jetstream.Consumer, e
 				return err
 			}
 			engine.logger.Debug("process fetch ended", "type", engine.def.Name, "reason", err.Error())
-			// P-151 (owner answer E-72 (a) to blocker F-1141, D-231): a
-			// transient pull failure is retried after 100 ms, as the core
-			// and effector loops do, so the loop does not spin while
-			// JetStream does not answer.
+			// IF-24 handles a transient pull failure without stopping the consumer. The retry delay
+			// prevents a tight loop.
 			select {
 			case <-ctx.Done():
 				return context.Cause(ctx)
@@ -224,11 +222,8 @@ func RunNamedProcessConsumer(ctx context.Context, consumer jetstream.Consumer, e
 func settleProcessMessage(ctx context.Context, engine *Engine, consumer string, msg jetstream.Msg, subject func(string) (string, error)) {
 	metadata, err := msg.Metadata()
 	if err != nil {
-		// P-153 (owner answer E-72 (a') to blocker F-1146, D-233): the
-		// delivery is logged and its termination is tried instead of a Nak.
-		// It has no JetStream acknowledgement subject, so the Term may not
-		// reach the server; the delivery may then come back after AckWait,
-		// up to MaxDeliver (20), and is logged on every delivery.
+		// Under IF-24 invalid metadata results in a structured log and a terminal attempt. A failed
+		// settlement can leave the delivery eligible for redelivery.
 		if msg.Term() == nil {
 			engine.metrics.Consumed(consumer, "term")
 		}
@@ -335,6 +330,5 @@ const hookAtHeader = "Aegis-Hook-At"
 // hookSourceHeader carries the source of the accepted hook (OBS-9, D-24).
 const hookSourceHeader = "Aegis-Hook-Source"
 
-// processPullRetry is the pause after a transient pull failure of a process
-// consumer (P-151, owner answer E-72 (a) to blocker F-1141, D-231).
+// processPullRetry bounds retry frequency after a transient process pull failure under IF-24.
 const processPullRetry = 100 * time.Millisecond

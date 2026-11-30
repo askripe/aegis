@@ -5,9 +5,8 @@ import (
 	"testing"
 )
 
-// TestE41HostGrafanaCopy covers the host copy of the base Grafana datasources
-// (owner answer E-41, S-74): read without a token, aliases limited like the
-// effector's, invalid uids refused.
+// TestE41HostGrafanaCopy checks the IF-18 host-side Grafana settings without a token, including
+// alias and UID validation.
 func TestE41HostGrafanaCopy(t *testing.T) {
 	env := map[string]string{"NATS_PASSWORD": "invented-test-password"}
 	text := v2YAML + "grafana:\n  base_url: https://grafana.example\n  datasources:\n    vm: {uid: victoria-metrics}\n    loki: {uid: loki}\n"

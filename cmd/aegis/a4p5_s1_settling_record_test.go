@@ -11,10 +11,8 @@ import (
 
 const settlingRecord = "roles settling after the drain"
 
-// requireSettlingRecord asserts that the process log holds exactly want INFO
-// records «roles settling after the drain» with no attributes, each written
-// after the «stopping» record (F-1134, P-157, owner answer E-73 to blocker
-// F-1133, D-229).
+// requireSettlingRecord checks the local process log emitted while IF-21 post-drain settlement is
+// outstanding.
 func requireSettlingRecord(t *testing.T, sink *lockedBuffer, want int) {
 	t.Helper()
 	count, stopping := 0, false
@@ -44,10 +42,8 @@ func requireSettlingRecord(t *testing.T, sink *lockedBuffer, want int) {
 	}
 }
 
-// TestF1134NoSettlingRecordWhenRolesReturnWithinTheDrain is the negative side
-// of F-1134 (P-157, owner answer E-73 to blocker F-1133, D-229): the record is written
-// only when the stop context ended before every role Stop returned; a role
-// that returns within the drain leaves no such record.
+// TestF1134NoSettlingRecordWhenRolesReturnWithinTheDrain checks the IF-21 normal shutdown path:
+// stopping within the drain does not emit a post-drain settling record.
 func TestF1134NoSettlingRecordWhenRolesReturnWithinTheDrain(t *testing.T) {
 	sink := &lockedBuffer{}
 	role := &quickStopRole{}

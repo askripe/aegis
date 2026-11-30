@@ -10,11 +10,8 @@ import (
 	"github.com/nats-io/nats.go/jetstream"
 )
 
-// TestV2AdministrativeOpenSkipsStageConsumer pins the F-38 behaviour: an
-// administrative host open that sets SkipStageConsumer checks the stores
-// without requiring stage-ingest, so aegis provision reaches migrate.Provision
-// on the MIG-3 step 5 state (every store present, no consumer). A check-only
-// open without the flag keeps requiring the consumer.
+// TestV2AdministrativeOpenSkipsStageConsumer checks IF-15: administrative startup checks stores
+// before provision creates stage-ingest.
 func TestV2AdministrativeOpenSkipsStageConsumer(t *testing.T) {
 	c, s, _ := openV2Test(t, RoleHost, nil)
 	if err := s.DeleteConsumer("AEGIS", DefaultStageConsumer); err != nil {
@@ -53,10 +50,8 @@ func TestV2AdministrativeOpenSkipsStageConsumer(t *testing.T) {
 	}
 }
 
-// TestV2IngressDedupWindowMustEqualStreamDuplicateWindow pins the D-30/F-94
-// decision: on the ingress role path the stream duplicate window must equal
-// ingress.dedup_window exactly, and the start failure names both values
-// (ING-5, ING-12).
+// TestV2IngressDedupWindowMustEqualStreamDuplicateWindow checks ING-5 and IF-14. Either direction
+// of mismatch rejects ingress startup.
 func TestV2IngressDedupWindowMustEqualStreamDuplicateWindow(t *testing.T) {
 	t.Run("stream_window_above_dedup_window_fails", func(t *testing.T) {
 		_, _, cfg := prepareIngress(t, func(_ *Config, sc *jetstream.StreamConfig) {

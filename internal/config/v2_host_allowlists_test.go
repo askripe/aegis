@@ -6,10 +6,8 @@ import (
 	"testing"
 )
 
-// TestV2HostYouTrackAllowLists covers IF-18 as amended by P-46 (owner answer
-// E-35, F-536 option (a)): the host reads youtrack.allowed_states and
-// youtrack.allowed_link_types with the effector defaults, takes configured
-// lists as given, and rejects invalid entries at load.
+// TestV2HostYouTrackAllowLists checks CMD-15 validation and the credential-free role
+// configuration of IF-18.
 func TestV2HostYouTrackAllowLists(t *testing.T) {
 	t.Run("defaults", func(t *testing.T) {
 		c := mustLoadV2(t, v2YAML, []Role{RoleHost}, map[string]string{"NATS_PASSWORD": "invented-test-password"})

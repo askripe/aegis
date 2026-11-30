@@ -200,8 +200,8 @@ func TestHostConfigurationHasNoExternalCredentials(t *testing.T) {
 	assertDuration(t, mustString(t, registry, "load_grace"), time.Minute)
 	assertDuration(t, mustString(t, config, "outbox", "orphan_after"), 15*time.Minute)
 
-	// IF-18 as amended by P-46 (owner answer E-35, F-536): the host carries
-	// only the two YouTrack allow lists of CMD-15, no other youtrack key.
+	// IF-18 and CMD-15 scope the host configuration to YouTrack state and link-type allowlists
+	// without credentials.
 	assertExactKeys(t, mustMap(t, config, "youtrack"), []string{"allowed_states", "allowed_link_types"})
 	// E-41: the host carries a copy of the base Grafana datasources and base
 	// URL, never a Grafana token.
@@ -691,11 +691,8 @@ func pathpkgBase(filename string) string {
 	return path.Base(filename)
 }
 
-// TestHostAndYouTrackEffectorAllowListsEqual pins the second deploy test of
-// the owner's answer E-35 (F-536 option (a), amendment P-46): the host's
-// youtrack.allowed_states and youtrack.allowed_link_types equal the YouTrack
-// effector's lists, so CMD-15's load check and the effector's write check use
-// one set of values.
+// TestHostAndYouTrackEffectorAllowListsEqual checks that the CMD-15 host validation and YTE-20
+// effector writes use the same allowlists.
 func TestHostAndYouTrackEffectorAllowListsEqual(t *testing.T) {
 	catalog := loadCatalog(t)
 	host := mustMap(t, catalog.configs["host"], "youtrack")

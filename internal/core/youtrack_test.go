@@ -112,9 +112,8 @@ func TestYouTrackRouting(t *testing.T) {
 	}
 }
 
-// TestYouTrackStartStop verifies shared startup readiness and graceful reverse
-// listener shutdown without reverse-specific configuration.
-// See openspec/specs/process-lifecycle/spec.md, IF-15, RV-6 and RV-25.
+// TestYouTrackStartStop verifies the legacy ordered HTTP route and shared lifecycle. PRC-18
+// scopes HTTP procedures to the legacy path; IF-21 governs graceful stop.
 func TestYouTrackStartStop(t *testing.T) {
 	s := testnats.Start(t)
 	yt := testyt.Start(t)

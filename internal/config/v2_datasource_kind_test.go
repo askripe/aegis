@@ -8,17 +8,8 @@ import (
 	"github.com/askripe/aegis/internal/effectors/primitive"
 )
 
-// TestIF20DatasourceKindKeyIsNotPartOfTheContract pins IF-20's scenario
-// "Datasource kind key is not part of the contract": with
-// grafana.datasources.vm.uid set, a grafana.datasources.vm.type: metrics key and
-// a preflight logs_selector key (both at effectors.preflight, as the scenario
-// writes it, and at the v2 effector's top-level preflight block) are ignored as
-// unknown keys, so the loaded effector configuration equals the one loaded
-// without them, and the kind of alias vm is derived only from the templates
-// registered for it (PRIM-24 registration, PRIM-20 probe usage through
-// TemplateRegistry.DatasourceKinds, the map Preflight.runGrafana probes).
-// Additional datasources with a type live in a variables module, not in the
-// effector configuration (owner answer E-41).
+// TestIF20DatasourceKindKeyIsNotPartOfTheContract verifies the IF-18 role configuration boundary.
+// The configured UID determines the datasource; unrecognized keys are ignored.
 func TestIF20DatasourceKindKeyIsNotPartOfTheContract(t *testing.T) {
 	env := map[string]string{PasswordEnv: "test-nats-password", GrafanaTokenEnv: "invented-test-token"}
 	roles := []Role{EffectorRole("grafana")}

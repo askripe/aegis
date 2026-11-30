@@ -236,8 +236,8 @@ func (s *coreTargetService) startConsumer(parent context.Context, spec effector.
 		for ctx.Err() == nil {
 			deliveries, err := source.Receive(ctx, spec.Concurrency)
 			if err == nil && len(deliveries) > 0 {
-				// As the procedure loop does after a message (loop.go);
-				// P-150, owner answer E-72 (a) to blocker F-1045 (D-205).
+				// Under IF-24, processing a valid delivery resets the throttle for logging repeated pull
+				// errors.
 				pullErrors.reset()
 			}
 			// PRIM-13 (F-1140): the deliveries a fetch returned together with an

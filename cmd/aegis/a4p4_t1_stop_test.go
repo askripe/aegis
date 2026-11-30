@@ -41,9 +41,8 @@ func TestF1126ProcessWaitsForTheEffectorSettlement(t *testing.T) {
 			atClose.ran = true
 		})
 	}
-	// Closers run in reverse order: record runs before every role closer.
-	// F-1134 (P-157, owner answer E-73 to blocker F-1133, D-229): the process log
-	// goes to a buffer, so the record written after the drain is checked.
+	// Closers run in reverse order. The IF-21 ordering check records process shutdown before
+	// checking the individual role closers.
 	sink := &lockedBuffer{}
 	process := newRoleProcess(roleProcessOptions{
 		Roles: []roleService{rig.role}, Closers: append(append([]func(){}, closers...), record),
@@ -108,12 +107,8 @@ func (r *postDrainRole) Stop(ctx context.Context) error {
 	return context.Cause(ctx)
 }
 
-// TestF1128ProcessWaitsForTheHostPostDrainSteps proves the process side of
-// F-1128 (P-156, owner answer E-73 to blocker F-1127, D-228): when a role's Stop
-// keeps working after the stop context ended (the host's pending flush,
-// lease release and registry deletion on its post-drain grace), the process
-// runs its closers, which close the NATS connections, only after that Stop
-// returned.
+// TestF1128ProcessWaitsForTheHostPostDrainSteps checks IF-21 and HST-6. Process closers wait for
+// the bounded host cleanup even when the initial drain context expired.
 func TestF1128ProcessWaitsForTheHostPostDrainSteps(t *testing.T) {
 	role := &postDrainRole{work: 400 * time.Millisecond}
 	var finishedAtClose atomic.Bool

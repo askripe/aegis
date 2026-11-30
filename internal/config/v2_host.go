@@ -211,9 +211,8 @@ func (c *HostConfig) loadShadowBuckets(root *yaml.Node) error {
 	return nil
 }
 
-// loadGrafanaCopy reads the optional host copy of grafana.base_url and
-// grafana.datasources.<alias>.uid (owner answer E-41). The host never reads a
-// Grafana token.
+// loadGrafanaCopy reads the IF-18 host-side configuration for the Grafana base URL and alias
+// UIDs. It does not read a Grafana token.
 func (h *HostConfig) loadGrafanaCopy(root *yaml.Node) error {
 	h.GrafanaDatasources = make(map[string]string)
 	base, present, err := scalarAt(root, "grafana", "base_url")

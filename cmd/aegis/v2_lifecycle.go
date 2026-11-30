@@ -284,13 +284,8 @@ func (p *roleProcess) stopRoles(ctx context.Context, roles []roleService) {
 		return
 	case <-ctx.Done():
 	}
-	// F-1126 and F-1128 (EFC-16 and HST-6 as amended by P-155 and P-156,
-	// owner answer E-73 to blockers F-1125 and F-1127): the stop context has
-	// ended, but every role still bounds its own work after the drain (the
-	// effector role its settlement and deregistration grace, the host its
-	// post-drain grace); the process waits for them so the connections are
-	// closed only after they returned. The record is P-157 (owner answer E-73
-	// to blocker F-1133).
+	// IF-21 waits for each role to finish its bounded post-drain work before closing connections.
+	// HST-6 defines host cleanup and EFC-16 defines effector settlement and deregistration.
 	p.logger.Info("roles settling after the drain")
 	<-done
 }

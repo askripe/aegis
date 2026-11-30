@@ -211,12 +211,9 @@ func (h *recordingHandler) pullFailures() map[string]int {
 	return counts
 }
 
-// TestF1144EffectorPullFailureRateLimited checks P-152 (owner answer E-72
-// (a) to blocker F-1143, D-232) on the production youtrack effector role: while
-// every pull fails with the same error, each operation consumer logs WARN
-// `effector consumer pull failed` with its `consumer` once, not on every
-// 100 ms retry; a changed error and the first failure after a pull
-// that returned a delivery are logged at once (F-1149).
+// TestF1144EffectorPullFailureRateLimited checks IF-24 and IF-22 logging on the effector path:
+// repeated transient pull errors are throttled, while a changed error or the first after a
+// successful pull is recorded immediately.
 func TestF1144EffectorPullFailureRateLimited(t *testing.T) {
 	_, failAll := installFaultyConsumers(t)
 	syntheticPullError.Store("")

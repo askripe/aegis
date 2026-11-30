@@ -36,10 +36,8 @@ func (c *noResponderConsumer) Fetch(int, ...jetstream.FetchOpt) (jetstream.Messa
 	return failingBatch{messages: messages, err: nats.ErrNoResponders}, nil
 }
 
-// TestF1142ProcessConsumerPausesAfterTransientPullFailure checks P-151
-// (owner answer E-72 (a) to blocker F-1141, D-231): after a transient pull
-// failure the process consumer waits 100 ms before the next fetch, so it does
-// not spin while JetStream does not answer.
+// TestF1142ProcessConsumerPausesAfterTransientPullFailure checks the IF-24 pull loop boundary: a
+// 100 ms delay between transient failures avoids spinning.
 func TestF1142ProcessConsumerPausesAfterTransientPullFailure(t *testing.T) {
 	server := testnats.Start(t)
 	nc, err := nats.Connect(server.URL(), nats.UserInfo(testnats.User, testnats.Password))

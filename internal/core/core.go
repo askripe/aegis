@@ -141,10 +141,8 @@ func Run(ctx context.Context, cfg config.Config, opts Options) error {
 		}
 		conn.Close()
 	}
-	// Build the procedure runner without a YouTrack reachability check; startup
-	// validates only the configured URL form.
-	// See openspec/specs/ticketing/spec.md, YT-18.
-	// See openspec/specs/process-lifecycle/spec.md, RV-25.
+	// The legacy ordered core constructs its YouTrack adapter for PRC-15 without the v2 effector
+	// preflight of PRIM-20.
 	records := conn.Records()
 	if opts.WrapRecords != nil {
 		records = opts.WrapRecords(records)

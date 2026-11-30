@@ -635,9 +635,8 @@ func (r *effectorRole) startConsumer(parent context.Context, operation string, s
 // consumer is marked with its target, operation and start, so that upstream
 // calls and the final result are attributed to it (OBS-9).
 func (r *effectorRole) consumeLoop(ctx context.Context, source *jetStreamSource, handle deliveryHandler, target, operation string) {
-	// IF-22 as amended by P-152 (owner answer E-72 (a) to blocker F-1143,
-	// D-232): the WARN of a transient pull failure follows the rule of P-114
-	// and P-150 per consumer.
+	// IF-24 structures pull failure reporting. A transient pull error is logged at a bounded rate
+	// per consumer; IF-22 covers terminal role failures.
 	pullErrors := pullErrorLimiter{interval: natsx.PullErrorInterval, now: time.Now}
 	for ctx.Err() == nil {
 		if !r.agent.CanFetch() {

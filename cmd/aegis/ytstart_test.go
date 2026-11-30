@@ -29,10 +29,8 @@ func listenerOnly(t *testing.T) string {
 	return dir
 }
 
-// TestBinaryYouTrackStartup verifies that the configured client starts without
-// probing YouTrack and requires no reverse-channel-specific configuration.
-// See openspec/specs/ticketing/spec.md, YT-18.
-// See openspec/specs/process-lifecycle/spec.md, RV-25.
+// TestBinaryYouTrackStartup verifies the legacy core configuration path. IF-18 governs role
+// configuration in v2; EFC-16 and PRIM-20 govern effector startup and preflight.
 func TestYouTrackClientStart(t *testing.T) {
 	s := testnats.Start(t)
 	yt := testyt.Start(t)

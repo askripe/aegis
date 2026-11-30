@@ -95,9 +95,7 @@ func testRCN2RunWatch(t *testing.T) {
 		if err := rig.start("aegis.sig.reconcile_gate", "finished:cancelled", map[string]any{"run": run, "finished_at": rig.now}); err != nil {
 			t.Fatal(err)
 		}
-		// E-23 / F-19: the reconcile-finished transition cancels run_watch
-		// with cancel_timers (amendment P-11), so the gate holds no pending
-		// watch timer after a clean finish.
+		// The reconcile-finished transition cancels its own run_watch under RCN-2 and SCH-5.
 		if err := rig.fireTimer("run_watch", rig.now.Add(gateWatchAfter)); err == nil {
 			t.Fatalf("run_watch stayed armed after the run finished")
 		} else if !strings.Contains(err.Error(), "is not armed") {

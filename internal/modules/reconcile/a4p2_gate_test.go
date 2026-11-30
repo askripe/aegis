@@ -67,9 +67,8 @@ func TestRCN12DeclineLogsTheCheckedRequestScope(t *testing.T) {
 	}
 }
 
-// TestRCN12BadScopeDeclineLogsBadScope pins F-1052 (owner answer E-68 to
-// blocker F-1051, option (a) of D-208, P-133): a decline on the __bad_scope__
-// gate record logs and stores the scope __bad_scope__, never all.
+// TestRCN12BadScopeDeclineLogsBadScope checks RCN-12. The gate records the declined scope as
+// __bad_scope__, without treating it as all.
 func TestRCN12BadScopeDeclineLogsBadScope(t *testing.T) {
 	for _, request := range []map[string]any{
 		{"scope": "SRE:12", "by": "cli"},

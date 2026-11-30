@@ -13,13 +13,8 @@ import (
 	"github.com/askripe/aegis/internal/store"
 )
 
-// TestF1056ReconcileOverLargeRecordsCompletes runs a reconciliation whose
-// store.scan pages are answered by the real core operation (registry.Core.Scan)
-// over 500 done records of about 1 KiB each. Without a byte bound one page of
-// 500 such values exceeds the 256 KiB event limit of the reconcile process, the
-// result is dropped and the run ends partial; with the store.scan page cap of
-// F-1056 (owner answer E-68 to blocker F-1055, option (a) of D-210, P-135)
-// every page stays under 192 KiB and the run completes without partial.
+// TestF1056ReconcileOverLargeRecordsCompletes checks that RCN-3 can traverse core store.scan
+// pages bounded by REG-14 without exceeding the PRC-25 limit on event input.
 func TestF1056ReconcileOverLargeRecordsCompletes(t *testing.T) {
 	ctx := context.Background()
 	fixtures := newTestFixtures()

@@ -33,11 +33,8 @@ func endlessPages(prefix string) func(effectrt.Command, *testRig) (testEffectRes
 	}
 }
 
-// TestF1068PartialReportNamesWhereCollectionStopped pins F-1068 (owner
-// answer E-68 to blocker F-1067, option (a') of D-216, P-136): a cut
-// collection carries stopped {at, reason} in the result, the stored report,
-// the report event and the reply text; a stop before the done. scan ends
-// reports no sent_no_done; a complete run carries stopped null.
+// TestF1068PartialReportNamesWhereCollectionStopped checks RCN-6 and RCN-10. The result, Object
+// Store report, audit event and reply identify the stopped phase and its reason.
 func TestF1068PartialReportNamesWhereCollectionStopped(t *testing.T) {
 	oldSent := map[string]any{"target": "youtrack", "op": "comment", "issue": "SRE-1",
 		"sent_at": testBaseTime.Add(-7200000000000).UnixMilli()}
@@ -143,10 +140,8 @@ func TestF1068PartialReportNamesWhereCollectionStopped(t *testing.T) {
 	})
 }
 
-// TestF1054SecondSendSettlesBeforeTheRunEnds pins F-1054 (owner answer E-68 to
-// blocker F-1053, option (b) of D-209, P-134): when one of two sends fails
-// definitely while the other is pending, the run stays in sinks and finishes
-// partial with the first failure only after the other send has settled.
+// TestF1054SecondSendSettlesBeforeTheRunEnds checks RCN-7: one sink's definite failure leaves the
+// other send in flight until it settles.
 func TestF1054SecondSendSettlesBeforeTheRunEnds(t *testing.T) {
 	failure := testEffectResult{status: "failed", err: &effectrt.Error{Class: "precondition", Code: "issue_not_found"}}
 	for _, test := range []struct {

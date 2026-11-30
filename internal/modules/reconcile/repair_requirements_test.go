@@ -418,11 +418,8 @@ func indexOfPublication(publications []testPublication, subject string) int {
 	return -1
 }
 
-// TestRCNForceValuesRequired pins E-25 / F-166 (amendment P-32): a force
-// reconciliation request or run without close_state, relink_state and
-// relink_link_type is refused — the gate declines with force_values_required
-// and the run declines the same way — while scheduled and startup report runs
-// need no values.
+// TestRCNForceValuesRequired checks the RCN-8 force path: the gate and the run decline force
+// input without the requested write values.
 func TestRCNForceValuesRequired(t *testing.T) {
 	t.Run("gate declines a force request without values", func(t *testing.T) {
 		rig := newTestRig(t, "reconcile_gate", nil, nil)

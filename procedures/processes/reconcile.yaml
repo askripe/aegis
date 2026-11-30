@@ -7,8 +7,8 @@ start:
       type(event.data) == map && has(event.data.run) &&
       type(event.data.run) == string && event.data.run != ""
       ? event.data.run : "__bad_run__"
-# The synthetic resolution publication of the repair path is declared here
-# (D-27): it authorizes publishing, never subscribing.
+# RCN-9 and ING-10 define this synthetic resolution publication. EFR-2 covers subscriptions
+# separately.
 publishes: [aegis.in.youtrack.state]
 targets:
   - store.scan

@@ -22,14 +22,8 @@ func requireReplyNamesStop(t *testing.T, rig *testRig, at, reason string) {
 	t.Fatalf("no comment names %q: %#v", want, rig.commandsFor("youtrack.comment"))
 }
 
-// TestF1067EveryCutNamesWhereCollectionStopped pins the owner's answer E-68 to
-// F-1067 (option (a′), amendment P-136): a report whose fact collection was cut
-// carries stopped {at, reason} on every cut, not only on the budgets and
-// max_run: a definite read failure in each of the eight read states gives
-// reason read_failed, and the YouTrack call limit gives reason yt_limit at the
-// end of the commands scan, the ticket process reads, the search and the issue
-// reads (an expired YouTrack read refused only by the limit included). The
-// stored report, the result and the reply carry it, and the run is partial.
+// TestF1067EveryCutNamesWhereCollectionStopped checks RCN-6 and RCN-10. The partial report
+// records stopped.at and stopped.reason for a failed read as well as a budget cutoff.
 func TestF1067EveryCutNamesWhereCollectionStopped(t *testing.T) {
 	for _, test := range f1132Cases() {
 		t.Run(test.state+" definite read failure", func(t *testing.T) {

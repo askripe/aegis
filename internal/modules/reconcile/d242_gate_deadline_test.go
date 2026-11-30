@@ -9,14 +9,8 @@ import (
 	"github.com/askripe/aegis/internal/effectrt"
 )
 
-// The gate deadline of a reconcile run (owner answer E-81 to blocker F-1217,
-// option b, P-164): the gate arms run_watch and stores run_deadline_ms
-// max_run + 30 min after it accepts the trigger. No call of the run is cut by
-// the gate deadline: a collection read keeps 5m, a report store 5m, a sink or
-// reply 10m, and none of them is retried after max_run (P-165), so the longest
-// tail after max_run ends about 25 min and a few seconds after max_run (the
-// four call timeouts and the 1 s timers between the steps) and the finished
-// signal reaches the gate before run_watch.
+// The run gate (RCN-2, RCN-10) arms run_watch for the run budget plus a finalization allowance.
+// The gate timeout does not shorten per-call limits of the run itself.
 
 const gateWatchAfter = 15*time.Minute + 30*time.Minute
 
@@ -79,8 +73,8 @@ func armedSlot(t *testing.T, rig *testRig, key, slot string, want time.Duration)
 	return armed
 }
 
-// TestF1217RunWatchCoversTheLongestRunTail pins owner answer E-81 to blocker
-// F-1217 (option b, P-164) and the RCN-11 reading of P-165 (E-82).
+// TestF1217RunWatchCoversTheLongestRunTail checks the gate watchdog (RCN-2, RCN-10) and the
+// waiting-signal handling described by RCN-11.
 func TestF1217RunWatchCoversTheLongestRunTail(t *testing.T) {
 	t.Run("the gate arms run_watch and run_deadline_ms max_run + 30 min after the trigger", func(t *testing.T) {
 		gate, _, _ := gateRunFromRequest(t, "req:watch")

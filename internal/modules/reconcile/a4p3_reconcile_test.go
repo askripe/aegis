@@ -50,12 +50,8 @@ func requireNoSentNoDone(t *testing.T, rig *testRig, fixtures *testFixtures) {
 	}
 }
 
-// TestF1093ReadFailureBeforeDoneScanEndListsNoSentNoDone pins F-1093 (owner
-// answer E-68 to blocker F-1067, option (a') of D-216, P-136): sent_no_done is
-// gated on the completion of the done. scan (data member done_scanned), so a
-// definite read failure in the sent. or done. scan lists no sent_no_done
-// finding and a force run sends no recheck; that answer names the stop:
-// stopped {at: <state>, reason: read_failed}.
+// TestF1093ReadFailureBeforeDoneScanEndListsNoSentNoDone checks RCN-4 and RCN-14: an incomplete
+// scan of done records does not establish a sent_no_done finding.
 func TestF1093ReadFailureBeforeDoneScanEndListsNoSentNoDone(t *testing.T) {
 	oldSent := map[string]any{"target": "youtrack", "op": "comment", "issue": "SRE-1",
 		"sent_at": testBaseTime.Add(-2 * time.Hour).UnixMilli()}

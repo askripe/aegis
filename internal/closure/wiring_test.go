@@ -163,10 +163,8 @@ func skipped(lb *logBuf, state string) int {
 	return n
 }
 
-// TestClosureRedelivery verifies retry, abandonment, idempotence, and safe outcome logs.
-// See openspec/specs/reverse-channel/spec.md, RV-12 and RV-28.
-// See openspec/specs/event-bus/spec.md, IF-11 and IF-12.
-// See openspec/specs/process-lifecycle/spec.md, IF-20.
+// TestClosureRedelivery exercises legacy ordered closure retries and abandonment under IF-11,
+// IF-12 and PRC-17, with secret-safe logs under IF-20.
 func TestClosureRedelivery(t *testing.T) {
 	t.Run("a_put_lost", func(t *testing.T) {
 		c, s, lb := openEmbedded(t)

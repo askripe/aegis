@@ -28,8 +28,7 @@ func youtrackMsgs(t *testing.T, s *testnats.Server) uint64 {
 	return out.State.Subjects[Subject]
 }
 
-// TestWebhookWiring verifies the real HTTP body boundary and publication result.
-// See openspec/specs/reverse-channel/spec.md, RV-2.
+// TestWebhookWiring verifies the body bound and publication result of the legacy PRC-18 route.
 func TestYouTrackTooLarge(t *testing.T) {
 	s := testnats.Start(t) // the default max payload, 1 MiB
 	lb := &logBuf{}

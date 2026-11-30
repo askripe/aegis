@@ -18,13 +18,11 @@ const (
 	nowDir = "../../procedures/now"
 	// procedureName is the name of the listener procedure in nowDir.
 	procedureName = "youtrack"
-	// Path is the webhook path.
-	// See openspec/specs/reverse-channel/spec.md, RV-1.
+	// Path is the historical webhook route used by the PRC-18 ordered HTTP trigger.
 	Path = "/v1/youtrack"
 	// Subject is the closure-event subject.
 	Subject = "aegis.youtrack"
-	// MaxBody is the four-MiB body read limit.
-	// See openspec/specs/reverse-channel/spec.md, RV-2.
+	// MaxBody is the four-MiB boundary of this legacy PRC-18 HTTP test.
 	MaxBody = 4 << 20
 )
 

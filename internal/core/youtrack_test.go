@@ -66,10 +66,8 @@ func wantPlainText(t *testing.T, what string, a rawAnswer) {
 	}
 }
 
-// TestYouTrackRouting verifies that the shared listener preserves the exact
-// reverse endpoint boundary and refuses unclean route forms.
-// See openspec/specs/reverse-channel/spec.md, RV-1, RV-2 and RV-26.
-// See openspec/specs/process-lifecycle/spec.md, IF-19.
+// TestYouTrackRouting checks the exact legacy ordered route and rejection of unclean paths
+// (PRC-18). The v2 ingress route is specified separately in ING-2.
 func TestYouTrackRouting(t *testing.T) {
 	s := testnats.Start(t)
 	r := startCore(t, testConfig(s, "127.0.0.1:0"), Options{})

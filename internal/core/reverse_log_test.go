@@ -130,9 +130,8 @@ func (m memMessage) Seq() uint64                      { return m.seq }
 func (m memMessage) NumDelivered() uint64             { return 1 }
 func (m memMessage) InProgress(context.Context) error { return nil }
 
-// TestReverseChannelLogLines verifies reverse-channel outcomes and secret-safe fields.
-// See openspec/specs/reverse-channel/spec.md, RV-9 and RV-28.
-// See openspec/specs/process-lifecycle/spec.md, IF-20.
+// TestReverseChannelLogLines checks the legacy HTTP and ordered closure logs under IF-20 and
+// PRC-20.
 func TestReverseChannelLogLines(t *testing.T) {
 	const marker = "rb22-marker-31f7"
 	const token = "test-youtrack-token-rb22-not-secret"

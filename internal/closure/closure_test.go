@@ -11,8 +11,8 @@ import (
 	"github.com/askripe/aegis/internal/store"
 )
 
-// TestClosureDecision verifies payload gating, index selection, failure handling, and outcomes.
-// See openspec/specs/reverse-channel/spec.md, RV-8, RV-9, RV-11 and RV-28.
+// TestClosureDecision exercises payload and index handling in the legacy ordered closure
+// procedure (CLM-14, PRC-11, PRC-20).
 func TestClosureTable(t *testing.T) {
 	type row struct {
 		name    string

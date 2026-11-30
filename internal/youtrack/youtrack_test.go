@@ -54,8 +54,8 @@ func serve(l http.Handler, r *http.Request) *httptest.ResponseRecorder {
 	return w
 }
 
-// TestWebhookInput verifies body limits, read failures, and refusal outcome logs.
-// See openspec/specs/reverse-channel/spec.md, RV-2 and RV-28.
+// TestWebhookInput checks the legacy PRC-18 body limit and read failure handling, with refusal
+// logs under IF-20.
 func TestYouTrackBody(t *testing.T) {
 	cases := []struct {
 		name   string
@@ -112,8 +112,8 @@ func jsonValue(t *testing.T, s []byte) any {
 	return v
 }
 
-// TestWebhookPublish verifies raw publication, identity, progress, and outcome logs.
-// See openspec/specs/reverse-channel/spec.md, RV-3, RV-4, RV-5 and RV-28.
+// TestWebhookPublish checks raw bus publication from the legacy HTTP procedure (PRC-14, PRC-18).
+// PRC-20 governs its outcome logs.
 func TestYouTrackPublish(t *testing.T) {
 	bodies := []string{`{"issue":"T1","resolved":true}`, `{"a":1}`, `[1,2]`, `"x"`, `5`, `null`, `true`, " {\"a\" : 1 } "}
 	for _, body := range bodies {

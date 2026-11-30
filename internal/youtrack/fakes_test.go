@@ -118,9 +118,8 @@ func (l *logBuf) String() string {
 
 func (l *logBuf) logger() *slog.Logger { return slog.New(slog.NewJSONHandler(l, nil)) }
 
-// marker is put into a header, a basic-auth value and a body; no line may
-// hold it.
-// See openspec/specs/reverse-channel/spec.md, RV-28.
+// The marker is passed in header, Basic authentication and body fields to verify the secret-safe
+// log boundary of IF-20.
 const marker = "yt-marker-5c19"
 
 // newListener builds the listener on a fake bus; at the end of the test every

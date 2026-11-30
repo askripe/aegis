@@ -586,13 +586,8 @@ procedures:
 		t.Fatalf("%d comment requests, want 1", n)
 	}
 
-	// A YouTrack webhook for reopening
-	// form writes youtrack webhook published (the listener) and closure
-	// skipped with state not resolved (the closure consumer), in either
-	// order; then the same alert a third time with the poll answering
-	// resolved writes closure published (ticket) and link closed (closure),
-	// in either order.
-	// See openspec/specs/reverse-channel/spec.md, RV-28.
+	// The binary log exercises the legacy reverse webhook, skip on unresolved input, and close after
+	// a resolved poll (PRC-15, PRC-18, PRC-20).
 	if st, b, err := post(addr, "/v1/youtrack", `{"issue":"SRE-144","resolved":false}`, nil); err != nil || st != 200 {
 		t.Fatalf("youtrack webhook: %d %q %v, want 200", st, b, err)
 	}

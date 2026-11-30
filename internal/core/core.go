@@ -242,10 +242,8 @@ func Run(ctx context.Context, cfg config.Config, opts Options) error {
 	return runErr
 }
 
-// dispatch sends an exact escaped-path match to its HTTP-triggered procedure
-// and delegates every other request to the Alertmanager router.
-// See openspec/specs/reverse-channel/spec.md, RV-26.
-// See openspec/specs/procedure-runtime/spec.md, PRC-18.
+// dispatch handles the legacy ordered HTTP trigger of PRC-18 at its exact escaped path and
+// delegates other requests to the Alertmanager router.
 type dispatch struct {
 	routes map[string]http.Handler // by exact escaped path
 	other  http.Handler

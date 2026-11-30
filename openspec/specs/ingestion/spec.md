@@ -51,7 +51,7 @@ Identical Alertmanager bodies (equal `am:<h40>`, `ING-4`) received within `ingre
 
 Change: the ULID is derived deterministically from the hook message so that a redelivered stage execution writes the same key.
 
-A record key SHALL be `record.<id>`, where `<id>` is a 26-character uppercase Crockford-base32 ULID whose 48-bit time is the hook message's `received_at` in epoch milliseconds and whose 80-bit randomness is the first 80 bits of the SHA-256 of the hook message's `dedup_key` and stream sequence (`<dedup_key>\n<sequence>`). `received_at` in the record SHALL be the hook message's `received_at`.
+A record key SHALL be `record.<id>`, where `<id>` is a 26-character uppercase Crockford-base32 ULID whose 48-bit time is the hook message's `received_at` in epoch milliseconds and whose 80-bit randomness is the first 80 bits of the SHA-256 of the hook message's `dedup_key` and stream sequence (`<dedup_key>\n<sequence>`). `received_at` in the record SHALL be the hook message's `received_at`. A directly delivered hook with an invalid envelope, body JSON, or `received_at` outside the 48-bit ULID time range SHALL fail before any record Create or alert publication.
 
 #### Scenario: Same id on redelivery
 
@@ -216,11 +216,11 @@ A hook message whose body has zero alerts (`MOD-9`) SHALL create one record, pub
 
 Change: a publish failure negatively acknowledges the hook message instead of answering 500.
 
-On a publish failure the stage SHALL stop later publications and negatively acknowledge; the record and acknowledged events SHALL remain and the redelivery SHALL publish the remaining events with their fixed message ids (`MOD-16`).
+On a publish failure the stage SHALL stop later publications and negatively acknowledge; the record and acknowledged events SHALL remain and the redelivery SHALL attempt the full event list from index zero with the same message ids (`MOD-16`). JetStream suppresses already stored publications within the duplicate window (`IF-7`).
 
 #### Scenario: Second event fails
 
-- **GIVEN** a record with three alerts and event 0 acknowledged
+- **GIVEN** a record with three alerts, event 0 acknowledged, and redelivery within the duplicate window
 - **WHEN** event 1 of 3 fails to publish
 - **THEN** the redelivery SHALL deduplicate event 0 and publish events 1 and 2
 
@@ -271,7 +271,7 @@ The context used for persistence and publication after body read SHALL not be ca
 
 ### Requirement: MOD-23 — Trace context through the ingest stage
 
-The `ingest` stage SHALL handle a hook message in a span that is a child of the hook message's trace context (`ING-13`, `IF-25`), and every alert event it publishes for that hook SHALL carry that trace in its `traceparent` header. A redelivery SHALL keep the trace of the stored hook message; an alert event deduplicated by its message id keeps the headers of its first publication.
+The `ingest` stage SHALL handle a hook message in a span that is a child of the hook message's trace context (`ING-13`, `IF-25`), and every alert event it publishes for that hook SHALL carry that trace in its `traceparent` header. Missing or invalid input context SHALL start a local root. The stage SHALL derive `Aegis-Hook-At` and `Aegis-Hook-Source` on its outputs from the stored hook envelope (`ING-3`, `OBS-9`). A redelivery SHALL keep the trace of the stored hook message; an alert event deduplicated by its message id keeps the headers of its first publication.
 
 #### Scenario: Alert events in the hook's trace
 

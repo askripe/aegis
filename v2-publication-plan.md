@@ -6,7 +6,7 @@ Prepare Aegis v2 for a clean installation. Bring the implementation and both Ope
 
 Prepare a separate GitHub history with exactly two commits: an audited v1 snapshot for historical reference, followed by the audited v2 snapshot. Keep the detailed working history locally.
 
-**Status: Phase 0 complete. Gate V2-0 accepted. Phase 1 is ready to start. Phase 2 requires Gate V2-1.**
+**Status: Phase 1 in progress. Gate V2-0 is accepted. Phase 2 requires Gate V2-1.**
 
 The local [v1 production plan](production-update-plan.md) is the model for checkpoints, explicit gates, and evidence. Its deployment procedures and production permissions do not carry over to this plan.
 
@@ -67,7 +67,7 @@ Use adjacent specifications and tests as evidence. Preserve stable IDs. A withdr
 
 | Substep | Deliverable | Check before the checkpoint commit |
 |---|---|---|
-| Y-1-1422 · Inventory | Build the ID ledger. Reconcile the earlier count of 128 v1 IDs, 88 touched and 40 untouched. Capture removals, capability moves, and overlaps. | Every baseline ID has a disposition row. All delta sections parse, and mismatches are listed before normative text changes. |
+| Y-1-1422 · Inventory — complete | [Requirement ID ledger](docs/v2/spec-id-ledger.md) records 128 v1 IDs, 88 touched and 40 untouched. | Parsed both deltas in order. Reconciled 274 active IDs after enrichment and 471 after architecture. No duplicate or absent-ID operation was found. |
 | Y-1-1423 · Enrichment | Apply `add-alert-enrichment` to the normative tree first. | Compare the resulting IDs, requirement text and scenarios to the delta. Check uniqueness and resolve references. |
 | Y-1-1424 · Architecture | Apply `add-aegis-v2` over the enrichment result. Record where it supersedes an earlier requirement. | Account for each added, modified, and removed ID. Verify capability moves and cross-references. Match requirements with their scenarios. |
 | Y-1-1438 · Ingress and bus | Reconcile inherited webhook, response, envelope, deduplication and delivery rules. Pin the public routes, auth boundary, meaning of HTTP `200` and `changed_at`. Decide the fate of legacy callbacks. | Trace the HTTP and event contracts end to end. Match every changed outcome with a scenario, including duplicate and rejected input. |
@@ -144,3 +144,4 @@ Use Git-tracked summaries for decisions and reproducible checks. Raw logs, rende
 | 2026-11-30 | Y-0-1421 | Imported the complete `5617672..886bd6c` delta by reading the donor Git objects. Verified the patch checksum and preserved the target's v1 production records. Recorded inherited whitespace findings. | Await the explicit command for Y-0-1437, the Docker suite and local manifest render. |
 | 2026-11-30 | Y-0-1437 | Both Go modules passed in Docker. The base and shadow renders parsed and had 18 and two unique objects, respectively. Recorded versions, checksums and coverage limits above. | Await owner acceptance of Gate V2-0. |
 | 2026-11-30 | Gate V2-0 | Owner accepted the import baseline. Phase 0 is complete. | Phase 1 is ready to start. Phase 2 requires owner acceptance of the clean v2 contract at Gate V2-1. |
+| 2026-11-30 | Y-1-1422 | Reconciled 128 baseline IDs and both sequential deltas in the ID ledger. The normative tree is unchanged at this checkpoint. | Apply the enrichment delta under Y-1-1423. |

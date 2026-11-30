@@ -1,6 +1,6 @@
 # Aegis v2 — журнал аудита OpenSpec
 
-**Состояние.** Последний проверенный каталог `enrichment` (Y-1-1666). Следующий по плану — `registry` (Y-1-1667).
+**Состояние.** Последний проверенный каталог `registry` (Y-1-1667). Следующий по плану — `module-host` (Y-1-1668).
 
 Срез для проверки — `243087a94bb497676a4d15c6a3b1da48c2d26ab0`. Справочная реализация и предыдущие тестовые срезы зафиксированы в [плане префаз](v2-prephase-plan.ru.md). Перечни ID ниже сняты из Git на базовом срезе. Ссылки на файлы ведут к текущей рабочей копии.
 
@@ -440,14 +440,21 @@
 
 ## Y-1-1667 — registry
 
-**Состояние.** Ожидает проверки.
+**Состояние.** Сверены 14 активных ID. Пробелы и границы доказательств указаны в таблице.
 
 **Область проверки из плана.** `internal/registry`. Manifest, catalog, heartbeat, версии и ревизии, доступность операций, принятие и отклонение регистрации, несовпадение версий.
 
 **Активные ID (14).** `REG-1`, `REG-2`, `REG-3`, `REG-4`, `REG-5`, `REG-6`, `REG-7`, `REG-8`, `REG-9`, `REG-10`, `REG-11`, `REG-12`, `REG-13`, `REG-14`. [Спецификация](openspec/specs/registry/spec.md)
 
+**Штатный путь и границы.** Native registry/catalog KV, view/resolve/admission на host, read-only admin endpoint. Core targets идут через штатный effector путь. Предыдущий прогон 932026b.
+
 | Условие или сценарий | Фактическое поведение | Код или YAML | Тест, срез и граница доказательства | ID и правило OpenSpec | Статус | Последствие и каталог-владелец |
 |---|---|---|---|---|---|---|
+| Startup, newer/older manifest, потерянный heartbeat или вторая instance | Два KV с разным TTL/history, instance ID из pod/host, manifest валидируется, catalog обновляется CAS по версии, heartbeat TTL оценивается по server timestamp. Callable module публикует registration view. | [internal/registry/identity.go](internal/registry/identity.go) · [internal/registry/manifest.go](internal/registry/manifest.go) · [internal/registry/register.go](internal/registry/register.go) · [internal/registry/view.go](internal/registry/view.go) | TestREG1RegistryAndCatalogBuckets, TestREG2InstanceIdentity, TestREG3EffectorManifest, TestREG4CatalogUpdateByVersion, TestREG5HeartbeatAndLiveness, TestREG7ModuleRegistration и TestREG13TimeBase. | `REG-1`, `REG-2`, `REG-3`, `REG-4`, `REG-5`, `REG-7`, `REG-13` | Совпадает | Role ingress формирует ID, но registry key не пишет. |
+| Target unknown/unavailable/available и registry обновился | Load controller блокирует неизвестные определения, runtime валидирует resolved args и on_unavailable; обновление view влияет на возможность fetch, само по себе не заводит процесс. | [internal/registry/view.go](internal/registry/view.go) · [internal/registry/load.go](internal/registry/load.go) · [internal/host/service.go](internal/host/service.go) · [internal/effectrt/engine.go](internal/effectrt/engine.go) | TestREG6TargetResolution, TestREG8LoadTimeTargetCheck и TestREG9RunTimeUnavailableRows. | `REG-6`, `REG-8`, `REG-9`, `REG-10` | Совпадает | Registry меняет допуск, trigger остаётся сообщением или таймером. |
+| Живые replica одного target разошлись в retry policy | View помечает skew и для caller детерминированно выбирает retry опции экземпляра с лексикографически меньшим instance ID. | [internal/registry/view.go](internal/registry/view.go) | TestREG6ResolutionRetrySkewAndLowestInstance и TestREG6ResolutionRetryHiddenFromInspection. | `REG-6`, `REG-9` | Описано неполно | Добавить правило выбора retry и видимость skew при rollout. Владелец registry. |
+| Просмотр registry и смена доступности | Admin GET даёт view по modules/operations, состояние и blocked types. Host записывает переходы доступности, регистрация и удаление scoped instance key логируются. | [internal/registry/inspect.go](internal/registry/inspect.go) · [internal/host/registry.go](internal/host/registry.go) · [internal/registry/register.go](internal/registry/register.go) | TestREG11RegistryInspection, TestREG12RegistryOutcomeRecords, TestREG11FacadeRegistryHandler. | `REG-11`, `REG-12` | Совпадает | Read-only view не создаёт виртуальных trigger events. |
+| Core read/write target и страница из больших records | Host выполняет store.get/store.scan/objects.put с validated inputs. Store scan ограничивает JSON страницы 192 КиБ; oversized одиночный элемент имеет отдельную ветку отказа, cursor позволяет продолжение. | [internal/registry/core.go](internal/registry/core.go) · [cmd/aegis/v2_core.go](cmd/aegis/v2_core.go) | TestREG14BuiltInCoreTargets и TestF1056StoreScanPageByteCap. | `REG-14` | Описано неполно | Контракт страницы должен описывать sizing/cursor и значение ошибки oversized. Владелец registry, потребитель reconciliation. |
 
 ## Y-1-1668 — module-host
 

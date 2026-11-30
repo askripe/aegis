@@ -10,7 +10,7 @@ Define the current procedure/module language, CEL surface and generic execution 
 
 Change (enrichment version): loading happens in each host; HTTP-triggered procedure files are skipped (`PRC-18`); target resolution is no longer a load failure (`REG-8`).
 
-Each host SHALL load and validate every procedure file in `procedures.dir`, every module file in `modules/` and every process file in `processes/` exactly once before connecting to NATS. Any read, parse or validation failure SHALL stop that host's startup. A procedure with an HTTP trigger SHALL be skipped with WARN `procedure retired` naming the file (`PRC-18`) and SHALL NOT be loaded. Unknown call targets SHALL be handled under `REG-8`, not as load failures. Loaded files SHALL NOT be re-read while the host runs; a changed file takes effect by a rolling restart (`HST-4`). In shadow mode the loaded subjects are rewritten by the host (`HST-9`), not by the files.
+Each host SHALL load and validate every procedure file in `procedures.dir`, every module file in `modules/` and every process file in `processes/` exactly once before connecting to NATS. Any read, parse or validation failure SHALL stop that host's startup. A file identified as a procedure with an HTTP trigger SHALL be skipped with WARN `procedure retired` naming the file (`PRC-18`). The host SHALL skip it before validating the procedure body. Unknown call targets SHALL be handled under `REG-8`, not as load failures. Loaded files SHALL NOT be re-read while the host runs; a changed file takes effect by a rolling restart (`HST-4`). In shadow mode the loaded subjects are rewritten by the host (`HST-9`), not by the files.
 
 #### Scenario: HTTP-triggered procedure left in the directory
 
@@ -20,7 +20,7 @@ Each host SHALL load and validate every procedure file in `procedures.dir`, ever
 
 #### Scenario: Procedure is invalid
 
-- **WHEN** any startup procedure, module or process file fails validation
+- **WHEN** any file within the host's supported procedure, module or process set fails validation
 - **THEN** that host's startup SHALL fail before it connects to NATS
 
 ### Requirement: PRC-2 — Procedure trigger

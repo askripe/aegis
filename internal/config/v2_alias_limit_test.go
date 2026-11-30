@@ -5,9 +5,7 @@ import (
 	"testing"
 )
 
-// TestF295DatasourceAliasLimit covers the configuration half of the owner's
-// answer E-35/E-36 for F-295: a grafana.datasources alias is at most 20
-// characters, so its gate name datasource_<alias> fits REG-3.
+// TestF295DatasourceAliasLimit checks the PRIM-20 datasource gate naming limit against REG-3.
 func TestF295DatasourceAliasLimit(t *testing.T) {
 	env := map[string]string{PasswordEnv: "test-nats-password", GrafanaTokenEnv: "invented-test-token"}
 	for _, tc := range []struct {

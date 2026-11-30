@@ -8,11 +8,7 @@ import (
 	"github.com/askripe/aegis/internal/registry"
 )
 
-// TestF295DatasourceGateNamesPassREG3 covers the owner's answer E-35/E-36 for
-// F-295 (direction P-47): a datasource gate is published as
-// datasource_<alias>; for every alias up to the 20-character limit of the
-// effector configuration the manifest with the gate closed or open passes the
-// REG-3 validation of the registry, and the former dotted name fails it.
+// TestF295DatasourceGateNamesPassREG3 checks the REG-3 grammar for PRIM-20 datasource gate names.
 func TestF295DatasourceGateNamesPassREG3(t *testing.T) {
 	for _, alias := range []string{"vm", "loki_prod", strings.Repeat("a", primitive.MaxDatasourceAliasLength)} {
 		for _, served := range []bool{false, true} {

@@ -1,6 +1,6 @@
 # Aegis v2 — журнал аудита OpenSpec
 
-**Состояние.** Последний проверенный каталог `process-lifecycle` (Y-1-1669). Следующий по плану — `observability` (Y-1-1670).
+**Состояние.** Последний проверенный каталог `observability` (Y-1-1670). Следующий по плану — `procedure-runtime` (Y-1-1671).
 
 Срез для проверки — `243087a94bb497676a4d15c6a3b1da48c2d26ab0`. Справочная реализация и предыдущие тестовые срезы зафиксированы в [плане префаз](v2-prephase-plan.ru.md). Перечни ID ниже сняты из Git на базовом срезе. Ссылки на файлы ведут к текущей рабочей копии.
 
@@ -493,14 +493,20 @@
 
 ## Y-1-1670 — observability
 
-**Состояние.** Ожидает проверки.
+**Состояние.** Сверены 15 активных ID. Пробелы и границы доказательств указаны в таблице.
 
 **Область проверки из плана.** `internal/telemetry`, `internal/metrics`, журналы компонентов. Трассировка, spans, поля логов, метрики, кардинальность и исключение чувствительных данных.
 
 **Активные ID (15).** `OBS-1`, `OBS-2`, `OBS-3`, `OBS-4`, `OBS-5`, `OBS-6`, `OBS-7`, `OBS-8`, `OBS-9`, `OBS-10`, `OBS-11`, `OBS-12`, `OBS-13`, `OBS-14`, `OBS-15`. [Спецификация](openspec/specs/observability/spec.md)
 
+**Штатный путь и границы.** Телеметрия каждой роли, включённый и выключенный экспорт, перенос контекста и поставляемые правила Prometheus.
+
 | Условие или сценарий | Фактическое поведение | Код или YAML | Тест, срез и граница доказательства | ID и правило OpenSpec | Статус | Последствие и каталог-владелец |
 |---|---|---|---|---|---|---|
+| Включённый экспорт и причинная цепочка | OTLP провайдер и асинхронный экспорт работают на всех ролях. Контекст извлекается из W3C заголовков, переносится через отложенную публикацию и связывает span с логом. | [internal/telemetry](internal/telemetry) · [cmd/aegis/v2_trace_live_test.go](cmd/aegis/v2_trace_live_test.go) | TestOBS1TraceExportEveryProcessKind, TestOBS3OneTracePerHookPath, TestOBS4W3CTraceContextInNATSHeaders, TestOBS5TraceContextSurvivesDeferredPublication, TestOBS6SpanNamesKindsAndAttributes, TestOBS7TraceIDsInLogs, TestV2LiveOneTracePerHookPath. | `OBS-1`, `OBS-3`, `OBS-4`, `OBS-5`, `OBS-6`, `OBS-7` | Совпадает | Согласовать описание headers c ingress; подключение к реальному collector не проверялось. |
+| Выключенный экспорт и входящий traceparent | Экспорт не подключается. Локальный провайдер создаёт non-recording span с новым span ID и сохраняет trace ID и tracestate входящего контекста. При недоступном включённом exporter асинхронная очередь не блокирует обработчик. | [internal/telemetry/local.go](internal/telemetry/local.go) · [internal/telemetry/telemetry.go](internal/telemetry/telemetry.go) · [internal/telemetry/obs12_test.go](internal/telemetry/obs12_test.go) | TestOBS2DisabledOrFailingExporterIsNoOp, TestOBS2SDKDefaultLimits. Условие об изменении span ID видно в localTracer.Start. | `OBS-2` | Расходится | Сценарий требует совпадения trace ID и выполняется. Основной текст об unchanged context и no-op tracer нужно привести в соответствие с кодом и OBS-4. |
+| Admin metrics, время прохождения, нагрузка и cardinality | На admin доступны metrics роли. Время ingress переносится вместе с source, метрики наблюдают bounded families, а состояние stream, KV и waiting slots читается через кэш. | [cmd/aegis/v2_metrics.go](cmd/aegis/v2_metrics.go) · [internal/metrics/cache.go](internal/metrics/cache.go) · [internal/metrics/emit.go](internal/metrics/emit.go) · [internal/telemetry/d24_hook_source_test.go](internal/telemetry/d24_hook_source_test.go) | TestOBS8MetricsEndpointPerProcess, TestOBS9_D24_HookSourceMetadataRoundTrip, TestOBS10TrafficMetrics, TestOBS11ErrorMetricsByClass, TestOBS12_D24_WaitingSlotsFromInfoCache, TestOBS13BoundedLabelCardinality. | `OBS-8`, `OBS-9`, `OBS-10`, `OBS-11`, `OBS-12`, `OBS-13` | Совпадает | Latency и hook source зависят от сохранения внутренних headers при републикации. |
+| Recording rules, алерты и NATS exporter | Явно поставляется bundle мониторинга. Данные NATS server exporter не часть измерений процесса Aegis. | [deploy/monitoring.yaml](deploy/monitoring.yaml) · [internal/metrics/obs1415_test.go](internal/metrics/obs1415_test.go) | TestOBS14StormVisibilityFromMetrics и TestOBS15NATSServerMetricsOutOfScope. Live scrape не проверялся. | `OBS-14`, `OBS-15` | Совпадает | Условия storm/alerts сверены по bundle и локальным тестам. |
 
 ## Y-1-1671 — procedure-runtime
 

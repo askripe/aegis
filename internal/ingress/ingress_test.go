@@ -19,7 +19,6 @@ import (
 
 	"github.com/askripe/aegis/internal/bus"
 	"github.com/askripe/aegis/internal/config"
-	"github.com/oklog/ulid/v2"
 )
 
 type ingressRoundTripFunc func(*http.Request) (*http.Response, error)
@@ -318,29 +317,32 @@ func TestING_4_HookDeduplicationKeys(t *testing.T) {
 		}
 	})
 
-	t.Run("State hook with the legacy field name", func(t *testing.T) {
+	t.Run("The same state change through two replicas", func(t *testing.T) {
 		b := newFakeBus()
-		s := newTestServer(t, b, noneSources())
-		body := []byte(`{"issue":"CBR-1","resolved":true,"updated_ms":123}`)
-		ids := map[string]bool{}
-		for range 2 {
-			w := performRequest(s, http.MethodPost, YouTrackPath, body, nil)
-			if w.Code != 200 {
-				t.Fatalf("legacy status = %d", w.Code)
-			}
-			stored, _ := b.snapshot()
-			envelope := decodeStoredHook(t, stored[len(stored)-1])
-			if !strings.HasPrefix(envelope.DedupKey, "yts-req:") {
-				t.Fatalf("legacy key = %q", envelope.DedupKey)
-			}
-			if _, err := ulid.Parse(strings.TrimPrefix(envelope.DedupKey, "yts-req:")); err != nil {
-				t.Fatalf("legacy suffix is not ULID: %v", err)
-			}
-			ids[envelope.DedupKey] = true
+		first := newTestServer(t, b, noneSources())
+		options := testOptions(noneSources())
+		options.InstanceID = "aegis-ingress-second"
+		firstClock := options.Now
+		options.Now = func() time.Time { return firstClock().Add(time.Second) }
+		second, err := New(b, options, nil)
+		if err != nil {
+			t.Fatal(err)
 		}
-		stored, _ := b.snapshot()
-		if len(ids) != 2 || len(stored) != 2 {
-			t.Fatalf("legacy requests deduplicated: ids %v messages %d", ids, len(stored))
+		body := []byte(`{"issue":"CBR-1","resolved":true,"changed_at":123}`)
+		want := "in:" + StateDedupKey("CBR-1", true, 123)
+		for i, replica := range []*Server{first, second} {
+			w := performRequest(replica, http.MethodPost, YouTrackPath, body, nil)
+			if w.Code != http.StatusOK {
+				t.Fatalf("state hook %d: %d %s", i, w.Code, w.Body.String())
+			}
+			answer := exactKeys(t, w.Body.Bytes(), "accepted", "duplicate")
+			if answer["accepted"] != want || answer["duplicate"] != (i == 1) {
+				t.Fatalf("state hook %d: %v", i, answer)
+			}
+		}
+		stored, attempts := b.snapshot()
+		if len(stored) != 1 || len(attempts) != 2 {
+			t.Fatalf("stored %d hooks from %d attempts", len(stored), len(attempts))
 		}
 	})
 
@@ -357,69 +359,39 @@ func TestING_4_HookDeduplicationKeys(t *testing.T) {
 
 	t.Run("Missing and invalid key fields are refused", func(t *testing.T) {
 		b := newFakeBus()
-		s := newTestServer(t, b, noneSources())
+		sources := map[string]config.SourceConfig{
+			"youtrack": {AuthKind: "header", AuthHeader: "X-Aegis-Token", Secrets: map[string]string{"workflow": "test-workflow-token"}},
+		}
+		s := newTestServer(t, b, sources)
 		cases := []struct{ path, body string }{
-			{YouTrackPath, `{}`}, {YouTrackPath, `{"issue":"I","resolved":true}` + ``},
+			{YouTrackPath, `{}`},
+			{YouTrackPath, `null`},
+			{YouTrackPath, `[]`},
+			{YouTrackPath, `{"issue":"I","resolved":true}`},
+			{YouTrackPath, `{"issue":"I","resolved":true,"updated_ms":123}`},
 			{YouTrackPath, `{"issue":1,"resolved":true,"changed_at":1}`},
+			{YouTrackPath, `{"issue":null,"resolved":true,"changed_at":1}`},
 			{YouTrackPath, `{"issue":"I","resolved":"yes","changed_at":1}`},
+			{YouTrackPath, `{"issue":"I","resolved":null,"changed_at":1}`},
+			{YouTrackPath, `{"issue":"I","resolved":true,"changed_at":null}`},
 			{YouTrackPath, `{"issue":"I","resolved":true,"changed_at":1.0}`},
+			{YouTrackPath, `{"issue":"I","resolved":true,"changed_at":1e0}`},
 			{YouTrackPath, `{"issue":"I","resolved":true,"changed_at":"1"}`},
-			{CommentPath, `{"issue":"I"}`}, {CommentPath, `{"issue":"I","comment_id":1}`},
+			{YouTrackPath, `{"issue":"I","resolved":true,"changed_at":9223372036854775808}`},
+			{CommentPath, `{"issue":"I"}`},
+			{CommentPath, `{"issue":"I","comment_id":1}`},
+			{CommentPath, `{"issue":"I","comment_id":null}`},
 			{CommentPath, `[]`},
 		}
 		for _, tc := range cases {
-			w := performRequest(s, http.MethodPost, tc.path, []byte(tc.body), nil)
-			// The second case is the deliberate changed_at-free legacy payload.
-			if tc.body == `{"issue":"I","resolved":true}` {
-				if w.Code != 200 {
-					t.Errorf("legacy %s = %d, want 200", tc.body, w.Code)
-				}
-				continue
-			}
-			if w.Code != 400 {
+			w := performRequest(s, http.MethodPost, tc.path, []byte(tc.body), map[string]string{"X-Aegis-Token": "test-workflow-token"})
+			if w.Code != http.StatusBadRequest {
 				t.Errorf("%s %s = %d, want 400", tc.path, tc.body, w.Code)
 			}
 		}
-		stored, _ := b.snapshot()
-		if len(stored) != 1 {
-			t.Fatalf("invalid key-field requests produced %d hooks, want only the legacy hook", len(stored))
-		}
-	})
-
-	t.Run("Non-object state body is published for closure to interpret", func(t *testing.T) {
-		// RV-3: a valid non-object JSON value on the state route is published
-		// as the same JSON value and interpretation belongs to closure; it has
-		// no key fields, so it takes the non-deduplicated request identity.
-		b := newFakeBus()
-		s := newTestServer(t, b, noneSources())
-		w := performRequest(s, http.MethodPost, YouTrackPath, []byte(`null`), nil)
-		if w.Code != 200 {
-			t.Fatalf("null state body = %d, want 200", w.Code)
-		}
-		publications, _ := b.snapshot()
-		if len(publications) != 1 {
-			t.Fatalf("null state body produced %d publications, want 1", len(publications))
-		}
-		publication := publications[0]
-		if publication.Subject != "aegis.in.youtrack.state" {
-			t.Fatalf("subject = %s", publication.Subject)
-		}
-		if !strings.HasPrefix(publication.MsgID, "in:yts-req:") {
-			t.Fatalf("message id = %s, want the request identity", publication.MsgID)
-		}
-		var envelope struct {
-			Body json.RawMessage `json:"body"`
-		}
-		if err := json.Unmarshal(publication.Data, &envelope); err != nil {
-			t.Fatal(err)
-		}
-		if string(envelope.Body) != "null" {
-			t.Fatalf("body = %s, want the same JSON value null", envelope.Body)
-		}
-		// The comment route keeps refusing non-object bodies.
-		w = performRequest(s, http.MethodPost, CommentPath, []byte(`null`), nil)
-		if w.Code != 400 {
-			t.Fatalf("null comment body = %d, want 400", w.Code)
+		stored, attempts := b.snapshot()
+		if len(stored) != 0 || len(attempts) != 0 {
+			t.Fatalf("invalid key fields attempted %d publications and stored %d", len(attempts), len(stored))
 		}
 	})
 }

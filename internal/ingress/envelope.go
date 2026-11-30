@@ -4,7 +4,6 @@ package ingress
 
 import (
 	"bytes"
-	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -13,8 +12,6 @@ import (
 	"strconv"
 	"strings"
 	"time"
-
-	"github.com/oklog/ulid/v2"
 )
 
 const (
@@ -79,24 +76,9 @@ func StateDedupKey(issue string, resolved bool, changedAt int64) string {
 // CommentDedupKey gives one YouTrack comment one stable hook identity.
 func CommentDedupKey(commentID string) string { return "ytc:" + hash40(commentID) }
 
-func requestDedupKey(t time.Time) (string, error) {
-	id, err := ulid.New(ulid.Timestamp(t), rand.Reader)
-	if err != nil {
-		return "", fmt.Errorf("ingress: request ULID: %w", err)
-	}
-	return "yts-req:" + id.String(), nil
-}
-
-func youTrackDedupKey(hookType string, body []byte, receivedAt time.Time) (string, error) {
+func youTrackDedupKey(hookType string, body []byte) (string, error) {
 	var object map[string]json.RawMessage
 	if err := json.Unmarshal(body, &object); err != nil || object == nil {
-		if hookType == "state" {
-			// RV-3: a valid non-object JSON body on the state route is
-			// published as the same JSON value and closure interprets it; it
-			// carries no key fields, so it takes the legacy non-deduplicated
-			// request identity (the only ING-4 key allowed to vary).
-			return requestDedupKey(receivedAt)
-		}
 		return "", fmt.Errorf("YouTrack hook body is not an object")
 	}
 	issue, ok := rawString(object, "issue")
@@ -114,41 +96,27 @@ func youTrackDedupKey(hookType string, body []byte, receivedAt time.Time) (strin
 	if !ok {
 		return "", fmt.Errorf("YouTrack state resolved is missing or not a boolean")
 	}
-	raw, present := object["changed_at"]
-	if !present {
-		// updated_ms is deliberately not inspected: without changed_at this is
-		// the legacy, non-deduplicated request path.
-		return requestDedupKey(receivedAt)
-	}
-	changedAt, ok := rawInteger(raw)
+	changedAt, ok := rawInteger(object["changed_at"])
 	if !ok {
-		return "", fmt.Errorf("YouTrack state changed_at is not an integer")
+		return "", fmt.Errorf("YouTrack state changed_at is missing or not an integer")
 	}
 	return StateDedupKey(issue, resolved, changedAt), nil
 }
 
 func rawString(object map[string]json.RawMessage, name string) (string, bool) {
-	raw, ok := object[name]
-	if !ok {
+	var value *string
+	if err := json.Unmarshal(object[name], &value); err != nil || value == nil {
 		return "", false
 	}
-	var value string
-	if err := json.Unmarshal(raw, &value); err != nil {
-		return "", false
-	}
-	return value, true
+	return *value, true
 }
 
 func rawBool(object map[string]json.RawMessage, name string) (bool, bool) {
-	raw, ok := object[name]
-	if !ok {
+	var value *bool
+	if err := json.Unmarshal(object[name], &value); err != nil || value == nil {
 		return false, false
 	}
-	var value bool
-	if err := json.Unmarshal(raw, &value); err != nil {
-		return false, false
-	}
-	return value, true
+	return *value, true
 }
 
 func rawInteger(raw json.RawMessage) (int64, bool) {

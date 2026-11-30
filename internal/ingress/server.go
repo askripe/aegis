@@ -298,7 +298,7 @@ func (s *Server) handleHook(w http.ResponseWriter, r *http.Request, route route)
 	if route.source == "alertmanager" {
 		dedupKey, err = AlertmanagerDedupKey(body)
 	} else {
-		dedupKey, err = youTrackDedupKey(route.hookType, body, receivedAt)
+		dedupKey, err = youTrackDedupKey(route.hookType, body)
 	}
 	if err != nil {
 		s.refuse(handlerContext, w, path, http.StatusBadRequest, "dedup_fields")

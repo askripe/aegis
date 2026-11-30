@@ -8,7 +8,7 @@ This is an installation and acceptance profile. The shipped definitions and mani
 
 - An isolated JetStream stream, KV buckets and Object Store with no imported v1 data or consumer state. They may share a NATS cluster with another installation only when their account and resources are isolated.
 - The `ingress`, `host` and `effector:<target>` roles, selected explicitly. Aegis recovers using its own durable consumers and state.
-- Alertmanager and YouTrack ingress. Treat YouTrack state callback `changed_at` as an external workflow prerequisite. The approved HTTP 400 behavior for missing or invalid `changed_at` still needs to be implemented and tested before release.
+- Alertmanager and YouTrack ingress. The YouTrack workflow sends `changed_at` as an integer epoch-millisecond timestamp of the issue change. Ingress rejects a missing or invalid value with HTTP 400 before publication. Verify the installed workflow sends it before connecting YouTrack.
 - Grafana enrichment as a separately verified profile. Prepare a base configuration with enrichment disabled or excluded from the active host definitions. The shipped example settings currently enable it. Choose the effective settings before starting the hosts.
 
 Existing v1 launch and migration helpers may remain in the source tree for v2.0. They are outside this installation profile. Removal is deferred to v2.1 after checking for v2 callers. In particular, ordered procedures and shared recovery code are not classified as legacy solely because v1 also used them.

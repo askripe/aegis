@@ -46,7 +46,7 @@ aegis --config /etc/aegis/aegis.yaml migrate takeover
 
 The command reads the ack floor F of the stopped v1 durables `linking` and `ticket` itself and creates `proc-link` and `proc-ticket` create-only with deliver policy by start sequence F + 1, so every message v1 did not acknowledge reaches v2 once. Its JSON report names, per consumer, the v1 durable, the F it read and the start sequence. It fails, naming the consumer, when a v1 durable is missing or a takeover consumer already exists, and then creates nothing. A host never changes the deliver policy or start sequence of an existing process consumer. Do not start a host in production mode before this command: such a host would create `proc-link` with deliver-new and v2 would miss the messages after F.
 
-v2 closure has no consumer on the v1 subject `aegis.youtrack`. With v1 stopped, replay its unconsumed closure work with the host configuration:
+v2 closure has no consumer on the v1 subject `aegis.youtrack`. With v1 stopped, first verify that the unconsumed messages carry the original issue-change time as an integer `changed_at`. Closure rejects a message without that field. Review older input separately under [MIG-6](../../openspec/specs/migration/spec.md#requirement-mig-6--consumer-cutover) before replaying it. With validated input, use the host configuration:
 
 ```sh
 aegis --config /etc/aegis/aegis.yaml migrate replay-closure

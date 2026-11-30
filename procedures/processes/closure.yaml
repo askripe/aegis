@@ -66,7 +66,7 @@ states:
           type(event.data.body) == map && has(event.data.body.issue) &&
           type(event.data.body.issue) == string && event.data.body.issue != "" &&
           has(event.data.body.resolved) && type(event.data.body.resolved) == bool &&
-          (!has(event.data.body.changed_at) || type(event.data.body.changed_at) == int))
+          (has(event.data.body.changed_at) && type(event.data.body.changed_at) == int))
       ? {"decline":"bad_payload"}
       : !event.data.body.resolved
       ? {"decline":"reopen_seen"}
@@ -77,8 +77,7 @@ states:
              : (has(event.data.body.source) && event.data.body.source == "command") ? "command"
              : (has(event.data.body.source) && event.data.body.source == "reconcile") ? "reconcile"
              : "poll",
-           "last_state_ms":has(event.data.body.changed_at)
-             ? event.data.body.changed_at : null,
+           "last_state_ms":event.data.body.changed_at,
            "groups":{}
          },
          "calls":[{"slot":"index", "target":"store.get",
@@ -105,19 +104,18 @@ states:
            type(event.data.body) == map && has(event.data.body.issue) &&
            type(event.data.body.issue) == string && event.data.body.issue != "" &&
            has(event.data.body.resolved) && type(event.data.body.resolved) == bool &&
-           (!has(event.data.body.changed_at) || type(event.data.body.changed_at) == int))
+           (has(event.data.body.changed_at) && type(event.data.body.changed_at) == int))
         ? {"state":"known", "data":data, "outcome":"closure skipped", "note":"bad_payload"}
-        : has(event.data.body.changed_at) && has(data.last_state_ms) &&
-          (type(data.last_state_ms) == int || type(data.last_state_ms) == double) &&
-          double(event.data.body.changed_at) <= double(data.last_state_ms)
+        : has(data.last_state_ms) &&
+          ((type(data.last_state_ms) == int && event.data.body.changed_at <= data.last_state_ms) ||
+           (type(data.last_state_ms) == double && double(event.data.body.changed_at) <= data.last_state_ms))
         ? {"state":"known", "data":data, "outcome":"closure skipped", "note":"stale_hook"}
         : !event.data.body.resolved
         ? {"state":"known", "data":{
              "ticket":data.ticket, "link":data.link, "episode":data.episode,
              "resolved_seen":false, "index_pending":has(data.index_pending) && data.index_pending,
              "reopen_seen":true, "source":has(data.source) ? data.source : "",
-             "last_state_ms":has(event.data.body.changed_at)
-               ? event.data.body.changed_at : data.last_state_ms,
+             "last_state_ms":event.data.body.changed_at,
              "groups":has(data.groups) ? data.groups : {}
            }, "outcome":"closure skipped", "note":"reopen_seen"}
         : {"state":"closing", "data":{
@@ -127,8 +125,7 @@ states:
                : (has(event.data.body.source) && event.data.body.source == "command") ? "command"
                : (has(event.data.body.source) && event.data.body.source == "reconcile") ? "reconcile"
                : "poll",
-             "last_state_ms":has(event.data.body.changed_at)
-               ? event.data.body.changed_at : data.last_state_ms,
+             "last_state_ms":event.data.body.changed_at,
              "groups":has(data.groups) ? data.groups : {}
            },
            "calls":[{"slot":"index", "target":"store.get",
@@ -228,19 +225,18 @@ states:
            type(event.data.body) == map && has(event.data.body.issue) &&
            type(event.data.body.issue) == string && event.data.body.issue != "" &&
            has(event.data.body.resolved) && type(event.data.body.resolved) == bool &&
-           (!has(event.data.body.changed_at) || type(event.data.body.changed_at) == int))
+           (has(event.data.body.changed_at) && type(event.data.body.changed_at) == int))
         ? {"state":"pending", "data":data, "outcome":"closure skipped", "note":"bad_payload"}
-        : has(event.data.body.changed_at) && has(data.last_state_ms) &&
-          (type(data.last_state_ms) == int || type(data.last_state_ms) == double) &&
-          double(event.data.body.changed_at) <= double(data.last_state_ms)
+        : has(data.last_state_ms) &&
+          ((type(data.last_state_ms) == int && event.data.body.changed_at <= data.last_state_ms) ||
+           (type(data.last_state_ms) == double && double(event.data.body.changed_at) <= data.last_state_ms))
         ? {"state":"pending", "data":data, "outcome":"closure skipped", "note":"stale_hook"}
         : !event.data.body.resolved
         ? {"state":"pending", "data":{
              "ticket":data.ticket, "link":data.link, "episode":data.episode,
              "resolved_seen":false, "index_pending":has(data.index_pending) && data.index_pending,
              "reopen_seen":true, "source":has(data.source) ? data.source : "",
-             "last_state_ms":has(event.data.body.changed_at)
-               ? event.data.body.changed_at : data.last_state_ms,
+             "last_state_ms":event.data.body.changed_at,
              "groups":has(data.groups) ? data.groups : {}
            }, "outcome":"closure skipped", "note":"reopen_seen"}
         : {"state":"pending", "data":{
@@ -250,8 +246,7 @@ states:
                : (has(event.data.body.source) && event.data.body.source == "command") ? "command"
                : (has(event.data.body.source) && event.data.body.source == "reconcile") ? "reconcile"
                : "poll",
-             "last_state_ms":has(event.data.body.changed_at)
-               ? event.data.body.changed_at : data.last_state_ms,
+             "last_state_ms":event.data.body.changed_at,
              "groups":has(data.groups) ? data.groups : {}
            },
            "calls":!has(data.index_pending) || !data.index_pending
@@ -270,11 +265,11 @@ states:
           type(event.data.body) == map && has(event.data.body.issue) &&
           type(event.data.body.issue) == string && event.data.body.issue != "" &&
           has(event.data.body.resolved) && type(event.data.body.resolved) == bool &&
-          (!has(event.data.body.changed_at) || type(event.data.body.changed_at) == int))
+          (has(event.data.body.changed_at) && type(event.data.body.changed_at) == int))
       ? {"state":"closing", "data":data, "outcome":"closure skipped", "note":"bad_payload"}
-      : has(event.data.body.changed_at) && has(data.last_state_ms) &&
-        (type(data.last_state_ms) == int || type(data.last_state_ms) == double) &&
-        double(event.data.body.changed_at) <= double(data.last_state_ms)
+      : has(data.last_state_ms) &&
+        ((type(data.last_state_ms) == int && event.data.body.changed_at <= data.last_state_ms) ||
+         (type(data.last_state_ms) == double && double(event.data.body.changed_at) <= data.last_state_ms))
       ? {"state":"closing", "data":data, "outcome":"closure skipped", "note":"stale_hook"}
       : !event.data.body.resolved
       ? {"state":"closing", "data":{
@@ -282,12 +277,9 @@ states:
            "resolved_seen":data.resolved_seen, "index_pending":has(data.index_pending) && data.index_pending,
            "reopen_seen":true,
            "source":has(data.source) ? data.source : "",
-           "last_state_ms":has(event.data.body.changed_at)
-             ? event.data.body.changed_at : (has(data.last_state_ms) ? data.last_state_ms : null),
+           "last_state_ms":event.data.body.changed_at,
            "groups":has(data.groups) ? data.groups : {}
          }, "outcome":"closure skipped", "note":"reopen_seen"}
-      : !has(event.data.body.changed_at)
-      ? {"state":"closing", "data":data, "outcome":"closure skipped", "note":"close_in_flight"}
       : {"state":"closing", "data":{
            "ticket":data.ticket, "link":data.link, "episode":data.episode,
            "resolved_seen":data.resolved_seen, "index_pending":has(data.index_pending) && data.index_pending,

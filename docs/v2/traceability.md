@@ -6,8 +6,9 @@ Each effective ADDED, MODIFIED, and REMOVED requirement of `add-alert-enrichment
 
 | Gap | Current evidence | Release check |
 |---|---|---|
-| GAP-STATE-TIMESTAMP | The [approved ingress contract](../../openspec/specs/ingress/spec.md#requirement-ing-4--hook-deduplication-keys) requires valid `changed_at` for YouTrack state hooks. The implementation still includes the old missing-timestamp path. | Verify HTTP 400 and zero publication for invalid input and stale-event isolation at closure. |
 | GAP-AGG-2 | [AGG-2](../../openspec/specs/aggregation/spec.md#requirement-agg-2--item-call-and-aggregation-key) states an 8 KiB limit. The [shipped process](../../procedures/processes/aggregate.yaml) checks 16 KiB of JSON-encoded payload, and [the boundary test](../../internal/modules/aggregate/w4_a4_test.go) asserts that limit. Per-family composed text has a separate size check. | Align the stated limit and its scenario with the verified runtime boundary before release. |
+
+The `ING-4`, `RV-3`, `RV-8` and `CLM-12` timestamp rules are covered by `internal/ingress.TestING_4_HookDeduplicationKeys`, `internal/modules/closure.TestRV8_ClosurePayloadGate` and `internal/modules/closure.TestCLM12_ResolutionOrder`. These cover HTTP 400 without publication, deduplication across ingress instances, invalid direct bus input and exact integer ordering. Installations still need to verify that their YouTrack workflow sends the timestamp.
 
 ## Imported evidence
 

@@ -110,12 +110,15 @@ func TestRV8_ClosurePayloadGate(t *testing.T) {
 			map[string]any{"issue": 12, "resolved": true},
 			map[string]any{"issue": "SRE-12"},
 			map[string]any{"issue": "SRE-12", "resolved": "true"},
+			map[string]any{"issue": "SRE-12", "resolved": true},
+			map[string]any{"issue": "SRE-12", "resolved": true, "changed_at": nil},
+			map[string]any{"issue": "SRE-12", "resolved": true, "changed_at": 1.5},
 			map[string]any{"issue": "SRE-12", "resolved": true, "changed_at": "1000"},
 		}
 		for i, body := range bodies {
 			h := newClosureHarness(t)
 			h.deliver(t, "aegis.in.youtrack.state", "bad:"+strconv.Itoa(i), stateHook(body, "workflow", "youtrack"))
-			if h.recordExists("SRE-12") || h.publisher.count("aegis.sig.link") != 0 {
+			if h.recordExists("SRE-12") || h.publisher.count("aegis.sig.link") != 0 || h.publisher.count("aegis.cmd.store.get") != 0 {
 				t.Fatalf("malformed body %#v was accepted", body)
 			}
 		}
@@ -125,7 +128,7 @@ func TestRV8_ClosurePayloadGate(t *testing.T) {
 		h := newClosureHarness(t)
 		h.beginClosing(t, "SRE-12", 1000)
 		h.deliver(t, "aegis.in.youtrack.state", "bad-during-close",
-			stateHook(map[string]any{"issue": "SRE-12", "resolved": "true", "changed_at": 2000}, "workflow", "youtrack"))
+			stateHook(resolutionBody("SRE-12", false, nil), "workflow", "youtrack"))
 		record := h.record(t, "SRE-12")
 		if record.State != "closing" || record.Data["last_state_ms"] != int64(1000) {
 			t.Fatalf("malformed in-flight signal changed closure: %#v", record)
@@ -430,13 +433,15 @@ func TestRV22_ExternalWorkflowPayload(t *testing.T) {
 		}
 	})
 
-	t.Run("legacy payload is unordered", func(t *testing.T) {
+	t.Run("missing change time is rejected on a known ticket", func(t *testing.T) {
 		h := newClosureHarness(t)
 		h.startKnown(t, "SRE-12", "link.H", "4868")
 		h.startResolution(t, "SRE-12", nil)
-		if h.record(t, "SRE-12").Data["last_state_ms"] != nil {
-			t.Fatal("legacy payload changed last_state_ms")
+		record := h.record(t, "SRE-12")
+		if record.State != "known" || record.Data["last_state_ms"] != nil || h.publisher.count("aegis.cmd.store.get") != 0 {
+			t.Fatalf("missing change time affected known ticket: %#v", record)
 		}
+		requireLog(t, h.logs.String(), "closure skipped", "bad_payload")
 	})
 }
 
@@ -770,22 +775,23 @@ func TestCLM12_ResolutionOrder(t *testing.T) {
 		requireLog(t, h.logs.String(), "closure skipped", "stale_hook")
 	})
 
-	t.Run("equal and newer timestamps and legacy", func(t *testing.T) {
+	t.Run("equal and next integer timestamps", func(t *testing.T) {
 		h := newClosureHarness(t)
 		h.startKnown(t, "SRE-12", "link.H", "4868")
-		h.deliver(t, "aegis.in.youtrack.state", "reopen:2000",
-			stateHook(resolutionBody("SRE-12", false, int64(2000)), "workflow", "youtrack"))
-		h.deliver(t, "aegis.in.youtrack.state", "resolve:2000",
-			stateHook(resolutionBody("SRE-12", true, int64(2000)), "workflow", "youtrack"))
+		const last = int64(1 << 53)
+		h.deliver(t, "aegis.in.youtrack.state", "reopen:last",
+			stateHook(resolutionBody("SRE-12", false, last), "workflow", "youtrack"))
+		h.deliver(t, "aegis.in.youtrack.state", "resolve:last",
+			stateHook(resolutionBody("SRE-12", true, last), "workflow", "youtrack"))
 		if h.publisher.count("aegis.cmd.store.get") != 0 {
 			t.Fatal("equal changed_at was not stale")
 		}
-		h.startResolution(t, "SRE-12", nil)
+		h.startResolution(t, "SRE-12", last+1)
 		if h.publisher.count("aegis.cmd.store.get") != 1 {
-			t.Fatal("legacy unordered resolution was not applied")
+			t.Fatal("newer resolution was not applied")
 		}
-		if h.record(t, "SRE-12").Data["last_state_ms"] != int64(2000) {
-			t.Fatal("legacy resolution changed last_state_ms")
+		if h.record(t, "SRE-12").Data["last_state_ms"] != last+1 {
+			t.Fatal("newer resolution did not update last_state_ms exactly")
 		}
 	})
 

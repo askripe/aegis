@@ -64,10 +64,9 @@ The `dedup_key` SHALL be computed by every instance identically from the request
 |---|---|---|
 | Alertmanager notification | `am:<h40>` with `h40` the first 40 lowercase hex characters of SHA-256 of the canonical JSON (`EFR-11` canonical rules) of the body | Alertmanager retries resend the same notification content; no idempotency header exists; window rule in `ING-12` |
 | YouTrack state, payload with string `issue`, boolean `resolved` and integer `changed_at` (epoch ms of the issue change) | `yts:<h40>` of `<issue>\n<resolved>\n<changed_at>` | the change, not the request |
-| YouTrack state, legacy payload without `changed_at` | `yts-req:<request ULID>` | v1 `RV-4` behaviour: no deduplication |
 | YouTrack comment, payload with string `issue` and string `comment_id` | `ytc:<h40>` of `<comment_id>` | one comment, one hook |
 
-A state or comment body that is a JSON object missing its key fields SHALL be answered `400` and not published, except the legacy state payload above. The deduplication keys SHALL NOT depend on the instance, the receive time or the request id, except `yts-req`. The YouTrack state field SHALL be named `changed_at` in every producer of `aegis.in.youtrack.state` (the installed workflow and the synthetic resolution of `ING-10`); no other name (for example `updated_ms`) SHALL be accepted as the key field (`CLM-12`). Subjects and keys are those of `ING-2` and this table and SHALL NOT be renamed by other capabilities.
+An authenticated state or comment hook whose body is not a JSON object or whose key fields are missing or invalid SHALL receive HTTP `400` and SHALL NOT be published. For a state callback, `changed_at` SHALL be a JSON integer representing the epoch millisecond time of the issue change. An absent field, a non-integer value or an alternative field such as `updated_ms` SHALL NOT qualify. Every producer of `aegis.in.youtrack.state`, including synthetic resolutions under `ING-10`, SHALL carry `changed_at`. The ingress deduplication keys SHALL NOT depend on the instance, receive time or request id. `ING-2` and this table own the ingress subjects and keys.
 
 #### Scenario: Same comment through two replicas
 
@@ -81,11 +80,17 @@ A state or comment body that is a JSON object missing its key fields SHALL be an
 - **WHEN** ingress publishes it
 - **THEN** it SHALL have the same message id, the duplicate window SHALL have passed, and a second message SHALL be stored (`MOD-2`)
 
-#### Scenario: State hook with the legacy field name
+#### Scenario: State hook with missing or invalid change time
 
-- **GIVEN** a state payload with string `issue`, boolean `resolved` and integer `updated_ms` but no `changed_at`
+- **GIVEN** an authenticated state callback with a string `issue` and boolean `resolved`, and `changed_at` either absent, `null`, a string, a non-integer number, or supplied only as `updated_ms`
 - **WHEN** it arrives on `/v1/youtrack`
-- **THEN** it SHALL be treated as the legacy payload, keyed `yts-req:<request ULID>` and not deduplicated against any other state hook
+- **THEN** ingress SHALL return HTTP `400` and SHALL NOT publish a hook message
+
+#### Scenario: The same state change through two replicas
+
+- **GIVEN** two authenticated callbacks with equal `issue`, `resolved` and `changed_at` arrive within the duplicate window
+- **WHEN** both replicas publish the callbacks
+- **THEN** both publications SHALL use the same `in:yts:<h40>` message id and JetStream SHALL store one message
 
 ### Requirement: ING-5 — Publication, deduplication window and answer
 
@@ -163,11 +168,11 @@ The hook message on `aegis.in.alertmanager.notification` SHALL be consumed by th
 
 ### Requirement: ING-10 — YouTrack hook consumers
 
-Hook messages on `aegis.in.youtrack.state` and `aegis.in.youtrack.comment` SHALL be consumed only by the module processes that declare them as start or signal subjects (closure and commands modules, owned outside this capability). The closure of a link SHALL have exactly one input path: `aegis.in.youtrack.state`. A synthetic resolution produced inside aegis SHALL be published on the same subject with the same envelope, `source: "youtrack"`, `type: "state"`, `principal: "aegis"`, `ingress: "<publishing instance>"` and `dedup_key: "yts:<h40>"` computed as in `ING-4`. Its `changed_at` SHALL be YouTrack's own resolution time of the issue as read from YouTrack (the issue change that resolved it), never the time of the poll or of publication, so that the synthetic resolution and the workflow's hook for the same change carry the same key and deduplicate against each other (`ING-4`). The poll branch that decides to publish a synthetic resolution, and the closure module's ordering of state hooks by `changed_at`, are owned outside this capability (`RV-16`…`RV-19`, `TKM-6`, `CLM-12`); this requirement fixes only the subject, the envelope and the source of `changed_at`.
+Hook messages on `aegis.in.youtrack.state` and `aegis.in.youtrack.comment` SHALL be consumed only by the module processes that declare them as start or signal subjects (closure and commands modules, owned outside this capability). The closure of a link SHALL have exactly one input path: `aegis.in.youtrack.state`. A synthetic resolution produced by polling or reconciliation SHALL use the same subject and envelope, with `source: "youtrack"`, `type: "state"`, `principal: "aegis"`, `ingress: "<publishing instance>"` and `dedup_key: "yts:<h40>"` computed as in `ING-4`. Its `changed_at` SHALL be the issue's resolution time as read from YouTrack. This lets the synthetic resolution and the workflow's hook for the same change share a key. Command-source resolutions SHALL use the same subject and carry valid `changed_at`, with their message identity defined by `CMD-18`. Closure ordering is defined by `CLM-12`.
 
 #### Scenario: Two closure inputs, one path
 
-- **GIVEN** a YouTrack resolution hook and an aegis synthetic resolution for issue CBR-1 with the same `changed_at`
+- **GIVEN** a YouTrack resolution hook and a synthetic poll or reconciliation resolution for the same issue and `changed_at`
 - **WHEN** both are published
 - **THEN** both SHALL carry message id `in:yts:<h40>` and at most one SHALL be stored within the window
 

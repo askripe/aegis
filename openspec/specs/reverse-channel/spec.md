@@ -8,32 +8,31 @@ Define how YouTrack resolution notifications enter the core and close the curren
 
 ### Requirement: RV-3 — Raw webhook publication
 
-Change: the core endpoint that published `aegis.youtrack` is replaced by the ingress state-hook route and subject `aegis.in.youtrack.state`.
-
-The YouTrack state hook SHALL be accepted by ingress and published on `aegis.in.youtrack.state` (ING-2, ING-3);
-the core SHALL no longer serve `POST /v1/youtrack` after migration (MIG-7). `closure` SHALL take resolutions only from that
-subject (one closure path; synthetic resolutions use the same subject, ING-10).
+In v2, ingress SHALL serve `POST /v1/youtrack`. After source authentication (`ING-6`) and payload validation (`ING-4`, `RV-22`), ingress SHALL publish the state hook on `aegis.in.youtrack.state` using the `ING-3` envelope and respond under `ING-5`. `closure` SHALL receive state notifications only from that subject, which also carries synthetic resolutions (`ING-10`).
 
 #### Scenario: Hook through ingress
-- **WHEN** the YouTrack workflow posts `{issue:"SRE-12", resolved:true}` to ingress
-- **THEN** `closure` for SRE-12 SHALL receive it as a message on the state subject
+- **GIVEN** the YouTrack workflow is authenticated
+- **WHEN** it posts `{"issue":"SRE-12","resolved":true,"changed_at":1795430400000}` to `/v1/youtrack`
+- **THEN** ingress SHALL publish the validated body in a state envelope on `aegis.in.youtrack.state` for `closure` and respond `200` after the publication acknowledgement
 
 #### Scenario: Non-object JSON
-- **WHEN** the ingress state-hook route receives the valid JSON value `null`
-- **THEN** it SHALL publish `null` on `aegis.in.youtrack.state` and leave payload interpretation to `closure`
+- **GIVEN** the YouTrack workflow is authenticated
+- **WHEN** it posts the JSON value `null` to `/v1/youtrack`
+- **THEN** ingress SHALL respond `400` and SHALL NOT publish a state message
 
 ### Requirement: RV-8 — Closure payload gate
 
-Change: the gate is applied by the `closure` process module instead of the ordered closure procedure, and state-hook resolutions are ordered by `changed_at`.
-
-`closure` SHALL proceed only on a payload object with string `issue` and `resolved` boolean true; `resolved` false
-SHALL be recorded as `reopen_seen` on an existing record or decline the start; any other shape SHALL decline the start
-or drop the signal with reason `bad_payload`. A state-hook resolution SHALL be ordered by its `changed_at` (ING-4,
-ING-10, CLM-12).
+For a message on `aegis.in.youtrack.state`, `closure` SHALL require a body object with string `issue`, boolean `resolved` and valid integer `changed_at` (`ING-4`, `ING-10`). Invalid state messages SHALL decline the start or drop the signal with reason `bad_payload`. They SHALL NOT change closure or link state or emit `close`. A valid state message SHALL be ordered by `changed_at` under `CLM-12`. A valid `resolved:false` may record `reopen_seen` on an existing record under `CLM-12` or decline the start if no record exists.
 
 #### Scenario: Reopened notification
-- **WHEN** `{issue:"SRE-12", resolved:false}` arrives for an existing record
-- **THEN** the link SHALL not change
+- **GIVEN** an existing closure record for SRE-12 in state `known`
+- **WHEN** a valid `resolved:false` state message arrives with a `changed_at` newer than the last applied state
+- **THEN** `closure` SHALL record `reopen_seen` and update the last state time under `CLM-12` without changing the link
+
+#### Scenario: Missing or invalid change time on the bus
+- **GIVEN** a state message bypasses ingress and provides no valid `changed_at`
+- **WHEN** `closure` receives it as a start or signal
+- **THEN** `closure` SHALL decline the start or drop the signal as `bad_payload`, leaving closure and link state unchanged and sending no `close`
 
 ### Requirement: RV-9 — Indexed closure decision
 
@@ -87,10 +86,7 @@ runtime (IF-11) without a partial commit.
 
 Change: duplicates are absorbed by the ingress message id and the `closure` record state instead of by re-reading the link.
 
-Duplicate resolution messages (ingress replicas, workflow retries, poll and hook for one resolution) SHALL be
-absorbed: messages with equal `issue`, `resolved` and `changed_at` share message id `in:yts:<h40>` (ING-4, ING-10) and
-are stored once within the window; beyond it, in `closing` or `closed` a further resolution SHALL be dropped; a repeated `close` to a closed link SHALL be
-answered `rejected closed` without a write.
+Duplicate workflow, poll and reconciliation resolution messages with equal `issue`, `resolved` and `changed_at` SHALL share message id `in:yts:<h40>` and be stored once within the window (`ING-4`, `ING-10`). Beyond that window, a stale state message SHALL be dropped under `CLM-12`. Command-source resolutions use the message identity in `CMD-18`. A repeated `close` to a closed link SHALL be answered `rejected closed` without a write.
 
 #### Scenario: Hook and poll both report
 - **GIVEN** the hook moved `closure` SRE-12 to `closing`
@@ -135,13 +131,10 @@ YTE-4), never the poll time (ING-10). No other subject SHALL carry a resolution;
 
 ### Requirement: RV-22 — External workflow payload
 
-Change: the payload gains `changed_at`; a payload without it is accepted as legacy and unordered.
-
 The external YouTrack workflow payload SHALL be `{issue, resolved, changed_at}`, where `changed_at` is the epoch
-millisecond time of the issue change that set the resolution state (ING-4, ING-10); the workflow SHALL send it. A legacy
-payload without `changed_at` is accepted by ingress without dedup (ING-4 `yts-req`) and SHALL be handled by `closure`
-as unordered (CLM-12). Ingress MAY add `hook_id` and `source`. The native YouTrack webhook schema SHALL NOT be the
-closure contract.
+millisecond time of the issue change that set the resolution state (ING-4, ING-10). Ingress SHALL reject missing or
+invalid `changed_at` as specified by ING-4. Ingress MAY add `hook_id` and `source`. The native YouTrack webhook schema
+SHALL NOT be the closure contract.
 
 #### Scenario: Ingress adds hook id
 - **WHEN** ingress publishes the state hook with `hook_id`
@@ -324,7 +317,8 @@ failed` (CLM-4), which reconciliation reports as `state_mismatch`.
 `closure` SHALL keep `data.last_state_ms`, the largest `changed_at` (ING-4, ING-10) of an applied message on
 `aegis.in.youtrack.state`, hooks and synthetic resolutions alike. A message whose `changed_at` is not greater than
 `last_state_ms` SHALL be dropped with outcome `stale_hook`; a newer `resolved:false` in `known` SHALL record
-`reopen_seen` and update `last_state_ms`. A legacy hook without `changed_at` (RV-22) carries no `changed_at`; it SHALL be applied unordered and SHALL NOT change `last_state_ms`.
+`reopen_seen` and update `last_state_ms`. A state message without a valid `changed_at` SHALL be rejected under RV-8
+with no mutation of closure state or link state.
 
 #### Scenario: Old resolution after a reopen
 - **GIVEN** `closure` SRE-12 applied `resolved:false` with `changed_at` 2000

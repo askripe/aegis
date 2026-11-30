@@ -154,7 +154,9 @@ Cutover SHALL stop the v1 process gracefully (`IF-21`), read the ack floor strea
 |---|---|---|
 | linking procedure | `aegis.alert` | linking module `proc-<type>` |
 | ticket procedure | `aegis.link` | ticket module `proc-<type>` |
-| closure procedure | `aegis.youtrack` | none: closure consumes `aegis.in.youtrack.state`; v1 messages after F are replayed by `aegis migrate replay-closure` as state hook messages with key `yts-req:v1seq:<v1 stream sequence>`, so that a re-run of the tool is deduplicated |
+| closure procedure | `aegis.youtrack` | none: closure consumes `aegis.in.youtrack.state`. The migration replay tool uses `yts-req:v1seq:<v1 stream sequence>` to deduplicate repeated runs. This replay identity does not bypass the state payload validation in `RV-8`. |
+
+Before using closure replay in a migration, verify that its inputs carry the actual YouTrack issue-change time as valid `changed_at`. The legacy replay path requires separate review if the source messages lack that time. The clean installation profile does not use closure replay.
 
 #### Scenario: Message in flight at cutover
 

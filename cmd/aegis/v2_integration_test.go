@@ -114,7 +114,12 @@ transitions:
 
 func waitAdminAddress(t *testing.T, output *lockedBuf, role string, results ...chan error) string {
 	t.Helper()
-	deadline := time.Now().Add(adminAddressWait(t))
+	return waitRoleAddress(t, output, role, adminAddressWait(t), results...)
+}
+
+func waitRoleAddress(t *testing.T, output *lockedBuf, role string, timeout time.Duration, results ...chan error) string {
+	t.Helper()
+	deadline := time.Now().Add(timeout)
 	for time.Now().Before(deadline) {
 		for _, line := range logcheck.Find(output.String(), "listening") {
 			if line.String("role") == role {

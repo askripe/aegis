@@ -6,7 +6,7 @@ Prepare Aegis v2.0 for a clean installation. Retain the imported implementation 
 
 Prepare a separate GitHub history with exactly two commits: an audited v1 snapshot for historical reference, followed by the audited v2 snapshot. Keep the detailed working history locally.
 
-**Status: Gate V2-1 accepted. Phase 2 is in progress, starting with Y-2-1506.**
+**Status: Phase 2 in progress. Y-2-1506 is complete. The first unchecked step is Y-2-1445.**
 
 The local [v1 production plan](production-update-plan.md) is the model for checkpoints, explicit gates, and evidence. Its deployment procedures and production permissions do not carry over to this plan.
 
@@ -92,7 +92,7 @@ Use the existing OpenSpec and runbook as the basis for the clean profile. Preser
 
 Each item is a separate checkpoint. Verify the fresh-start path before changing bootstrap code. Keep the migration helpers, ordered runtime and legacy readers in place for v2.0.
 
-- [ ] **Y-2-1506 — Rehearse fresh bootstrap.** Start the shipped v2 definitions on empty JetStream. Before the first hook, verify stores, `stage-ingest`, `proc-link`, `proc-ticket`, `proc-closure` and the enabled profile's registry targets. Check repeat provision and compatible reuse after restart.
+- [x] **Y-2-1506 — Rehearse fresh bootstrap.** `TestV2CleanInstallBootstrap` passed in Docker (58 s, embedded NATS 2.11.4, local YouTrack HTTP double). The test starts with empty stores and no consumers, loads the entire shipped definition tree and enables the native base workflow. Provision creates `stage-ingest`, `proc-aggregate` and `proc-closure` without changing store settings. Normal host startup supplies `proc-link` and `proc-ticket`. The test checks active pulls and live YouTrack targets before starting ingress, repeats provision, and verifies original durables survive host restart. The shipped variables require host Grafana aliases at load even when enabling only the base workflow. First-hook and lifecycle acceptance follow in Y-2-1446.
 - [ ] **Y-2-1445 — Implement the approved hook contracts.** Address mandatory `changed_at` at ingress and closure and any other approved hook changes. Run targeted auth, route, ordering, deduplication and rejection tests with safe fixtures.
 - [ ] **Y-2-1507 — Fix other confirmed v2.0 blockers.** Apply the approved fixes found by the rehearsal and contract review. Use a separate commit and focused regression test for each fix. Hook changes belong to Y-2-1445.
 - [ ] **Y-2-1430 — Prepare portable installation and enrichment.** Document role startup, optional enrichment, Grafana datasources and external prerequisites. Render the installation bundle and verify applicable roles start locally with test services.
@@ -170,3 +170,4 @@ Use Git-tracked summaries for decisions and reproducible checks. Raw logs, rende
 | 2026-11-30 | Y-1-1441 | Aligned IF-15, ING-9 and STR-8 with the clean profile. Documented the durable readiness boundary, platform-owned settings and membership retention with compaction disabled. Four focused Docker tests passed. | Define specification and publication boundaries under Y-1-1427. |
 | 2026-11-30 | Y-1-1427 | Indexed the maintained v2 contract, marked the already-applied proposals historical, and identified the v1 checkout and the open clean-release checks. Validated 134 relative link targets and the structure of 25 capabilities, 471 requirement IDs and 899 scenarios. | Await explicit owner acceptance of Gate V2-1. Phase 2 has not started. |
 | 2026-11-30 | Gate V2-1 | Owner accepted the clean v2.0 contract and authorized Phase 2 through the next gate. | Rehearse the shipped bootstrap under Y-2-1506. |
+| 2026-11-30 | Y-2-1506 | Ran `TestV2CleanInstallBootstrap` in Docker with shipped definitions and a disposable JetStream. Provision, live fetchers, registry targets and reuse after restart passed. No bootstrap code change was needed. | Implement the approved state-hook contract under Y-2-1445. |

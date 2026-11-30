@@ -6,7 +6,7 @@ Prepare Aegis v2 for a clean installation. Bring the implementation and both Ope
 
 Prepare a separate GitHub history with exactly two commits: an audited v1 snapshot for historical reference, followed by the audited v2 snapshot. Keep the detailed working history locally.
 
-**Status: Phase 0 checks complete. Gate V2-0 awaits owner acceptance.**
+**Status: Phase 0 complete. Gate V2-0 accepted. Phase 1 is ready to start. Phase 2 requires Gate V2-1.**
 
 The local [v1 production plan](production-update-plan.md) is the model for checkpoints, explicit gates, and evidence. Its deployment procedures and production permissions do not carry over to this plan.
 
@@ -59,7 +59,7 @@ Local evidence directory: `/tmp/aegis-v2-baseline.AFaIzF`.
 
 ### Gate V2-0 — import accepted
 
-**Ready for owner decision.** The import checksum matches the donor delta, both Go modules passed in Docker, and the local base and shadow renders passed. The target's v1 records are preserved. Phase 1 begins after gate acceptance and an explicit execution command.
+**Accepted by the owner on 2026-11-30.** The import checksum matches the donor delta, both Go modules passed in Docker, and the local base and shadow renders passed. The target's v1 records are preserved. Phase 1 awaits an explicit execution command.
 
 ## 4. Phase 1 — normative specification for clean v2
 
@@ -143,3 +143,4 @@ Use Git-tracked summaries for decisions and reproducible checks. Raw logs, rende
 | 2026-11-30 | Y-0-1420 | Created local `v2` from `v1.0.0` and recorded the unchanged target refs. The checkpoint contains this plan only. | Await the explicit command for Y-0-1421, the import substep. |
 | 2026-11-30 | Y-0-1421 | Imported the complete `5617672..886bd6c` delta by reading the donor Git objects. Verified the patch checksum and preserved the target's v1 production records. Recorded inherited whitespace findings. | Await the explicit command for Y-0-1437, the Docker suite and local manifest render. |
 | 2026-11-30 | Y-0-1437 | Both Go modules passed in Docker. The base and shadow renders parsed and had 18 and two unique objects, respectively. Recorded versions, checksums and coverage limits above. | Await owner acceptance of Gate V2-0. |
+| 2026-11-30 | Gate V2-0 | Owner accepted the import baseline. Phase 0 is complete. | Phase 1 is ready to start. Phase 2 requires owner acceptance of the clean v2 contract at Gate V2-1. |

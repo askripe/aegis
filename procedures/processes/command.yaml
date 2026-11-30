@@ -7,8 +7,8 @@ start:
 signals:
   - "subject": aegis.sig.command
     "key": 'has(event.data.key) ? event.data.key : "yt:" + event.data.comment_id'
-# The synthetic closure hook publication of CMD-18 is declared here (D-27):
-# it authorizes publishing, never subscribing.
+# CMD-18 declares this subject for the command's conditional synthetic resolution. Subscriptions
+# are separate under EFR-2.
 "publishes": [aegis.in.youtrack.state]
 settings:
   file: commands.yaml

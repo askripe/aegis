@@ -246,11 +246,9 @@ func hostMaxBytes(configured map[string]int64) map[string]int64 {
 	return out
 }
 
-// resumeForceValues reads the commands settings of the shipped procedures
-// directory (E-25 / F-166, amendment P-32): `aegis module resume` publishes
-// its force reconciliation request with close_state, relink_state and
-// relink_link_type from settings/commands.yaml, and a force request without
-// them is refused by the gate and the run.
+// resumeForceValues reads the deployed commands settings for the reconciliation triggered by
+// module resume. EFR-29 and RCN-8 describe the force request; the gate and run require
+// close_state, relink_state and relink_link_type.
 func resumeForceValues(cfg config.V2Config) (effectrt.ForceValues, error) {
 	values := effectrt.ForceValues{}
 	dir := ""

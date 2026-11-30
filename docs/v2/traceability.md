@@ -18,6 +18,7 @@ The `ING-4`, `RV-3`, `RV-8` and `CLM-12` timestamp rules are covered by `interna
 | GAP-4 | RV-3, RV-8, CLM-12 | HTTP currently accepts an empty string for issue; the closure process rejects it. The contract still needs a decision on whether the rejection occurs at HTTP ingress or after publication. This does not change validation of changed_at. |
 | GAP-5 | MIG-6 | The cutover test verifies the F+1 delivery position with a native v2 alert. Native linking validates schema_version 2; consuming from F+1 does not establish that a historical v1 alert is processed. Legacy payload compatibility remains open for cutover. |
 | GAP-6 | MIG-5, MIG-9 | This audit has local clean-install evidence. It does not confirm the v1/v2 corpus comparison with three ingress replicas or the production run after cutover. These are migration evidence gaps. |
+| GAP-7 | ING-10, CMD-16, CMD-17, CMD-18, CLM-16 | The state subject is the notification input of the closure process. The close and relink command groups can change links before producing a conditional state notification. ING-10 calls that subject the sole input path for closing a link, which also appears to cover the direct group path. The specification needs to reconcile the scopes. |
 
 ## Imported evidence
 

@@ -97,10 +97,8 @@ func wfRequireTraceID(t *testing.T, record map[string]any, traceID, spanID strin
 	}
 }
 
-// TestOBS7HookLogRecordsCarryTraceID proves F-257: the per-hook ingress
-// records are logged with the request context, so the trace-aware handler adds
-// the active ingress.receive span's trace_id and span_id (OBS-7) while the
-// span runs, and the logs of one hook path join by the hook trace id.
+// TestOBS7HookLogRecordsCarryTraceID checks OBS-7 and ING-11. The request context supplies
+// trace_id and span_id to ingress outcome logs while the hook span is active.
 func TestOBS7HookLogRecordsCarryTraceID(t *testing.T) {
 	const hookBody = `{"receiver":"team","alerts":[{"status":"firing"}]}`
 

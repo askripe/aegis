@@ -42,10 +42,8 @@ func traceIDOf(t *testing.T, traceparent string) string {
 	return parts[1]
 }
 
-// TestOBS6IngressReceiveSpanExported proves the composition fix of F-77: with
-// the role's Telemetry passed into ingress.Options, an accepted hook exports
-// exactly one ingress.receive SERVER span (OBS-6) and continues the caller's
-// trace, and the published hook carries that trace id (OBS-3, OBS-4).
+// TestOBS6IngressReceiveSpanExported checks OBS-6 and ING-13 with the role tracer: an accepted
+// hook exports one ingress.receive SERVER span in the caller's trace.
 func TestOBS6IngressReceiveSpanExported(t *testing.T) {
 	b := newFakeBus()
 	opts := testOptions(noneSources())

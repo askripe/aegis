@@ -60,13 +60,9 @@ func (b *slowIngressBus) count() int {
 	return len(b.stored)
 }
 
-// TestING8RoleProcessWaitsForInFlightPublication checks ING-8 through the
-// real roleProcess and ingress.Server (F-976): after the stop the ingress
-// keeps serving for ingress.drain and then waits for an in-flight publication
-// within its deadline. The hook's publication outlives the 100 ms drain by
-// 500 ms; it is answered 200 and stored before Run returns. Before the fix
-// the HTTP shutdown got only the drain as its budget and Run returned with
-// the publication still in flight.
+// TestING8RoleProcessWaitsForInFlightPublication checks ING-8 and IF-21 through roleProcess and
+// ingress.Server. During the drain, ingress keeps serving and waits for an in-flight publication
+// within its deadline before exiting.
 func TestING8RoleProcessWaitsForInFlightPublication(t *testing.T) {
 	const drain = 100 * time.Millisecond
 	slow := &slowIngressBus{hold: 600 * time.Millisecond, started: make(chan struct{})}

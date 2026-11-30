@@ -25,10 +25,8 @@ const (
 	// stages copy it unchanged for hook-age observations.
 	HookAtHeader = "Aegis-Hook-At"
 
-	// HookSourceHeader carries the source of the accepted hook (the route
-	// source, alertmanager or youtrack). It is set and copied exactly like
-	// HookAtHeader so that the final event of the path can label
-	// aegis_hook_final_seconds (OBS-9, D-24).
+	// HookSourceHeader carries the accepted route source under ING-3. It follows the hook acceptance
+	// time through the publication path so that OBS-9 can label aegis_hook_final_seconds.
 	HookSourceHeader = "Aegis-Hook-Source"
 )
 

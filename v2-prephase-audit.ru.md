@@ -1,6 +1,6 @@
 # Aegis v2 — журнал аудита OpenSpec
 
-**Состояние.** Последний проверенный каталог `observability` (Y-1-1670). Следующий по плану — `procedure-runtime` (Y-1-1671).
+**Состояние.** Последний проверенный каталог `procedure-runtime` (Y-1-1671). Следующий по плану — `migration` (Y-1-1672).
 
 Срез для проверки — `243087a94bb497676a4d15c6a3b1da48c2d26ab0`. Справочная реализация и предыдущие тестовые срезы зафиксированы в [плане префаз](v2-prephase-plan.ru.md). Перечни ID ниже сняты из Git на базовом срезе. Ссылки на файлы ведут к текущей рабочей копии.
 
@@ -510,14 +510,22 @@
 
 ## Y-1-1671 — procedure-runtime
 
-**Состояние.** Ожидает проверки.
+**Состояние.** Сверены 23 активных ID. Пробелы и границы доказательств указаны в таблице.
 
 **Область проверки из плана.** `internal/procedure`, `internal/runner`, `procedures/now/`. Ordered DSL, ошибки загрузки и выполнения, применимость каждого правила к чистому и совместимому режимам.
 
 **Активные ID (23).** `PRC-1`, `PRC-2`, `PRC-3`, `PRC-4`, `PRC-5`, `PRC-6`, `PRC-7`, `PRC-8`, `PRC-9`, `PRC-10`, `PRC-11`, `PRC-12`, `PRC-13`, `PRC-14`, `PRC-15`, `PRC-16`, `PRC-17`, `PRC-18`, `PRC-19`, `PRC-20`, `PRC-23`, `PRC-24`, `PRC-25`. [Спецификация](openspec/specs/procedure-runtime/spec.md)
 
+**Штатный путь и границы.** Ordered DSL используется для поддерживаемых bus procedures; native state machines имеют собственную модель переходов. Старые HTTP procedures не загружаются host.
+
 | Условие или сценарий | Фактическое поведение | Код или YAML | Тест, срез и граница доказательства | ID и правило OpenSpec | Статус | Последствие и каталог-владелец |
 |---|---|---|---|---|---|---|
+| Загрузка native/ordered definitions и старых HTTP YAML | Host разбирает свои definitions и ordered bus procedures. Legacy HTTP trigger пропускается без валидации оставшейся части старого файла; старый core имеет отдельный loader path. | [internal/procedure/load.go](internal/procedure/load.go) · [internal/procedure/zz_wf_load_test.go](internal/procedure/zz_wf_load_test.go) · [cmd/aegis/v2_roles.go](cmd/aegis/v2_roles.go) | TestPRC1HostRetiresInvalidHTTPBody, TestPRC18HTTPTriggeredRunRetired, TestPRC18RuntimeHTTPRetirement. | `PRC-1`, `PRC-18` | Условный режим или legacy | HTTP-only DSL относится к прежнему core; поведение исключения важно при описании host loader. |
+| Формат, trigger, закрытая CEL-среда и input | Ordered loader проверяет trigger и объявления, структура YAML закрыта, CEL выражения компилируются в доступном lexical scope. Runtime обрабатывает ошибки eval/marshal через результат выполнения. | [internal/procedure](internal/procedure) · [internal/runner/exec.go](internal/runner/exec.go) · [internal/celenv](internal/celenv) | TestPRC2ProcedureTrigger, TestPRC7OrderedCELRemainsClosed и статическая сверка loader и exec. | `PRC-2`, `PRC-3`, `PRC-4`, `PRC-5`, `PRC-6`, `PRC-7`, `PRC-8` | Совпадает | Transition CEL native runtime описана отдельно в PRC-23. |
+| Набор шагов, ветвления, KV и emit | Runner выполняет шаги по порядку, ограничивает область emit, сохраняет ordered checkpoint/outbox и при повторном запуске восстанавливает публикацию в пределах её контракта. | [internal/runner/runner.go](internal/runner/runner.go) · [internal/runner/exec.go](internal/runner/exec.go) · [internal/runner/emit.go](internal/runner/emit.go) · [internal/runner/outbox.go](internal/runner/outbox.go) | TestPRC9CurrentStepSetAndEmit, TestPRC10OrderedRunAndRestart, TestStepIfCallReturn, TestStepWhenForEach, TestStepStore, TestPRC14EventPublication. | `PRC-9`, `PRC-10`, `PRC-11`, `PRC-12`, `PRC-13`, `PRC-14` | Совпадает | Свойства native outbox описаны отдельно. |
+| Создание issue через ordered host | Ordered runner кэширует значение, которое для v2 adapter равно short name. Реальный lookup project принадлежит YouTrack effector. Comment и get_issue тоже выполняются через команды. | [cmd/aegis/v2_ordered.go](cmd/aegis/v2_ordered.go) · [internal/runner/exec.go](internal/runner/exec.go) · [internal/runner/youtrack_test.go](internal/runner/youtrack_test.go) | TestStepYouTrack проверяет контракт runner с подставным клиентом; реализация orderedYouTrackAdapter.Resolve проверена отдельно. | `PRC-15` | Описано неполно | Нужно явно указать, кому принадлежит lookup и cache, и описать обработку ответов effector отдельно от прямого legacy клиента. |
+| Дедлайны, InProgress, приём bus и ошибки | Ordered runner ограничивает вызовы, проверяет InProgress перед внешним шагом, парсит входной JSON, выполняет правила serial consumer и сообщает итог обработки. | [internal/runner/runner.go](internal/runner/runner.go) · [internal/runner/trigger.go](internal/runner/trigger.go) · [internal/runner/exec.go](internal/runner/exec.go) · [cmd/aegis/v2_ordered.go](cmd/aegis/v2_ordered.go) | TestStepInProgress, TestBusTrigger, TestPRC19ConsumerDerivationAndOrder. В v2 adapter вызов команды использует timeout 10 s. | `PRC-16`, `PRC-17`, `PRC-19`, `PRC-20` | Совпадает | HTTP ветка legacy не использует bus progress. |
+| Native CEL, helpers, стоимость и размер события | Native CEL имеет отдельные bindings и чистые helpers. Cost limit завершает переход с ошибкой, oversized event отбрасывается до eval. | [internal/celenv/process.go](internal/celenv/process.go) · [internal/effectrt/engine.go](internal/effectrt/engine.go) · [internal/effectrt/types.go](internal/effectrt/types.go) | TestPRC23ProcessTransitionEnvironment, TestPRC24HelpersThroughCEL, TestWFPRC25EngineEvaluationLimits. | `PRC-23`, `PRC-24`, `PRC-25` | Совпадает | Поведение сверено вместе с лимитами и схемой ошибок effect-runtime. |
 
 ## Y-1-1672 — migration
 

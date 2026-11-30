@@ -193,9 +193,8 @@ func TestSCH_6_ExhaustedDeliveryBridge(t *testing.T) {
 	})
 
 	t.Run("Group_operation_write_item_is_handed_back_like_a_command", func(t *testing.T) {
-		// EFR-28 publishes a group operation's write item with the message id
-		// grp:<op>:w<n> (EFC-1 as amended by P-49); its exhaustion must reach
-		// the same hand-back and exhausted result as any other sent write.
+		// This checks that an EFR-28 group write with the EFC-1 message ID uses the same SCH-6
+		// hand-back and exhausted-result path as other sent writes.
 		effects, publisher, backend, clock, advisory := bridgeFixture(t, "group-write")
 		backend.loaded.Headers["Nats-Msg-Id"] = "grp:grp:2f4a1c:res:71ce36:w0"
 		seed(t, effects, "sent.group-write", map[string]any{"send_seq": 1, "reply_to": "aegis.res.command"})

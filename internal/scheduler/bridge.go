@@ -256,8 +256,8 @@ func handBackStage(msgID, cmdID string) int {
 		return 0
 	}
 	if groupWriteID(msgID) {
-		// A write item of a group operation is first published under its own
-		// id (EFR-28; EFC-1 as amended by P-49) and is handed back like a command.
+		// EFR-28 and EFC-1 define the first publication ID of a group write. SCH-6 hands it back as a
+		// command under the usual sent-write rule.
 		return 1
 	}
 	return -1

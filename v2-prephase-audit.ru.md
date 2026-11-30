@@ -1,6 +1,6 @@
 # Aegis v2 — журнал аудита OpenSpec
 
-**Состояние.** Префаза 3 принята. Идёт Y-4-1676, обработан effect-runtime.
+**Состояние.** Префаза 3 принята. Идёт Y-4-1676, обработан effect-scheduler.
 
 Срез для проверки — `243087a94bb497676a4d15c6a3b1da48c2d26ab0`. Справочная реализация и предыдущие тестовые срезы зафиксированы в [плане префаз](v2-prephase-plan.ru.md). Перечни ID ниже сняты из Git на базовом срезе. Ссылки на файлы ведут к текущей рабочей копии.
 
@@ -750,3 +750,4 @@ GAP-1–GAP-6 сохранены. Новые GAP-7–GAP-10 описывают �
 | reconciliation | 11 блоков комментариев в 9 файлах | Указатели RCN уточняют отчёт, бюджет, run gate и порядок восстановления. GAP-9 оставлен открытым. [reconciliation](openspec/specs/reconciliation/spec.md) |
 | aggregation | 4 блоков комментариев в 3 файлах | Уточнены ссылки на admission, измерение пакета и lifetime агрегатора. [aggregation](openspec/specs/aggregation/spec.md) |
 | effect-runtime | 9 блоков комментариев в 6 файлах | Привязаны CEL loader, метаданные keyed calls и журнал EFR-29; поведение GAP-3 не менялось. [effect-runtime](openspec/specs/effect-runtime/spec.md) |
+| effect-scheduler | 3 блоков комментариев в 3 файлах | Привязаны bridge для group writes и проверка identity доменного таймера. [effect-scheduler](openspec/specs/effect-scheduler/spec.md) |

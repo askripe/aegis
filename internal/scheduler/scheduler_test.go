@@ -48,10 +48,8 @@ func TestSCH_1_DurableTimers(t *testing.T) {
 	})
 
 	t.Run("Deterministic_identity_and_cancel_replay", func(t *testing.T) {
-		// The vectors are the first 40 hex characters of sha256sum over the
-		// UTF-8 text "<pid>\n<name>\n<gen>", computed outside Go; they are
-		// asserted on effectrt.TimerID, the id function the binary's runtime
-		// calls for domain timers (armNamedTimer) and slot deadlines (F-308).
+		// The vectors verify the deterministic domain timer identity of SCH-5 using an independent
+		// SHA-256 calculation over process ID, timer name and generation.
 		const want = "94f571244e1781d5614a3a2d47e8074b967f8776"
 		if got := effectrt.TimerID("pid", "repeat", 42); len(got) != 40 || got != want {
 			t.Fatalf("timer ID = %q, want independent SHA-256 vector %s", got, want)

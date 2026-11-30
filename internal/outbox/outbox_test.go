@@ -27,9 +27,8 @@ func newTestRelay(t *testing.T, entries, data *memoryStore, publisher *fakePubli
 	return relay, logs
 }
 
-// stageRequest is the test-side staging input. The binary stages entries with
-// the runner's StoreOutbox (internal/runner/outbox.go); these tests write the
-// same durable value directly, since outbox.Stager was removed (F-241).
+// stageRequest is the test-side staging input. The ordered runner's StoreOutbox writes the same
+// durable entry under OBX-1 and OBX-3.
 type stageRequest struct {
 	Key     string
 	Subject string
@@ -58,8 +57,8 @@ func stageEntry(t *testing.T, entries *memoryStore, clock *fakeClock, request st
 	}
 }
 
-// markReady mirrors the runner's StoreOutbox.MarkReady CAS transition for tests
-// that drive the relay's publication semantics (F-242 removed Relay.PostCommit).
+// markReady mirrors the ordered runner's revision-conditioned ready transition. Tests use it to
+// exercise the subsequent OBX-2 and OBX-4 publication behavior.
 func markReady(t *testing.T, entries *memoryStore, key string) {
 	t.Helper()
 	stored, err := entries.Get(context.Background(), key)

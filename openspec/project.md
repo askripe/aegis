@@ -6,7 +6,7 @@ Aegis processes Alertmanager webhooks through NATS JetStream. Native v2 hosts re
 
 ## Authority
 
-1. The capability specifications below define the maintained v2 contract. The [v2.0 clean installation profile](../docs/v2/clean-install.md) selects the requirements needed for a fresh deployment. The [runbook](../docs/v2/runbook.md) describes operations.
+1. The active requirements in the capability specifications below define the maintained v2 contract. Entries marked **Legacy — historical reference** document earlier behaviour. The [v2.0 clean installation profile](../docs/v2/clean-install.md) selects the requirements needed for a fresh deployment. The [runbook](../docs/v2/runbook.md) describes operations.
 2. The [production Go code](../cmd/aegis/) and [shipped definitions](../procedures/processes/) implement the contract. Adjacent design notes explain implementation choices and may describe earlier versions. The [v2 traceability record](../docs/v2/traceability.md) maps the imported requirements to available evidence and records open discrepancies. A test reference alone does not establish end-to-end coverage.
 3. The [enrichment proposal](changes/add-alert-enrichment/proposal.md) and [architecture proposal](changes/add-aegis-v2/proposal.md) are historical inputs already consolidated into the maintained specifications. Their deltas have already been applied.
 4. For v1, read the [v1 guide](../docs/v1/README.md) and its relative specification links in the `v1.0.0` checkout. The same relative paths in a v2 checkout lead to v2 specifications.
@@ -19,7 +19,7 @@ Specifications are maintained as Markdown and can be reviewed without installing
 
 - Each capability has one `spec.md` containing `## Purpose` and `## Requirements`.
 - Each requirement heading has the form `### Requirement: <id> — <title>`.
-- Every requirement has at least one `#### Scenario:` section with testable GIVEN/WHEN/THEN statements.
+- Every active requirement has at least one `#### Scenario:` section with testable GIVEN/WHEN/THEN statements.
 - `SHALL` and `MUST` are mandatory. `SHOULD` is used only when a documented exception is valid. `MAY` is optional behaviour.
 - A requirement states observable behaviour, inputs, outputs, constraints or error handling. Package names, libraries and internal algorithms belong in `design.md`.
 - Cross-capability behaviour is defined once by its owning identifier and linked by other capabilities.
@@ -28,6 +28,10 @@ Specifications are maintained as Markdown and can be reviewed without installing
 ## Identifier policy
 
 Keep existing requirement IDs stable. The retired `LNK-17`, `YT-17` and `RV-24` and the rejected `PRC-21` and `PRC-22` MUST NOT be reused. Additional removals from the consolidation are recorded in the [ID ledger](../docs/v2/spec-id-ledger.md). Verification identifiers identify evidence.
+
+When a new observable contract replaces an earlier one, assign the replacement a new ID. Keep the earlier heading and anchor, mark the entry **Legacy — historical reference**, summarize the old behaviour and link to the replacement. Legacy entries are outside the active contract and their IDs remain reserved. Clarifications and additional scenarios for the same behaviour keep the existing ID.
+
+Active requirements and their implementation and tests reference the active ID. If a supported mode still requires older behaviour, specify that obligation and its conditions under an active ID for that mode. A historical reference alone carries no compatibility obligation.
 
 ## Capabilities
 

@@ -14,7 +14,7 @@ import (
 // image-bytes member, and asserts the alert-event payloads the stage publishes
 // (the shaped output every downstream process record is built from) hold only
 // the fixed members: schema_version, record, alert, externalURL, status,
-// starts_at, labels, alertname and runbook_url (LNK-2, ENR-22). None of the
+// starts_at, labels, alertname and runbook_url (MOD-24, ENR-22). None of the
 // annotation text, the token value or the image bytes survives the boundary.
 // The records-bucket record itself keeps the raw body by design (MOD-7), so
 // the no-secrets guarantee for process state starts here.

@@ -227,7 +227,7 @@ func TestLNK9_LinkEvent(t *testing.T) {
 			}
 		}
 	})
-	t.Run("externalURL is forwarded for ticket creation (D-20)", func(t *testing.T) {
+	t.Run("MOD-24 externalURL is forwarded for ticket creation", func(t *testing.T) {
 		for _, tc := range []struct {
 			name  string
 			value any

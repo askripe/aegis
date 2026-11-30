@@ -84,7 +84,7 @@ type value struct {
 }
 
 // event is the per-alert event payload.
-// See openspec/specs/ingestion/spec.md, MOD-15.
+// See the historical v1 format in openspec/specs/ingestion/spec.md, MOD-15.
 type event struct {
 	Record string `json:"record"`
 	Alert  int    `json:"alert"`

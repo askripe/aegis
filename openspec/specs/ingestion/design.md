@@ -1,5 +1,7 @@
 # Ingestion Design
 
+This note describes the legacy v1 HTTP handler. The native v2 stage publishes the [MOD-24 payload](spec.md#requirement-mod-24--v2-alert-event-payload).
+
 ## Implementation map
 
 - `internal/amhandler/handler.go` owns the hard-coded Alertmanager HTTP endpoint, record creation and `aegis.alert` publication.

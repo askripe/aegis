@@ -1,5 +1,7 @@
 # Linking Design
 
+This note describes the legacy v1 ordered procedure. The native v2 `link` process uses [LNK-2](spec.md#requirement-lnk-2--linking-input).
+
 ## Implementation map
 
 - `procedures/now/linking.yaml` is the active linking procedure.

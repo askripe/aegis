@@ -172,12 +172,7 @@ Alert events SHALL be published on `aegis.alert` in the file-backed stream named
 
 ### Requirement: MOD-15 — Alert-event payload
 
-An alert-event payload SHALL be exactly `{"record":<record-key>,"alert":<zero-based-index>}` as a JSON object with `record` and `alert` and no copied alert fields.
-
-#### Scenario: Second alert is published
-
-- **WHEN** ingestion publishes the event for alert index 1
-- **THEN** the payload SHALL name the persisted record and integer index 1 only
+**Legacy — historical reference.** In v1, `aegis.alert` carried exactly `{"record":<record-key>,"alert":<zero-based-index>}`. The ordered linking procedure looked up `body.alerts[alert]` in that record. Native v2 uses [MOD-24](#requirement-mod-24--v2-alert-event-payload).
 
 ### Requirement: MOD-16 — Alert-event message identifier
 
@@ -283,3 +278,38 @@ The `ingest` stage SHALL handle a hook message in a span that is a child of the 
 - **GIVEN** a hook message with trace T that contains two alerts
 - **WHEN** the `ingest` stage publishes alert events 0 and 1
 - **THEN** both events SHALL carry a `traceparent` with trace T
+
+### Requirement: MOD-24 — v2 alert-event payload
+
+For each alert element, the native `ingest` stage SHALL publish a JSON object on `aegis.alert` containing `schema_version` (integer `2`), `record` (the persisted record key as a string) and `alert` (the zero-based array index as an integer).
+
+The stage SHALL include the notification's `externalURL` when it is a string. For an alert element that can be decoded as an object with string-or-null `status` and `startsAt` and object-or-null `labels` and `annotations`, the stage SHALL copy the available fields below. If the element cannot be decoded in that form, the stage SHALL omit all fields derived from that element.
+
+| Event field | Source and type |
+|---|---|
+| `status` | Alert `status` string |
+| `alertname` | Alert `labels.alertname` string |
+| `labels` | Alert `labels` object, with its original JSON values |
+| `starts_at` | Alert `startsAt` string |
+| `runbook_url` | Alert `annotations.runbook_url` string |
+| `externalURL` | Notification `externalURL` string, shared by all events for the notification |
+
+The stage SHALL omit missing, null or incorrectly typed source fields and SHALL NOT copy any other fields into the event. Publication of an event does not imply that it has the fields needed for native linking. `LNK-12` defines how linking handles invalid input.
+
+#### Scenario: Two alerts carry their own fields
+
+- **GIVEN** a notification with a string `externalURL`, two alerts with different names and statuses, and a string runbook URL on only the first alert
+- **WHEN** the stage publishes their alert events
+- **THEN** both events SHALL carry version `2`, the same `record` and `externalURL`, and their respective indexes and alert fields, with `runbook_url` present only on the first event
+
+#### Scenario: An alert label has the wrong type
+
+- **GIVEN** a decodable alert element with a numeric `labels.alertname`
+- **WHEN** the stage publishes its alert event
+- **THEN** the event SHALL carry version, record, index and the original `labels` object, and SHALL omit the top-level `alertname` field
+
+#### Scenario: An alert element cannot be decoded
+
+- **GIVEN** an alert element with a numeric `status` and an otherwise valid `labels` object in a notification with a string `externalURL`
+- **WHEN** the stage publishes its alert event
+- **THEN** the event SHALL carry only version, record, index and the notification's `externalURL`

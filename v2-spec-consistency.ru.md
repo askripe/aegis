@@ -19,15 +19,13 @@
 
 ### Блокер на стыке ingestion и linking
 
-В чистой установке `stage-ingest` выпускает `aegis.alert` по `ING-9`, которое явно включает `MOD-15`. Этот ID сохранился из v1 без изменений. Он разрешает ровно два поля, `record` и `alert`. Архитектурная дельта изменила `LNK-2`: нативный link принимает `schema_version: 2` и берёт поля алерта из события. `LNK-12` отклоняет событие без `alertname`, включая корректное по `MOD-15`. [ING-9](openspec/specs/ingress/spec.md#requirement-ing-9--alertmanager-fan-out-stage) · [MOD-15](openspec/specs/ingestion/spec.md#requirement-mod-15--alert-event-payload) · [LNK-2](openspec/specs/linking/spec.md#requirement-lnk-2--linking-input) · [LNK-12](openspec/specs/linking/spec.md#requirement-lnk-12--linking-failure-boundary)
+До исправления `ING-9` требовал, чтобы `stage-ingest` публиковал `aegis.alert` по унаследованному `MOD-15` с ровно двумя полями, `record` и `alert`. Архитектурная дельта изменила `LNK-2`: нативный link принимает `schema_version: 2` и берёт поля алерта из события. `LNK-12` отклоняет событие без `alertname`, включая сообщение прежней схемы. [ING-9](openspec/specs/ingress/spec.md#requirement-ing-9--alertmanager-fan-out-stage) · [MOD-15](openspec/specs/ingestion/spec.md#requirement-mod-15--alert-event-payload) · [LNK-2](openspec/specs/linking/spec.md#requirement-lnk-2--linking-input) · [LNK-12](openspec/specs/linking/spec.md#requirement-lnk-12--linking-failure-boundary)
 
-| Сценарий | Наблюдаемый результат по требованиям |
+| Сценарий | Наблюдаемый результат по требованиям до исправления |
 |---|---|
 | Первый корректный `firing` для `AegisRoute`, link отсутствует. Stage публикует `{"record":"record.example","alert":0}`. | Публикация соответствует `MOD-15`. Linking отклоняет событие как `declined:bad_payload`, link не создаётся. |
 | Тот же `firing`, stage публикует событие v2 с `alertname`, `status` и остальными доступными полями. | Публикация нарушает ограничение `MOD-15` на точный состав. Linking получает данные по `LNK-2`, а `LNM-2` требует открыть эпизод. [LNM-2](openspec/specs/linking/spec.md#requirement-lnm-2--decision-table) |
 
 Локальный stage уже формирует событие v2. Тест сравнивает полный JSON, включая `schema_version: 2`, поля алерта и `externalURL` уведомления. Это статическая сверка кода и теста. [Формирование события](internal/ingest/alert_event.go#L37) · [Ожидания теста](internal/ingest/alert_event_test.go#L28)
 
-Рекомендуемый контракт для чистой v2.0: сохранить ID `MOD-15` и закрепить за ним производимую stage схему v2, согласованную с `LNK-2` и `LNK-12`. Двухполевую схему считать исторической схемой v1. Обязанность `MIG-6` обработать старое сообщение при cutover проверяется отдельно от чистой установки в Y-1-1593. [MIG-6](openspec/specs/migration/spec.md#requirement-mig-6--consumer-cutover)
-
-Y-1-1592 приостановлен до выбора контракта. Остальные пересечения требуют дальнейшей проверки.
+Принято отдельное требование [MOD-24](openspec/specs/ingestion/spec.md#requirement-mod-24--v2-alert-event-payload) для схемы v2. `MOD-15` сохраняет описание и якорь исторической схемы без нормативного статуса. [Правило идентификаторов](openspec/project.md#identifier-policy) закрепляет, как помечать заменённые контракты. `ING-9`, `LNK-2` и трассировка ссылаются на `MOD-24`. Обязанность `MIG-6` обработать старое сообщение при cutover проверяется отдельно от чистой установки в Y-1-1593. [MIG-6](openspec/specs/migration/spec.md#requirement-mig-6--consumer-cutover)

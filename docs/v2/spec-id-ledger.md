@@ -45,13 +45,14 @@ The last column records a preliminary disposition. Later reconciliation checkpoi
 | `MOD-12` | Record-store failure | — | [MODIFIED](../../openspec/changes/add-aegis-v2/specs/ingestion/spec.md) | Architecture text; clean-install review pending |
 | `MOD-13` | One event per alert | — | — | Inherited v1 text; reconciliation pending |
 | `MOD-14` | Alert-event subject and stream | — | — | Inherited v1 text; reconciliation pending |
-| `MOD-15` | Alert-event payload | — | — | Inherited v1 text; reconciliation pending |
+| `MOD-15` | Alert-event payload | — | — | [Legacy — historical reference](../../openspec/specs/ingestion/spec.md#requirement-mod-15--alert-event-payload); superseded by `MOD-24` in native v2 |
 | `MOD-16` | Alert-event message identifier | — | — | Inherited v1 text; reconciliation pending |
 | `MOD-18` | Persist-before-publish ordering | — | [MODIFIED](../../openspec/changes/add-aegis-v2/specs/ingestion/spec.md) | Architecture text; clean-install review pending |
 | `MOD-19` | Zero-alert success | — | [MODIFIED](../../openspec/changes/add-aegis-v2/specs/ingestion/spec.md) | Architecture text; clean-install review pending |
 | `MOD-20` | Event-publication failure | — | [MODIFIED](../../openspec/changes/add-aegis-v2/specs/ingestion/spec.md) | Architecture text; clean-install review pending |
 | `MOD-21` | Success response | — | [MODIFIED](../../openspec/changes/add-aegis-v2/specs/ingestion/spec.md) | Architecture text; clean-install review pending |
 | `MOD-22` | Work survives client cancellation | — | [MODIFIED](../../openspec/changes/add-aegis-v2/specs/ingestion/spec.md) | Architecture text; clean-install review pending |
+| `MOD-24` | — | — | — | [Active v2 payload](../../openspec/specs/ingestion/spec.md#requirement-mod-24--v2-alert-event-payload); added during contract reconciliation |
 | `IF-23` | Detached ingestion context | — | — | Inherited v1 text; reconciliation pending |
 
 ## linking

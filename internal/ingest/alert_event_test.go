@@ -8,9 +8,8 @@ import (
 	"time"
 )
 
-// TestAlertEventCarriesLinkingInput proves the stage publishes the LNK-2
-// alert fields and the notification externalURL used by YT-8 (fork D-20).
-func TestAlertEventCarriesLinkingInput(t *testing.T) {
+// TestMOD24AlertEventCarriesLinkingInput checks the complete stage payload.
+func TestMOD24AlertEventCarriesLinkingInput(t *testing.T) {
 	records, publisher := newMemoryStore(), newStageBus()
 	stage, _ := newTestStage(records, publisher)
 	body := []byte(`{"externalURL":"http://am.example","receiver":"aegis","alerts":[` +
@@ -48,9 +47,8 @@ func TestAlertEventCarriesLinkingInput(t *testing.T) {
 	}
 }
 
-// TestAlertEventOmitsMalformedFields proves an alert field of the wrong type
-// is omitted rather than coerced, so linking declines the event (LNK-12).
-func TestAlertEventOmitsMalformedFields(t *testing.T) {
+// TestMOD24AlertEventOmitsMalformedFields checks field omission at publication.
+func TestMOD24AlertEventOmitsMalformedFields(t *testing.T) {
 	cases := []struct {
 		name string
 		body string
@@ -65,6 +63,16 @@ func TestAlertEventOmitsMalformedFields(t *testing.T) {
 			name: "non-object alert element",
 			body: `{"alerts":["text"]}`,
 			want: map[string]any{"schema_version": float64(2), "record": "K", "alert": float64(0)},
+		},
+		{
+			name: "wrong alert type omits every alert field",
+			body: `{"externalURL":"http://am.example","alerts":[{"status":1,"labels":{"alertname":"AegisRoute"}}]}`,
+			want: map[string]any{"schema_version": float64(2), "record": "K", "alert": float64(0), "externalURL": "http://am.example"},
+		},
+		{
+			name: "wrong alertname type keeps the labels object",
+			body: `{"alerts":[{"labels":{"alertname":7}}]}`,
+			want: map[string]any{"schema_version": float64(2), "record": "K", "alert": float64(0), "labels": map[string]any{"alertname": float64(7)}},
 		},
 		{
 			name: "labels without alertname",

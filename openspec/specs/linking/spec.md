@@ -24,9 +24,8 @@ be removed; it is not restated by this change (cutover MIG-6, rollback MIG-8). (
 
 ### Requirement: LNK-2 — Linking input
 
-Linking SHALL derive its decision only from the `aegis.alert` event payload (`schema_version` 2: `record`, `alert`,
-`alertname`, `status`, `labels`, `starts_at`, `runbook_url`), `event.seq` and the current link record. It SHALL NOT
-read the stored Alertmanager record. (Was: read the record named by the event.)
+Linking SHALL derive its decision only from the [`MOD-24` alert-event payload](../ingestion/spec.md#requirement-mod-24--v2-alert-event-payload),
+`event.seq` and the current link record. It SHALL NOT read the stored Alertmanager record. `LNK-12` defines the failure boundary for invalid input.
 
 #### Scenario: Event carries the alert
 - **GIVEN** an `aegis.alert` event with `alertname` `AegisRoute` and `status` `firing`

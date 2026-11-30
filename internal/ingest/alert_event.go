@@ -3,14 +3,13 @@ package ingest
 import "encoding/json"
 
 // AlertEventSchemaVersion is the version of the aegis.alert payload that the
-// link process reads (LNK-2).
+// ingest stage publishes (MOD-24) and the link process reads (LNK-2).
 const AlertEventSchemaVersion = 2
 
 // alertEvents applies MOD-9 (only the last top-level alerts member matters;
 // missing, null, non-array or non-object input means zero alerts) and builds
 // one aegis.alert payload per element of body.alerts. Each
-// payload carries the record key and alert index of MOD-15 plus the alert
-// fields of LNK-2 and the notification externalURL needed by YT-8 (fork D-20).
+// payload carries the record key, alert index and selected fields under MOD-24.
 // A field that is absent or of the wrong type in the notification is omitted,
 // so the link transition declines the event as bad_payload (LNK-12).
 func alertEvents(body []byte, key string) ([][]byte, error) {

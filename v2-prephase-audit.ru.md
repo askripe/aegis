@@ -1,6 +1,6 @@
 # Aegis v2 — журнал аудита OpenSpec
 
-**Состояние.** Последний проверенный каталог `commands` (Y-1-1655). Следующий по плану — `reconciliation` (Y-1-1656).
+**Состояние.** Последний проверенный каталог `reconciliation` (Y-1-1656). Следующий по плану — `aggregation` (Y-1-1657).
 
 Срез для проверки — `243087a94bb497676a4d15c6a3b1da48c2d26ab0`. Справочная реализация и предыдущие тестовые срезы зафиксированы в [плане префаз](v2-prephase-plan.ru.md). Перечни ID ниже сняты из Git на базовом срезе. Ссылки на файлы ведут к текущей рабочей копии.
 
@@ -221,14 +221,22 @@
 
 ## Y-1-1656 — reconciliation
 
-**Состояние.** Ожидает проверки.
+**Состояние.** Сверены 17 активных ID. Пробелы и границы доказательств указаны в таблице.
 
 **Область проверки из плана.** `reconcile.yaml`, `reconcile_gate.yaml`. Режимы report/force, ключ запуска, источники фактов, категории находок, автоматическое исправление и действия оператора.
 
 **Активные ID (17).** `RCN-1`, `RCN-2`, `RCN-3`, `RCN-4`, `RCN-5`, `RCN-6`, `RCN-7`, `RCN-8`, `RCN-9`, `RCN-10`, `RCN-11`, `RCN-12`, `RCN-13`, `RCN-14`, `RCN-15`, `RCN-16`, `RCN-17`. [Спецификация](openspec/specs/reconciliation/spec.md)
 
+**Штатный путь и границы.** Gate принимает cron/host/operator request и заводит reconcile run. Собираются данные из store и YouTrack; отчёт и эффекторы — через runtime. Доказательства из 932026b, без обращения к live YouTrack.
+
 | Условие или сценарий | Фактическое поведение | Код или YAML | Тест, срез и граница доказательства | ID и правило OpenSpec | Статус | Последствие и каталог-владелец |
 |---|---|---|---|---|---|---|
+| Запрос, startup/cron или повтор в пределах run/min_interval | Gate держит run на scope, принимает report/force, проверяет вход и bounds, подхватывает watchdog при истечении. Settings валидируют cron и режим. | [procedures/processes/reconcile_gate.yaml](procedures/processes/reconcile_gate.yaml) · [procedures/processes/reconcile.yaml](procedures/processes/reconcile.yaml) · [procedures/settings/reconcile.yaml](procedures/settings/reconcile.yaml) | TestRCN1ProcessTypesAndTriggers, TestRCN2OneRunPerScope, TestRCN8Modes, TestRCN13Settings и TestRCN1MalformedRequestsDeclineBadPayload. | `RCN-1`, `RCN-2`, `RCN-8`, `RCN-13` | Совпадает | Force доступен только явным запросом с валидными значениями repair. |
+| Сбор страниц и сопоставление ticket/index/эффектов | В read calls запрашиваются reduced fact fields. Находки делятся на пять групп и сшиваются по marker/ticket, не по summary или description. | [procedures/processes/reconcile.yaml](procedures/processes/reconcile.yaml) | TestRCN3FactCollectionThroughReadOperations, TestRCN4FindingCategories, TestReconcileReducedFactsScaleAndBudget. | `RCN-3`, `RCN-4`, `RCN-5` | Совпадает | Один finding может быть непроверяем при неполном наборе исходных фактов. |
+| Перед repair, частичный run или таймаут страницы/отказ sink | Первый объект и report event предшествуют repair. Сохраняются частичные факты и stopped.at/reason; есть bounded retry страницы и отдельно ограниченные повторные sends/отказы sink. Clean result не посылает summary без настройки или reply_to. | [procedures/processes/reconcile.yaml](procedures/processes/reconcile.yaml) | TestRCN6ReportFirst, TestRCN7ReportSinks, TestF1068PartialReportNamesWhereCollectionStopped, TestReconcileExpiredScanPagesRetryPerCursor, TestF818ReplySinkFailuresAreBounded, TestF819InitialReportFailuresAreBounded. | `RCN-6`, `RCN-7`, `RCN-10` | Описано неполно | RCN-6 описывает базовую отчётную форму, RCN-10 общие бюджеты. Форма stopped и поведение каждого sink требуют явного контракта reconciliation. |
+| Незакрытый link с resolved ticket, sent без done или link без ticket | Force выдаёт synthetic state с исходным resolved, guarded set_state, recheck вместо повторной записи и retry_create для подходящего существующего ticket process. Прямых исправлений link/KV нет. | [procedures/processes/reconcile.yaml](procedures/processes/reconcile.yaml) | TestRCN9RepairPrinciplesAndStateMismatch, TestRCN14RepairOfSentNoDone, TestRCN15RepairOfLinkNoTicket и TestEFC19ReconcileRecheckReachesTheEffector. | `RCN-9`, `RCN-14`, `RCN-15` | Совпадает | Восстановление записи остаётся у владельца эффекта. |
+| Marked issue не привязан или ticket index указывает на другой ticket | Путь зависит от текущего link и episode. Допустимый незакрытый link может запросить recreate. Для дублей применяются настроенные state/link type через эффекторы, иначе находка остаётся для оператора. | [procedures/processes/reconcile.yaml](procedures/processes/reconcile.yaml) | TestRCN16RepairOfMarkedNoLink, TestRCN17RepairOfTicketUnbound и TestRCNRepairsUseConfiguredForceValues. | `RCN-16`, `RCN-17` | Совпадает | Переназначение ticket не выполняется напрямую из reconcile. |
+| Получен waiting или процесс записывает результат | Waiting не потребляет slot/deadline. Outcome переводит на сбор/завершение/отказ и виден в структурированных логах. | [procedures/processes/reconcile.yaml](procedures/processes/reconcile.yaml) · [procedures/processes/reconcile_gate.yaml](procedures/processes/reconcile_gate.yaml) | TestRCN11WaitingReaction и TestRCN12ReconciliationOutcomeRecords. | `RCN-11`, `RCN-12` | Совпадает | Формат положительных и отрицательных исходов проверен на локальном runtime. |
 
 ## Y-1-1657 — aggregation
 

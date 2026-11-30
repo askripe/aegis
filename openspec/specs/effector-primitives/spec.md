@@ -10,7 +10,9 @@ Requirement ids PRIM-21 and PRIM-23 are withdrawn and SHALL NOT be reused.
 
 ### Requirement: PRIM-1 — Closed operation set
 
-Effectors SHALL execute only the operations `grafana.search`, `grafana.dashboard`, `grafana.render_panel`, `metrics.query`, `metrics.query_range`, `logs.query_range`, `alerts.snapshot`, `youtrack.list_attachments`, `youtrack.attach`, `youtrack.list_comments` and `youtrack.comment`, each addressed as `<target>.<op>` on subject `aegis.cmd.<target>.<op>` (EFC-1) and consumed through durable `eff-<target>-<op>` (EFC-5). An operation is enabled only when it is configured under `effectors.<target>.<op>` (IF-18); a process that calls an operation that is not configured SHALL be rejected at load time as an unknown target (EFR-15). A command whose `target` and `op` do not name an operation of this set SHALL finish with status `failed`, class `invalid` and code `unknown_operation` without an upstream call.
+Change: the operation set is no longer fixed in this capability and enabled by core configuration (IF-18); it is the union of the operations declared by the registered effector manifests (REG-3), each of which is closed. Grafana, metrics, logs and alerts operations are unchanged; YouTrack gains the verbs of YTE-1, including the two-way comment verbs `count_comments`, `delete_comments` and `append_comment`. Telegram is not part of this change.
+
+Each effector SHALL execute only the operations its manifest declares, each addressed as `<target>.<op>` on subject `aegis.cmd.<target>.<op>` (EFC-1) and consumed through durable `eff-<target>-<op>` (EFC-5). The operations of this change are `grafana.search`, `grafana.dashboard`, `grafana.render_panel`, `metrics.query`, `metrics.query_range`, `logs.query_range`, `alerts.snapshot` (PRIM-5…PRIM-11), and the YouTrack operations of YTE-1. A manifest SHALL declare for each operation its class (`read`, `write_idempotent`, `write_nonidempotent`; REG-3), its argument and output schema, the limiter key templates it takes tokens from and its `hold_max`, `defer_max` and `lock_max` (RLM-1, RLM-6), its `concurrency` (per instance) and `max_in_flight` (consumer-wide, EFC-5), attempt timeout and retry bounds; per target it SHALL declare `limits.rate` (`policies`, `pause_group`, RLM-1) and at top level `replicas_max`, `identity` and `gates` (PRIM-20). Only `write_nonidempotent` operations use `sent.<cmd_id>` (PRIM-17); `write_idempotent` operations repeat safely and use only `done.<cmd_id>`. A command whose `target` and `op` do not name an operation of the receiving effector's manifest SHALL finish with status `failed`, class `invalid` and code `unknown_operation` without an upstream call.
 
 #### Scenario: Unknown operation
 
@@ -18,11 +20,11 @@ Effectors SHALL execute only the operations `grafana.search`, `grafana.dashboard
 - **WHEN** a command arrives with `target` `grafana` and `op` `delete_dashboard`
 - **THEN** the result SHALL have status `failed`, class `invalid`, code `unknown_operation`, and no HTTP request SHALL be sent
 
-#### Scenario: Caller of an unconfigured operation
+#### Scenario: Manifest declares the verb
 
-- **GIVEN** `effectors.grafana.render_panel` is not configured
-- **WHEN** a loaded process definition calls `grafana.render_panel`
-- **THEN** startup SHALL fail as for an unknown call target, naming the process and the target
+- **GIVEN** a YouTrack effector instance whose manifest lists `create_issue` as `write_nonidempotent` with limiter key `youtrack.write`
+- **WHEN** the registry receives the manifest
+- **THEN** `youtrack.create_issue` SHALL be a callable target for processes, with the class and limits from the manifest
 
 ### Requirement: PRIM-2 — Use of the command and result envelopes
 
@@ -48,35 +50,32 @@ An effector SHALL read commands in the envelope of EFC-2 and write results in th
 
 ### Requirement: PRIM-3 — Error classification and codes
 
+Change: `rate_limited` now distinguishes a local refusal from the shared limiter (held or deferred under RLM-5 without an attempt) from an upstream 429; an upstream pause is shared across instances (RLM-7); codes of YTE-14 are added; class `uncertain` is no longer produced by any effector of this change (the effector owns the eventual outcome, EFC-18) and code `write_not_confirmed` is added; the expired code `wait_exceeds_deadline` of RLM-5 is added; the enrichment `invalid` codes are restated in full.
+
 Effectors SHALL use only the error classes of EFC-4 and SHALL classify upstream answers and local checks as follows; the code is the value of `error.code`:
-- `transient`: upstream 5xx (`http_5xx`), connection failure (`connect`), a malformed or unexpected answer (`bad_answer`), an upstream or local rate limit (`rate_limited`), an unknown own YouTrack user (`own_user_unknown`), and query errors named transient by PRIM-10;
+- `transient`: upstream 5xx (`http_5xx`), connection failure (`connect`), a malformed or unexpected answer (`bad_answer`), an upstream rate limit or a local limiter refusal that cannot be held or deferred (`rate_limited`), an unknown own user (`own_user_unknown`), a lock deferral that could not be recorded (`lock_busy`), and query errors named transient by PRIM-10;
 - `timeout`: an upstream call that exceeded its bound of PRIM-13 or the attempt timeout (`timeout`);
 - `unauthorized`: per PRIM-22 (`http_401`, `http_403`, `redirect`);
 - `limit`: an upstream answer over its read cap (`too_large`);
-- `precondition`: `renderer_unavailable`, `unknown_datasource`, `unsupported_api`, `unsupported_datasource`, `unsupported_schema`, `issue_not_found`, `list_truncated`, `cap_reached`;
-- `invalid`: `unknown_operation` (PRIM-1), `bad_uid`, `bad_limit`, `bad_window`, `bad_panel_id`, `bad_vars`, `bad_args` (PRIM-2, PRIM-7…PRIM-11; `bad_args` for any other type, range or pattern failure of `args`), `bad_step` (PRIM-10), `missing_matcher` (PRIM-11), `bad_matcher`, `placeholder_mismatch`, `unknown_template` (PRIM-6), `template_kind_mismatch`, `datasource_mismatch` (PRIM-24), `bad_name`, `bad_marker`, `bad_text`, `marker_in_text` (PRIM-15, PRIM-16) and `bad_blob` for a blob reference that is absent, of the wrong content type, or whose size or digest does not match the stored object (EFC-12, PRIM-15);
-- `permanent`: upstream 400 or 422 and query errors named permanent by PRIM-10 (`http_4xx`, `bad_query`);
-- `uncertain`: a write whose outcome could not be reconciled (`unreconciled`, PRIM-17).
+- `precondition`: `renderer_unavailable`, `unknown_datasource`, `unsupported_api`, `unsupported_datasource`, `unsupported_schema`, `issue_not_found`, `list_truncated`, `cap_reached`, `state_mismatch`, `concurrent_change`, `not_own_comment`, `comment_full` (YTE-14), `create_gate_closed` (YTE-6, YTE-19, PRIM-20);
+- `invalid`: `unknown_operation` (PRIM-1), `bad_uid`, `bad_limit`, `bad_window`, `bad_panel_id`, `bad_vars`, `bad_args` (PRIM-2, PRIM-7…PRIM-11; `bad_args` for any other type, range or pattern failure of `args`), `bad_step` (PRIM-10), `missing_matcher` (PRIM-11), `bad_matcher`, `placeholder_mismatch`, `unknown_template` (PRIM-6), `template_kind_mismatch`, `datasource_mismatch` (PRIM-24), `bad_name`, `bad_marker`, `bad_text`, `marker_in_text` (PRIM-15, PRIM-16), `bad_blob` for a blob reference that is absent, of the wrong content type, or whose size or digest does not match the stored object (EFC-12, PRIM-15), plus `bad_project`, `bad_summary`, `bad_field`, `bad_state`, `bad_link_type`, `bad_tag`, `bad_part` (YTE-14);
+- `permanent`: upstream 400 or 422 and query errors named permanent by PRIM-10 (`http_4xx`, `bad_query`), and a write that was repeated `repeat_max` times after reliable misses without being found (`write_not_confirmed`, PRIM-17, EFC-18);
+- `uncertain`: SHALL NOT be used by any effector of this change; a sent write whose outcome is open is reconciled and repeated under PRIM-17 until a final result.
+- `expired` (status `expired`, EFC-10): a command not started before `not_after` (`expired`), one whose limiter wait would end after `not_after` (`wait_exceeds_deadline`, RLM-5), or one whose call was cancelled before `sent.<cmd_id>` (`cancelled`, PRIM-17).
 
-Only `transient` and `timeout` SHALL be retried, by negative acknowledgement with the delay of EFC-8; for a write operation once `sent.<cmd_id>` exists, PRIM-17 SHALL govern instead of this retry rule. For `rate_limited` the delay SHALL be `max(backoff delay, Retry-After)` capped at the effective `backoff_max`; when that delay would end after the command's `not_after`, the effector SHALL use a delay that ends at `not_after`, so that the next delivery finishes `expired` (EFC-10) unless PRIM-17 governs it. Final failures and dead letters SHALL follow EFC-9.
-
-#### Scenario: Upstream unavailable
-
-- **GIVEN** Grafana answers 503 and attempts remain
-- **WHEN** a `grafana.dashboard` command is handled
-- **THEN** the delivery SHALL be negatively acknowledged with the backoff delay and no result SHALL be published
+Only `transient` and `timeout` SHALL be retried, by negative acknowledgement with the delay of EFC-8; for a write operation once `sent.<cmd_id>` exists, PRIM-17 SHALL govern instead. A refusal by the shared limiter before any upstream call SHALL be handled under RLM-5 (hold, deferral not counted as an attempt, or `rate_limited`). For an upstream 429 the effector SHALL first raise the shared pause (RLM-7); the delay SHALL be `max(backoff delay, Retry-After)` capped at the effective `backoff_max`, and when that delay would end after `not_after`, a delay ending at `not_after`, so that the next delivery finishes `expired` (EFC-10) unless PRIM-17 governs it. Final failures and dead letters SHALL follow EFC-9.
 
 #### Scenario: Rate limited with hint
 
 - **GIVEN** an upstream answers 429 with `Retry-After: 7`, the backoff delay is 2 s, `backoff_max` is 60 s and `not_after` is 60 s away
 - **WHEN** the command is handled
-- **THEN** the delivery SHALL be negatively acknowledged with a delay of 7 s, class `transient`, code `rate_limited`
+- **THEN** the shared pause of every limiter key of the request SHALL end no earlier than 7 s from now and the delivery SHALL be negatively acknowledged with a delay of 7 s, class `transient`, code `rate_limited`
 
-#### Scenario: Retry-After beyond not_after
+#### Scenario: Local refusal is not an attempt
 
-- **GIVEN** an upstream answers 429 with `Retry-After: 600`, `backoff_max` is 300 s and `not_after` is 40 s away
+- **GIVEN** a render command whose shared bucket refuses with wait 9 s, `hold_max` 2 s and no deferral recorded
 - **WHEN** the command is handled
-- **THEN** the delivery SHALL be negatively acknowledged with a delay of at most 40 s, and the next delivery SHALL finish `expired` without an upstream call
+- **THEN** it SHALL be deferred under RLM-5 and the next delivery SHALL still count as attempt 1
 
 ### Requirement: PRIM-4 — Data outcomes are not errors
 
@@ -290,7 +289,9 @@ Every effector SHALL read upstream answers through bounded readers: Grafana JSON
 
 ### Requirement: PRIM-13 — Call bounds and in-instance concurrency
 
-Each upstream call SHALL be bounded inside the attempt: Grafana reads and instant queries 10 s, range queries 15 s, render 25 s, YouTrack reads 10 s per page, attachment upload 20 s, comment 10 s; a call that exceeds its bound or the attempt timeout (EFC-5) SHALL be cancelled and classed `timeout`. An effector SHALL fetch from its consumer only as many deliveries as it has free execution slots of the operation's configured concurrency and SHALL keep no backlog of fetched, unstarted deliveries. A delivery whose `cmd_id` is already executing in the same instance SHALL NOT start a second execution; it SHALL be negatively acknowledged with a delay of at least the operation's call budget and SHALL publish no result. Within one instance at most one YouTrack write per issue SHALL run at a time. A local rate limit per upstream SHALL apply (default 5 requests per second); a delivery that cannot obtain a token within 1 s SHALL be `transient` `rate_limited`. For `youtrack.attach` and `youtrack.comment` the token for the write SHALL be obtained before `sent.<cmd_id>` is created (PRIM-17), so that a missing token never follows that record.
+Change: the local per-upstream rate limit (default 5 requests per second, 1 s token wait) is replaced by the shared limiter of RLM-*; the in-instance per-issue serialisation of YouTrack writes is replaced by the cross-instance lock of YTE-12; the in-instance duplicate-execution rule is kept and complemented by the `sent`/`done` records, which work across instances; concurrency follows EFC-5: `max_in_flight` is the consumer-wide `MaxAckPending` and `concurrency` the per-instance fetch cap; lock-holding YouTrack calls are bounded at 20 s (YTE-12). This requirement supersedes the single-replica clause of the enrichment text (in-instance per-issue serialisation and a local rate limit that were sufficient only with one replica): every effector target runs as several instances (EFR-24), so serialisation and rate limits are cross-instance. The heading is unchanged.
+
+Each upstream call SHALL be bounded inside the attempt: Grafana reads and instant queries 10 s, range queries 15 s, render 25 s, YouTrack reads 10 s per page, YouTrack create and field writes 10 s, attachment upload 20 s, comment, comment edit and comment delete 10 s, and no call made while holding a YouTrack lock (YTE-12) SHALL have a bound above 20 s; a call that exceeds its bound or the attempt timeout (EFC-5) SHALL be cancelled and classed `timeout`. The operation's `max_in_flight` SHALL be the consumer's `MaxAckPending` in total across instances and its `concurrency` each instance's local cap (EFC-5); an effector instance SHALL fetch from its consumer only as many deliveries as it has free local execution slots and SHALL keep no backlog of fetched, unstarted deliveries; a delivery held under RLM-5 occupies its slot. A delivery whose `cmd_id` is already executing in the same instance SHALL NOT start a second execution; it SHALL be negatively acknowledged with a delay of at least the operation's call budget and SHALL publish no result. YouTrack writes to one issue SHALL be serialised across all instances by the `yt.<issue>` lock, and creates for one marker by the `ytc.<…>` lock, under YTE-12 (EFR-24). Every upstream request SHALL be preceded by tokens of all its limiter keys (RLM-1, RLM-3; defaults `grafana.read` 10/s burst 20, `grafana.render_panel` 0.5/s burst 2, `metrics.query` 10/s burst 20, `logs.query_range` 5/s burst 10, YTE-12); for every write operation all tokens SHALL be obtained before `sent.<cmd_id>` is created (PRIM-17).
 
 #### Scenario: Render timeout
 
@@ -298,23 +299,17 @@ Each upstream call SHALL be bounded inside the attempt: Grafana reads and instan
 - **WHEN** a render is requested
 - **THEN** the call SHALL be cancelled and the attempt SHALL be classed `timeout`
 
-#### Scenario: All slots busy
+#### Scenario: Renders across instances
 
-- **GIVEN** `grafana.render_panel` has concurrency 2 and is running 2 renders
-- **WHEN** further render commands are pending in the stream
-- **THEN** the effector SHALL NOT fetch them until a slot is free
+- **GIVEN** two render effector instances and `grafana.render_panel` at rate 0.5/s burst 2
+- **WHEN** 10 render commands arrive at once
+- **THEN** at most 2 renders SHALL start at once across both instances and the others SHALL start no faster than one per 2 s
 
 #### Scenario: Redelivered while executing
 
 - **GIVEN** command `c1` is executing in the YouTrack effector
 - **WHEN** a redelivery of `c1` arrives in the same instance
 - **THEN** no second execution of `c1` SHALL start, the redelivery SHALL be negatively acknowledged with a delay and no result SHALL be published for it
-
-#### Scenario: Same-issue writes
-
-- **GIVEN** two `youtrack.comment` commands for issue `ITI-1` arrive together
-- **WHEN** both are handled in one instance
-- **THEN** the second SHALL start its list-before-write only after the first has finished
 
 ### Requirement: PRIM-14 — YouTrack list operations
 
@@ -368,47 +363,33 @@ Each upstream call SHALL be bounded inside the attempt: Grafana reads and instan
 
 ### Requirement: PRIM-16 — Deduplicated comment
 
-`youtrack.comment` SHALL take `issue`, `text` and `marker`. `marker` is supplied by the caller as a key matching `^[A-Za-z0-9._:-]{1,128}$` that starts with `v1:` (`invalid` `bad_marker` otherwise); the marker line is exactly `Aegis-Enrichment-ID: <marker>` and the effector SHALL append it as the last line of the posted text. `text` SHALL be at most 16 KiB of valid UTF-8 without control characters other than newline and tab (`invalid` `bad_text` otherwise), and SHALL contain no line that starts with `Aegis-Enrichment-ID:` compared case-insensitively (`invalid` `marker_in_text`). Every attempt SHALL first list comments (PRIM-14) and, if a non-deleted comment with `own: true` has exactly that marker line as its last line, finish `ok` with its id and `reused: true`; a comment by another author SHALL NOT count whatever its text. A 404 from the list SHALL be `precondition` `issue_not_found`; a truncated list SHALL be `precondition` `list_truncated` without posting. Otherwise the effector SHALL check the per-issue cap of 20 non-deleted own comments carrying a marker (`precondition` `cap_reached`) and post under PRIM-17, requesting the new comment id. `output` SHALL carry `comment_id` and `reused`.
+Change: the marker line kind is taken from YTE-2: `Aegis-Enrichment-ID` (unchanged default, `v1:` keys) or `Aegis-Comment-ID` (`v2:` keys, for command replies, closure notes and aggregated comments), selected by `args.marker_kind`; the forbidden-line check covers every marker kind of YTE-2; the per-issue cap is kept per marker kind; a comment counts as own only under YTE-21 (own author and marker as last line); a reliable miss after a lost answer leads to a repeat of the post under PRIM-17, never to `uncertain`.
+
+`youtrack.comment` SHALL take `issue`, `text`, `marker` and optional `marker_kind` (`Enrichment` default, or `Comment`). `marker` SHALL match `^[A-Za-z0-9._:-]{1,128}$`, start with `v1:` for `Enrichment` and match YTE-2 for `Comment` (`invalid` `bad_marker` otherwise); the marker line is exactly `Aegis-<marker_kind>-ID: <marker>` and the effector SHALL append it as the last line of the posted text. `text` SHALL be at most 16 KiB of valid UTF-8 without control characters other than newline and tab (`invalid` `bad_text`), and SHALL contain no line that starts with `Aegis-` and contains `-ID:` before its first space, compared case-insensitively (`invalid` `marker_in_text`). Every attempt SHALL first list comments (PRIM-14) and, if a non-deleted comment with `own: true` has exactly that marker line as its last line, finish `ok` with its id and `reused: true`; a comment by another author SHALL NOT count. A 404 from the list SHALL be `precondition` `issue_not_found`; a truncated list SHALL be `precondition` `list_truncated` without posting. Otherwise the effector SHALL check the per-issue cap of the marker kind of this command: the number of non-deleted own comments carrying a marker line of that kind SHALL be below `youtrack.comment_cap.<kind>` (default 20, configurable 20…200, counted per kind; `precondition` `cap_reached`) and post under PRIM-17, requesting the new comment id. `output` SHALL carry `comment_id` and `reused`.
 
 #### Scenario: Marker present
 
-- **GIVEN** an own comment ends with the line `Aegis-Enrichment-ID: v1:3f2a9c01d4e5b6a7:full`
-- **WHEN** a comment command with that marker is handled
+- **GIVEN** an own comment ends with the line `Aegis-Comment-ID: v2:cmd:yt-4-17`
+- **WHEN** a comment command with `marker_kind` `Comment` and that marker is handled
 - **THEN** no comment SHALL be posted and the existing id SHALL be returned with `reused: true`
 
-#### Scenario: Marker in another user's comment
+#### Scenario: Forged issue marker in comment text
 
-- **GIVEN** a human user pasted the exact marker line as the last line of a comment
-- **WHEN** the comment command is handled
-- **THEN** that comment SHALL NOT be reused and the enrichment comment SHALL be posted
-
-#### Scenario: Marker-like line in the text
-
-- **GIVEN** `text` contains a line `aegis-enrichment-id: v1:x:full` without the U+200B prefix
+- **GIVEN** `text` contains a line `aegis-issue-id: aegis2i…`
 - **WHEN** the command is validated
 - **THEN** the result SHALL have class `invalid` and code `marker_in_text`
 
-#### Scenario: Bad UTF-8
+### Requirement: PRIM-17 — Pre-write marker, reconciliation and repeat on a reliable miss
 
-- **GIVEN** the text contains the byte sequence `0xC3 0x28`
-- **WHEN** the command is validated
-- **THEN** the result SHALL have class `invalid`, code `bad_text`, and no request SHALL be sent
+Change: applies to every `write_nonidempotent` operation (attach, comment, create_issue), with the reconciliation each defines (PRIM-15, PRIM-16 list; YTE-8 field search); the YTE-12 lock and then tokens of all limiter keys are obtained, and `cancel.<cmd_id>` is checked, before `sent.<cmd_id>`; a 429 also raises the shared pause (RLM-7); no waiting signal is published once `sent.<cmd_id>` exists (RLM-8, EFC-17); the attempt number and the delivery bound follow RLM-6 and EFC-5. A miss no longer finishes `uncertain` `unreconciled`: after a reliable miss the effector repeats the write with the same marker, up to `repeat_max` times, and publishes one final result (EFC-18).
 
-#### Scenario: Truncated comment list
+Before sending a non-idempotent write, after obtaining, for YouTrack, first the lock (YTE-12) and then every limiter token (RLM-3), and after checking that no cancel record `cancel.<cmd_id>` exists in `aegis_effects` (RLM-12, IF-14; a found record finishes the command `failed` `expired` `cancelled` without a request), the effector SHALL `Create` `sent.<cmd_id>` in `aegis_effects` (EFC-6) holding `target`, `op`, the issue key, the name or marker, `send_seq` (1) and the send time, and no text, image or credential. The lookup of `done.<cmd_id>` (EFC-7) and `sent.<cmd_id>` SHALL precede the `not_after` check of EFC-10. If that `Create` reports that the record exists, or a delivery finds `sent.<cmd_id>` and no `done.<cmd_id>`, the effector SHALL NOT send the write except as a repeat below, also after `not_after`; instead:
+- while less than the operation's reconcile grace (default 30 s; for `create_issue` the index lag value `youtrack.create_grace`, default 60 s, YTE-19) has passed since the send time, it SHALL negatively acknowledge with a delay ending at the end of the grace and publish no result and no waiting signal; the grace SHALL always be honoured and SHALL be exempt from the `not_after` and `backoff_max` caps;
+- once the grace has passed it SHALL run the operation's reconciliation (list for attach and comment, `youtrack.search_issues` by `Aegis ID` for `create_issue`, YTE-5), even after `not_after`: a match SHALL finish `ok` with `reused: true`; a reconciliation whose read fails transiently or is truncated SHALL negatively acknowledge and SHALL NOT count as a miss.
 
-- **GIVEN** the issue has more than 1000 comments
-- **WHEN** the comment is handled
-- **THEN** the result SHALL have class `precondition`, code `list_truncated`, and nothing SHALL be posted
+A miss SHALL be reliable when the operation's reconciliation is a direct read (attach, comment), or after the second miss of YTE-8 for `create_issue`. On a reliable miss, while `send_seq` is at most `repeat_max` (operation `limits`, default 3, 0…10), the effector SHALL repeat the write with the same name or marker on that delivery: take the lock and tokens again (a refusal defers under RLM-5 without changing `sent.<cmd_id>`), update `sent.<cmd_id>` by revision to the next `send_seq` and the new send time (a failed update means another delivery repeated; the delivery SHALL then negatively acknowledge for the grace), and send; the repeat SHALL NOT be an attempt and SHALL be allowed after `not_after`. When `send_seq` exceeds `repeat_max`, a reliable miss SHALL finish `failed` `permanent` `write_not_confirmed`. No effector SHALL finish a write `uncertain`.
 
-### Requirement: PRIM-17 — Pre-write marker and reconciliation without re-send
-
-Before sending an upload or a comment post, and after obtaining the local rate-limit token for it (PRIM-13), the effector SHALL `Create` the record `sent.<cmd_id>` in KV bucket `aegis_effects` (EFC-6) holding `target`, `op`, `issue`, the name or marker and the send time, and no text, image or credential. The lookup of `done.<cmd_id>` (EFC-7) and `sent.<cmd_id>` SHALL precede the `not_after` check of EFC-10. If that `Create` reports that the record exists, or a delivery finds `sent.<cmd_id>` and no `done.<cmd_id>`, the effector SHALL NOT send the write, also when the delivery is taken after `not_after`; instead:
-- while less than the reconcile grace (default 30 s) has passed since the send time, it SHALL negatively acknowledge with a delay ending at the end of the grace and publish no result; the grace SHALL always be honoured, whatever the delivery count, and SHALL be exempt from the `not_after` and `backoff_max` caps (EFC-6, EFC-8);
-- once the grace has passed it SHALL only list (PRIM-14), even after `not_after`: a match under PRIM-15 or PRIM-16 SHALL finish `ok` with `reused: true`; a miss SHALL finish `failed` with class `uncertain` and code `unreconciled`.
-
-A write SHALL be sent only on a delivery whose count does not exceed the effective `max_attempts` (EFC-8) and that is taken before `not_after`. Deliveries that find `sent.<cmd_id>` (the grace negative acknowledgement and the list-only reconciliation) are not attempts and SHALL NOT count against `max_attempts`: they use the two spare deliveries that the consumer allows beyond `max_attempts` (EFC-5, EFC-6, EFC-8), and a reconciliation SHALL list whatever its delivery count. A reconciliation whose list fails transiently SHALL negatively acknowledge while the delivery count is below the consumer's `MaxDeliver`, and on that last delivery SHALL finish `uncertain` `unreconciled`; a command whose deliveries are used up by crashes finishes under SCH-6 with its effect unknown.
-
-A write whose request was sent and whose answer was lost, timed out or was a 5xx SHALL be handled like a delivery that finds `sent.<cmd_id>`, never by the retry rule of PRIM-3. A 401 or 403 answer to the write is a definite rejection: nothing was stored, and the single in-attempt retry of PRIM-22 after a changed token SHALL be allowed as the only second request for that command. A 429 answer to the write is a definite non-execution: the attempt that created `sent.<cmd_id>` SHALL `Delete` it by its revision (STR-2, as EFC-6 allows only to that attempt after a definite rejection) and then negatively acknowledge as `transient` `rate_limited` under PRIM-3; if that `Delete` fails, the delivery SHALL be handled like one that finds `sent.<cmd_id>`. Any other definite 4xx answer to the write SHALL finish under PRIM-3; after a definite rejection (401 or 403 without a successful retry, or another 4xx) the creating attempt MAY likewise delete `sent.<cmd_id>` by its revision before recording the outcome. No other attempt SHALL delete or overwrite `sent.<cmd_id>`. Apart from these cases the effector SHALL never send a second write for a command whose `sent.<cmd_id>` exists. The final outcome SHALL be recorded and published under EFC-6 and EFC-9. A write command taken after `not_after` that finds no `sent.<cmd_id>` SHALL finish `expired` (EFC-10) without a write; one that finds `sent.<cmd_id>` SHALL be reconciled as above and SHALL NOT finish `expired`.
+A first write SHALL be sent only on a delivery whose attempt number (RLM-6, EFC-5: `NumDelivered` minus `count`, `lock_count` and `reconcile_count` of `defer.<cmd_id>`) does not exceed the effective `max_attempts` and that is taken before `not_after`. Reconcile, repeat and deferred deliveries are not attempts; reconcile and repeat deliveries are counted in `reconcile_count`. A write whose request was sent and whose answer was lost, timed out or was a 5xx SHALL be handled like a delivery that finds `sent.<cmd_id>`. A 401 or 403 is a definite rejection; the single in-attempt retry of PRIM-22 is the only second request allowed. A 429 is a definite non-execution: the effector SHALL raise the shared pause (RLM-7); on a first send, the attempt that created `sent.<cmd_id>` SHALL `Delete` it by revision (STR-2) and then handle the delivery under RLM-5 and PRIM-3; on a repeat it SHALL restore `send_seq` by revision and defer under RLM-5; if that `Delete` or update fails, the delivery SHALL be handled like one that finds `sent.<cmd_id>`. Other definite 4xx answers SHALL finish under PRIM-3, and the sending delivery MAY delete `sent.<cmd_id>` by revision. No other delivery SHALL delete or overwrite `sent.<cmd_id>`.
 
 #### Scenario: Lost answer, item stored
 
@@ -416,130 +397,83 @@ A write whose request was sent and whose answer was lost, timed out or was a 5xx
 - **WHEN** the command is redelivered after the grace
 - **THEN** the list SHALL find the name, the result SHALL be `ok` with `reused: true`, and no second upload SHALL be sent
 
-#### Scenario: Lost answer, item not visible
+#### Scenario: Lost answer, item not stored
 
-- **GIVEN** a comment post timed out after the body was sent
-- **WHEN** the command is redelivered after the grace and the list does not show the marker
-- **THEN** no comment SHALL be posted and the result SHALL have status `failed`, class `uncertain` and code `unreconciled`
+- **GIVEN** a comment post timed out and the list after the grace finds no own comment with the marker
+- **WHEN** the reconcile delivery handles the miss with `send_seq` 1 and `repeat_max` 3
+- **THEN** it SHALL update `sent.<cmd_id>` to `send_seq` 2, post the comment once more with the same marker, and publish no result until a later list finds it
 
-#### Scenario: Redelivery inside the grace
+#### Scenario: 429 on comment post shared
 
-- **GIVEN** `sent.c1` was created 10 s ago and `done.c1` does not exist
-- **WHEN** command `c1` is delivered again, whatever its delivery count
-- **THEN** no YouTrack request SHALL be sent and the delivery SHALL be negatively acknowledged with a delay of about 20 s
+- **GIVEN** `sent.c2` was created on instance A and the post answers 429 with `Retry-After: 5`
+- **WHEN** A handles the answer
+- **THEN** A SHALL raise the pause of `youtrack.write` to now + 5 s, delete `sent.c2` by its revision and defer or negatively acknowledge `c2`; instance B SHALL send no YouTrack write until the pause ends
 
-#### Scenario: Foreign marker during reconciliation
+#### Scenario: Token refused before the marker
 
-- **GIVEN** a comment post lost its answer and, on redelivery, the only comment ending with the marker line was written by another user
-- **WHEN** the command is reconciled
-- **THEN** the result SHALL have class `uncertain` and code `unreconciled`
-
-#### Scenario: Lost answer on the last write attempt
-
-- **GIVEN** `max_attempts` is 5 and an upload sent on delivery 5 loses its answer
-- **WHEN** the effector handles the loss and the command is delivered again
-- **THEN** delivery 5 SHALL be negatively acknowledged with the rest of the grace, delivery 6 after the grace SHALL only list, and no second upload SHALL be sent
-
-#### Scenario: Redelivery after not_after reconciles
-
-- **GIVEN** a comment post of command `c4` lost its answer, `sent.c4` exists, `done.c4` does not, the grace has passed and `not_after` of `c4` has passed
-- **WHEN** command `c4` is delivered again
-- **THEN** no comment SHALL be posted, the effector SHALL list comments, and the result SHALL be `ok` with `reused: true` when the own marker line is found or `failed` `uncertain` `unreconciled` otherwise, never `expired`
-
-#### Scenario: Write not started before not_after
-
-- **GIVEN** a `youtrack.attach` command whose `not_after` has passed and no `sent.<cmd_id>` exists
-- **WHEN** it is delivered
-- **THEN** no list and no upload SHALL be sent and the result SHALL have status `expired`
-
-#### Scenario: 429 on comment post
-
-- **GIVEN** `sent.c2` was created and the comment post of command `c2` answers 429 with `Retry-After: 5`
-- **WHEN** the effector handles the answer
-- **THEN** the attempt that created `sent.c2` SHALL delete it by its revision, negatively acknowledge as `transient` `rate_limited` with a delay of at least 5 s, and the next delivery SHALL list and post normally
-
-#### Scenario: Local rate-limit token not obtained
-
-- **GIVEN** the local YouTrack limiter yields no token within 1 s for a comment post
-- **WHEN** the effector handles the delivery
-- **THEN** `sent.<cmd_id>` SHALL NOT be created and the delivery SHALL be negatively acknowledged as `transient` `rate_limited`
-
-#### Scenario: 401 on upload with rotated token
-
-- **GIVEN** `sent.c3` was created and the upload answers 401, and the token re-read returns a new token
-- **WHEN** the effector handles the answer
-- **THEN** it SHALL send the upload once more with the new token in the same attempt, and a second 401 SHALL finish `unauthorized` `http_401` without a further request
+- **GIVEN** the shared `youtrack.write` bucket refuses a comment with wait 4 s
+- **WHEN** the delivery is handled
+- **THEN** `sent.<cmd_id>` SHALL NOT be created and the delivery SHALL be deferred under RLM-5
 
 ### Requirement: PRIM-18 — No secrets or payloads on the bus or in logs
 
-Commands, results, dead letters, `sent.<cmd_id>` and `done.<cmd_id>` records, log records and error messages of effectors SHALL NOT contain tokens, Authorization headers or image bytes. Log records, error messages and `sent.<cmd_id>` records SHALL NOT contain request or response bodies, comment text or query label values. Commands MAY carry matcher values and comment text in `args`, and results MAY carry upstream label sets and data returned by a read operation. Log records MAY contain method, route template, status, error class and code, sizes, counts and durations.
+Change: extended to the waiting signal (RLM-9), limiter records (RLM-2) and the `mark.*`, `defer.*`, `pre.*` and `cancel.*` records (RLM-12).
 
-#### Scenario: Auth failure log
+Commands, results, waiting signals, dead letters, `sent`, `done`, `defer`, `mark`, `pre` and `cancel` records, limiter records, log records and error messages of effectors SHALL NOT contain tokens, Authorization headers or image bytes. Log records, error messages, waiting signals and records other than `done` SHALL NOT contain request or response bodies, comment or description text or query label values. Commands MAY carry matcher values, comment and description text in `args`, and results MAY carry upstream label sets and data returned by a read operation. Log records MAY contain method, route template, status, error class and code, limiter key, sizes, counts and durations.
 
-- **GIVEN** Grafana answers 401
+#### Scenario: YouTrack error log
+
+- **GIVEN** an `append_comment` request answers 403
 - **WHEN** the effector logs it
-- **THEN** the record SHALL name the route template and status and SHALL NOT contain the token or the query string
+- **THEN** the record SHALL name the route template, the issue and `http_403`, and SHALL NOT contain the comment text, the Authorization header or the token
 
 ### Requirement: PRIM-19 — Token sources
 
-Each upstream credential SHALL be obtained through a token source. The `env` source SHALL read its variable (`GRAFANA_TOKEN`, `YOUTRACK_TOKEN`) once at start. The `file` source (`grafana.token_file`, `youtrack.token_file`) SHALL read a file from a whole-Secret directory mount, re-read it when its modification time or inode changes and at most every 30 s, trim one trailing newline, and reject empty, multi-line or over-4-KiB content while keeping the last valid token and logging a secret-safe warning naming the key. A token source SHALL also offer an immediate re-read on request, returning whether the token changed. When both sources of one upstream are set, the file source SHALL be used.
+Change: each effector process reads only the credentials of its own target.
+
+Each upstream credential SHALL be obtained through a token source, and an effector process SHALL hold only the credentials of the targets it serves. The `env` source SHALL read its variable (`GRAFANA_TOKEN`, `YOUTRACK_TOKEN`) once at start. The `file` source (`grafana.token_file`, `youtrack.token_file`) SHALL read a file from a whole-Secret directory mount, re-read it when its modification time or inode changes and at most every 30 s, trim one trailing newline, and reject empty, multi-line or over-4-KiB content while keeping the last valid token and logging a secret-safe warning naming the key. A token source SHALL also offer an immediate re-read on request, returning whether the token changed. When both sources of one upstream are set, the file source SHALL be used.
 
 #### Scenario: Rotation
 
-- **GIVEN** the Secret file is replaced with a new token
+- **GIVEN** the Secret file of the YouTrack token is replaced
 - **WHEN** the next call is made after the change
 - **THEN** the new token SHALL be used without a restart
 
-#### Scenario: Bad file
-
-- **GIVEN** the file becomes empty
-- **WHEN** it is re-read
-- **THEN** the last valid token SHALL stay in use and a warning SHALL name the key without any file content
-
 ### Requirement: PRIM-20 — External preconditions and preflight
 
-When at least one effector operation is configured the process SHALL run a read-only preflight at startup and again every `effectors.preflight_interval` (default 5 min). The preflight SHALL NOT fail startup. Each check SHALL report `passed`, `failed` with a reason, or `not configured` when a key it needs is absent (`effectors.preflight.dashboard_uid`, `effectors.preflight.panel_id`, `effectors.preflight.youtrack_issue`, IF-18), in which case the check is skipped. The checks and the operations they gate are:
+Change: preflight runs per effector process for its own target only; YouTrack adds the `Aegis ID` field check of YTE-19 (it replaces a full-text marker search check); gates are published in the manifest's top-level `gates` (REG-3) so callers see an unavailable operation without sending; the field check gates `create_issue`. The configuration keys move from `effectors.preflight.*` to the effector's own settings `preflight.*`.
 
-| Check | Call | Gates |
-|---|---|---|
-| Grafana health | `/api/health` | nothing |
-| Grafana token | any authenticated Grafana call of the preflight | nothing |
-| Dashboard | `grafana.dashboard` of `effectors.preflight.dashboard_uid` | nothing |
-| Renderer | render of `effectors.preflight.panel_id` on `effectors.preflight.dashboard_uid` | `grafana.render_panel`, only while the answer is identified as renderer-unavailable |
-| Datasource per alias | an alias used by a registered `metrics` template or by `alerts.snapshot`: instant query `vector(1)`; an alias used by a registered `logs` template: `query_range` of the fixed selector `{aegis_probe="none"}` with `limit=1` over the last minute, which is expected to return an empty result | the operations on that alias, only while the uid is unknown to Grafana or the proxy route is not served |
-| YouTrack own user and read | `GET /api/users/me?fields=login` and the attachment list of `effectors.preflight.youtrack_issue` | nothing |
+Each effector process SHALL run a read-only preflight of its own target at startup and again every `preflight_interval` (default 5 min). The preflight SHALL NOT fail startup. Each check SHALL report `passed`, `failed` with a reason, or `not configured` when a key it needs is absent (`preflight.dashboard_uid`, `preflight.panel_id`, `preflight.youtrack_issue` of the effector's settings), in which case the check is skipped. The checks and the operations they gate are:
 
-Only a check that identifies a configuration state SHALL gate operations, and it SHALL gate them with class `precondition`: the renderer gate with code `renderer_unavailable`, and the datasource gate with code `unsupported_datasource` both when the uid is unknown to Grafana and when the proxy route is not served. Code `unknown_datasource` SHALL be used only for a datasource alias that is not configured (PRIM-5) and is not produced by the preflight. A check that fails by unreachability, timeout, an authentication answer or a 5xx SHALL NOT gate any operation; the operation's own call then classifies the failure. A gate SHALL clear when its check passes again, without a restart. An empty answer of the datasource check SHALL count as passed. The kind of a datasource alias (metrics or logs) SHALL be derived only from the templates registered for it under PRIM-24 and from the operations that use it; there SHALL be no configuration key for a datasource kind (no `grafana.datasources.<alias>.type`) and none for a logs probe selector (no `effectors.preflight.logs_selector`). An alias used by no registered template and not by `alerts.snapshot` SHALL NOT be probed.
+| Effector | Check | Call | Gates |
+|---|---|---|---|
+| grafana | Grafana health | `/api/health` | nothing |
+| grafana | Grafana token | any authenticated Grafana call of the preflight | nothing |
+| grafana | Dashboard | `grafana.dashboard` of `preflight.dashboard_uid` | nothing |
+| grafana | Renderer | render of `preflight.panel_id` on `preflight.dashboard_uid` | `grafana.render_panel`, only while the answer is identified as renderer-unavailable |
+| grafana | Datasource per alias | an alias used by a registered `metrics` template or by `alerts.snapshot`: instant query `vector(1)`; an alias used by a registered `logs` template: `query_range` of the fixed selector `{aegis_probe="none"}` with `limit=1` over the last minute, which is expected to return an empty result | the operations on that alias, only while the uid is unknown to Grafana or the proxy route is not served |
+| youtrack | Own user and read | `GET /api/users/me?fields=login` and the attachment list of `preflight.youtrack_issue` | nothing |
+| youtrack | `Aegis ID` field | the project custom-field list of every project in `youtrack.projects` (YTE-19) | `youtrack.create_issue`, while a project lacks the field |
+
+Only a check that identifies a configuration state SHALL gate operations, and it SHALL gate them with class `precondition`: the renderer gate with code `renderer_unavailable`; the field gate `gates.aegis_id_field` (YTE-19) with code `create_gate_closed`, because the duplicate-free create of YTE-7 and YTE-8 depends on finding the `Aegis ID` value after a lost answer (a gated `create_issue` sends nothing and never creates `sent.<cmd_id>`; the index lag is not gated, it only sets `youtrack.create_grace`); and the datasource gate with code `unsupported_datasource` both when the uid is unknown to Grafana and when the proxy route is not served. Code `unknown_datasource` SHALL be used only for a datasource alias that is not configured (PRIM-5) and is not produced by the preflight. A check that fails by unreachability, timeout, an authentication answer or a 5xx SHALL NOT gate any operation; the operation's own call then classifies the failure. An empty answer of the datasource check SHALL count as passed. The kind of a datasource alias (metrics or logs) SHALL be derived only from the templates registered for it under PRIM-24 and from the operations that use it; there SHALL be no configuration key for a datasource kind and none for a logs probe selector. An alias used by no registered template and not by `alerts.snapshot` SHALL NOT be probed. Every gate SHALL be published in the manifest's top-level `gates` as `{<op>: {state: open|closed, code}}` (REG-3), and SHALL clear when its check passes again, without a restart.
 
 #### Scenario: Renderer missing at startup
 
 - **GIVEN** the preflight render answer is identified as renderer-unavailable
-- **WHEN** the process starts
-- **THEN** startup SHALL continue, a warning SHALL name the check and render commands SHALL finish `precondition` `renderer_unavailable`
+- **WHEN** the Grafana effector starts
+- **THEN** startup SHALL continue, `gates.render_panel` SHALL be published with `renderer_unavailable`, and render commands SHALL finish `precondition` `renderer_unavailable`
 
-#### Scenario: Renderer deployed later
+#### Scenario: Field missing
 
-- **GIVEN** the renderer check failed at startup
-- **WHEN** a later periodic preflight finds the renderer available
-- **THEN** the gate SHALL clear and the next render command SHALL call Grafana without a restart
+- **GIVEN** the custom-field list of a configured project answers without `Aegis ID`
+- **WHEN** the preflight completes
+- **THEN** `gates.aegis_id_field` SHALL be published `closed` with `create_gate_closed`, `create_issue` commands SHALL finish `precondition` `create_gate_closed` without a request, and other YouTrack operations SHALL stay open
 
-#### Scenario: Grafana unreachable at preflight, reachable at command time
+#### Scenario: YouTrack unreachable does not gate
 
-- **GIVEN** the preflight could not reach Grafana and reported its checks `failed` with reason `unreachable`
-- **WHEN** a render or query command is handled after Grafana became reachable and before the next preflight
-- **THEN** the command SHALL call Grafana and SHALL succeed
-
-#### Scenario: Logs alias probed with an empty query
-
-- **GIVEN** alias `logs` is used only by a registered `logs` template and its Loki answers `{aegis_probe="none"}` with status `success` and no streams
-- **WHEN** the preflight runs
-- **THEN** the datasource check of `logs` SHALL be `passed` and no `vector(1)` query SHALL be sent to it
-
-#### Scenario: Preflight key absent
-
-- **GIVEN** `effectors.preflight.youtrack_issue` is not configured
-- **WHEN** the preflight runs
-- **THEN** the YouTrack attachment-list check SHALL be reported `not configured` and no operation SHALL be gated by it
+- **GIVEN** the `Aegis ID` field check times out
+- **WHEN** the preflight completes
+- **THEN** the state of `gates.aegis_id_field` SHALL stay as it was
 
 ### Requirement: PRIM-22 — Authentication failures in effectors
 

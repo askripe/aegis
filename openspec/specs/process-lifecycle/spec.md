@@ -8,19 +8,21 @@ Define configuration, safe startup and readiness, shared HTTP service behaviour,
 
 ### Requirement: IF-15 — Startup order
 
-The core SHALL load procedures, modules and processes, connect to NATS, ensure storage and then start, in this order: the outbox relay, the scheduler and advisory bridge, all effector consumers, all process consumers, and all procedure consumers, before opening the HTTP listener. Settings-derived registrations (`EFC-15`) SHALL be handed to their effectors before any effector consumer starts. Components that are not configured and process types disabled under `EFR-22` SHALL be skipped.
+Change (against the enrichment version): startup order is defined per role; cross-role order is replaced by registry resolution (`REG-8`) because roles start independently.
+
+Each role SHALL start in this order and report ready only at the end. Ingress: load configuration and secrets, connect to NATS, check the stream and the existence of `stage-ingest` (`IF-14`, `ING-9`; startup SHALL fail naming `stage-ingest` when it is absent, so that `aegis provision` must have run), open the HTTP listener; ingress writes no registry key (`ING-1`). Host: load definitions and procedures, connect, ensure storage, start the registry watch and wait for `registry.load_grace` or the initial view, register modules (`REG-7`), write registrations (`EFC-15`), start the advisory bridge, contend for the scheduler and sweep leases, start the `ingest` stage, create every enabled type's process consumer and fetch from those whose targets are known and whose registrations are accepted, start procedure consumers, open the admin listener, report ready and then publish `aegis.host.started` (`HST-6`). Effector: `EFC-16`. On a fresh installation `aegis provision` (`MIG-3` step 5) SHALL run once before the first ingress starts; it creates consumers and checks stores but sets no store setting (`IF-14`). No role SHALL wait for another role to be running before becoming ready, except as `REG-8` and `EFC-15` gate individual process types.
+
+#### Scenario: Host before effectors
+
+- **GIVEN** a fresh installation where hosts start before any effector
+- **WHEN** a host starts
+- **THEN** it SHALL become ready with types calling effectors blocked, and SHALL start them when the effectors register
 
 #### Scenario: Successful startup
 
 - **GIVEN** valid configuration, procedures and reachable dependencies
-- **WHEN** the process starts
-- **THEN** consumers SHALL be ready before the `listening` record and before any HTTP request is accepted
-
-#### Scenario: Effectors before callers
-
-- **GIVEN** process `enrich` calls effector operation `grafana.render_panel`
-- **WHEN** the core starts
-- **THEN** consumer `eff-grafana-render_panel` SHALL be ready before consumer `proc-enrich`
+- **WHEN** an instance of any role starts
+- **THEN** its startup steps SHALL complete before it reports ready and before any HTTP request is accepted
 
 ### Requirement: IF-16 — Unreachable NATS at startup
 
@@ -43,19 +45,31 @@ While NATS is temporarily unavailable, store and bus calls SHALL fail within the
 
 ### Requirement: IF-18 — Configuration contract
 
-The process SHALL read `nats.url`, `nats.user`, `nats.stream`, `nats.kv_bucket`, `nats.records_bucket`, `http.listen`, `youtrack.base_url` and `procedures.dir` from the configured YAML file and `NATS_PASSWORD` from the environment. The YouTrack token SHALL come from the file named by `youtrack.token_file` when that key is set, otherwise from the `YOUTRACK_TOKEN` environment variable (`YT-18`, `PRIM-19`). The process SHALL additionally read these optional keys:
+Change (against the enrichment version): v2 supersedes the enrichment single-replica clause (the one-replica deployment of `EFR-24` in the enrichment text), since every role runs multi-instance (`EFR-24`: three ingress replicas, at least two hosts, at least one instance per effector target); one YAML schema with a role section; `effectors.<target>.<op>` blocks move from the core to each effector's own configuration and no longer enable anything in hosts; new keys for ingress, hosts and registry.
 
-- `effectors.<target>.<op>.concurrency` (1…32, default 1), `.attempt_timeout` (1 s…10 min, default 10 s), `.max_attempts` (1…20, default 5), `.backoff` (default 2 s) and `.backoff_max` (≥ `backoff`, default 60 s); `<target>` and `<op>` SHALL match `[a-z][a-z0-9_]{0,30}` and `<target>` SHALL NOT be `proc`. A configured `effectors.<target>.<op>` block SHALL enable that effector operation; an operation without a block SHALL NOT be consumed, and there SHALL be no other enabling key;
-- `outbox.orphan_after` (default 900 s, minimum 600 s, `OBX-3`);
-- `grafana.base_url` (`http` or `https` with a host), `grafana.org_id` (positive integer), `grafana.token_file` (absolute path readable at startup) or the variable `GRAFANA_TOKEN`, `grafana.render_scale` (integer 1…3, default 1), `grafana.datasources.<alias>.uid` (`[A-Za-z0-9_-]{1,40}`) with `<alias>` matching `[a-z][a-z0-9_]{0,30}`;
-- `youtrack.token_file` (absolute path readable at startup);
-- `effectors.preflight_interval` (1 min…1 h, default 5 min), `effectors.preflight.dashboard_uid`, `effectors.preflight.panel_id` (positive integer), `effectors.preflight.youtrack_issue` (a readable issue id).
+The enrichment clause that the supported deployment is one replica SHALL NOT apply: every role MAY run with several instances (`EFR-24`), and no configuration key selects a single-replica mode. Every role SHALL read `nats.url`, `nats.user`, `nats.stream`, `nats.replicas` (`STR-4`), `nats.duplicate_window` (`IF-7`), `NATS_PASSWORD` and the telemetry keys `telemetry.traces.exporter`, `telemetry.traces.endpoint`, `telemetry.traces.protocol`, `telemetry.traces.sample_ratio` and `telemetry.service_name` (`OBS-1`); the role is selected by `--roles` (`HST-8`). Ingress SHALL additionally read `http.listen`, `ingress.dedup_window` (`ING-5`), `ingress.drain` (`ING-8`), `admin.listen` (`IF-19`, `OBS-8`), `ingress.subject_prefix` (default `aegis.`; `aegis.shadow.` only for the shadow ingress of `MIG-4`) and `ingress.sources.<source>` blocks with `auth.kind`, `auth.header` (for `header`), `auth.secret_files` (map of principal name to absolute file path), `max_body`. Telegram ingress sources (`bots.<bot>`) are out of this change (TODO) and SHALL NOT be read. Hosts SHALL additionally read `nats.kv_bucket`, `nats.records_bucket`, `procedures.dir`, `host.enable` (`HST-3`), `host.types.<type>.concurrency`, `host.types.<type>.max_in_flight`, `host.drain`, `host.mode` (`normal` or `shadow`; subject rewriting in `HST-9`) and `host.shadow.buckets`, `nats.max_bytes.<store>` (`IF-14`), `admin.listen`, `outbox.orphan_after`. Hosts and effectors SHALL read `registry.heartbeat`, `registry.ttl` and hosts `registry.load_grace` (`REG-5`, `REG-8`). An effector SHALL read `admin.listen` (`IF-19`), its own `effector.target`, a per-instance `concurrency` per operation (overriding the manifest default within the ranges of the enrichment `IF-18`; other limits come only from the manifest, `EFC-5`), its upstream base URL and credential sources (for YouTrack `youtrack.base_url`, `youtrack.token_file` or `YOUTRACK_TOKEN`; for Grafana the `grafana.*` keys of the enrichment `IF-18`). A host SHALL NOT read external credentials and SHALL start without any. Missing, empty, duplicate or malformed required values SHALL stop startup naming keys, never values. Unknown keys SHALL be ignored. Configuration SHALL be read at startup only for every role; a change takes effect by a rolling restart (`HST-4`, `ING-8`, `EFC-16`). This is the owner's decision (Q-2909): definitions and settings change by a rolling restart of hosts one by one, and an effector is added at runtime by starting it (it registers its manifest, `REG-3`); no hot reload is provided.
 
-`grafana.base_url`, `grafana.org_id`, one Grafana token source and at least one datasource alias with `uid` SHALL be required when any operation of target `grafana`, `metrics`, `logs` or `alerts` is configured; which Grafana token source is used when both are set SHALL follow `PRIM-19`. An absent `effectors.preflight.*` key SHALL NOT stop startup. Query templates SHALL NOT be configuration keys; they are registered from process settings (`EFC-15`). There SHALL be no datasource kind key and no logs-probe selector key: the kind of a datasource alias SHALL be derived from the registered templates and operations that reference it (`PRIM-24`), and the logs check of the preflight SHALL use a query that may return an empty result (`PRIM-20`). A loaded process that calls an effector operation that is not configured SHALL fail startup (`EFR-15`). Missing, empty, duplicate or malformed required values SHALL stop startup while naming keys or variables, never secret values or file contents. Unknown keys SHALL be ignored.
+#### Scenario: Host without YouTrack token
+
+- **GIVEN** a host configuration without `YOUTRACK_TOKEN` or `youtrack.token_file`
+- **WHEN** the host starts
+- **THEN** startup SHALL succeed
+
+#### Scenario: Two hosts with one configuration
+
+- **GIVEN** two host instances started from the same configuration
+- **WHEN** both start
+- **THEN** both SHALL become ready and no startup check SHALL reject the second instance as a second replica
+
+#### Scenario: Ingress source without secret
+
+- **GIVEN** `ingress.sources.youtrack.auth.kind: header` and no `auth.secret_files`
+- **WHEN** ingress starts
+- **THEN** startup SHALL fail naming `ingress.sources.youtrack.auth.secret_files`
 
 #### Scenario: Required secret is missing
 
-- **WHEN** `NATS_PASSWORD` is empty, or `YOUTRACK_TOKEN` is empty and `youtrack.token_file` is unset
+- **WHEN** `NATS_PASSWORD` is empty, or for the YouTrack effector `YOUTRACK_TOKEN` is empty and `youtrack.token_file` is unset
 - **THEN** startup SHALL fail naming the variable and SHALL NOT expose any configured value
 
 #### Scenario: URLs and listener are valid
@@ -63,43 +77,21 @@ The process SHALL read `nats.url`, `nats.user`, `nats.stream`, `nats.kv_bucket`,
 - **WHEN** `nats.url` uses `nats` or `tls` with a host, `youtrack.base_url` uses `http` or `https` with a host, and `http.listen` is a valid host and decimal port
 - **THEN** form validation SHALL accept those values
 
-#### Scenario: Malformed effector setting
-
-- **WHEN** `effectors.grafana.render_panel.max_attempts` is `0`
-- **THEN** startup SHALL fail naming that key
-
-#### Scenario: Orphan grace too short
-
-- **WHEN** `outbox.orphan_after` is `300s`
-- **THEN** startup SHALL fail naming that key
-
-#### Scenario: No effector configured
-
-- **GIVEN** no `effectors.*`, `grafana.*` or `GRAFANA_TOKEN` is configured
-- **WHEN** the process starts
-- **THEN** startup SHALL succeed exactly as in v1 and no effector consumer SHALL be created
-
-#### Scenario: Grafana operation without token
-
-- **GIVEN** `effectors.grafana.render_panel` is configured
-- **WHEN** neither `GRAFANA_TOKEN` nor `grafana.token_file` is set
-- **THEN** startup SHALL fail naming both and SHALL NOT expose any value
-
-#### Scenario: Former enabling list is ignored
-
-- **GIVEN** a configuration with `effectors.enabled: [grafana]` and no `effectors.<target>.<op>` block
-- **WHEN** the process starts
-- **THEN** `effectors.enabled` SHALL be ignored as an unknown key and no effector operation SHALL be enabled
-
-#### Scenario: Preflight keys absent
-
-- **GIVEN** `effectors.grafana.render_panel` is configured and no `effectors.preflight.*` key is set
-- **WHEN** the process starts
-- **THEN** startup SHALL succeed
-
 ### Requirement: IF-19 — Shared HTTP service
 
-The core SHALL route by exact escaped path without path cleaning. It SHALL serve the two current POST endpoints, return `405` with `Allow: POST` for another method on a served path, and return `404` for an unserved path. The server SHALL have a ten-second header-read timeout and no body-read, write or idle timeout. Independent requests SHALL be allowed to run concurrently.
+Change (v1): the hook router belongs to ingress only and serves the `ING-2` routes; hosts and effectors serve only admin endpoints.
+
+Ingress SHALL route by exact escaped path without path cleaning, serve the routes of `ING-2` and `GET /readyz`, `GET /livez`, return `405` with `Allow: POST` for another method on a hook route and `404` for an unserved path, with a ten-second header-read timeout and concurrent requests. Ingress SHALL also open `admin.listen` serving only `GET /readyz`, `GET /livez` and `GET /metrics` (`OBS-8`); the hook listener `http.listen` SHALL NOT serve `/metrics`. Hosts and effectors SHALL serve on `admin.listen` only `GET /readyz`, `GET /livez`, `GET /metrics` and, on hosts, `GET /v1/registry`.
+
+#### Scenario: Ingress metrics on the admin listener
+
+- **WHEN** `GET /metrics` is sent to ingress's `admin.listen` and to its `http.listen`
+- **THEN** the admin listener SHALL return the metrics and the hook listener SHALL return `404`
+
+#### Scenario: Hook sent to a host
+
+- **WHEN** a request for `/v1/alertmanager` reaches a host's admin listener
+- **THEN** it SHALL return `404`
 
 #### Scenario: Unclean path
 
@@ -141,18 +133,19 @@ Every process log record SHALL be one JSON object on one line with its required 
 
 ### Requirement: IF-21 — Process exit and graceful stop
 
-Startup failure SHALL exit 1 with final record `start failed`. A SIGTERM or SIGINT after startup SHALL stop accepting new connections, drain in-flight requests for at most ten seconds, then stop procedure, process and effector consumers after their in-flight handler calls end or the same ten-second bound passes, then stop the outbox relay, the advisory bridge and the scheduler (a scheduler holding the lease SHALL release it by a revision-conditioned delete under `STR-2`), close NATS and exit 0 with final record `stopped`. A signal during startup after signal handling is installed SHALL exit 0 with `stopped before start completed`.
+Change (against the enrichment version): the single ten-second drain of the one core process is replaced by the role-specific drain (`ING-8`, `HST-6`, `EFC-16`); the instance's registry keys are deleted and every held lease (not only `scheduler`) is released before NATS closes.
+
+Startup failure SHALL exit 1 with final record `start failed`. A SIGTERM or SIGINT after startup SHALL run the role's drain (`ING-8`, `HST-6`, `EFC-16`), release every held lease (`scheduler`, `outbox-sweep`, `yt.<issue>`, `ytc.<h>`) by a revision-conditioned delete (`STR-2`), delete the instance's registry keys, close NATS and exit 0 with final record `stopped`. A signal during startup SHALL exit 0 with `stopped before start completed`.
+
+#### Scenario: Effector SIGTERM
+
+- **WHEN** an effector with one attempt in flight receives SIGTERM
+- **THEN** it SHALL finish or negatively acknowledge the attempt, delete `eff.<target>.<instance>` and exit 0
 
 #### Scenario: SIGTERM while listening
 
-- **WHEN** the running process receives SIGTERM
-- **THEN** it SHALL refuse new connections, perform the bounded drain and exit 0 after logging `stopped`
-
-#### Scenario: SIGTERM while holding the scheduler lease
-
-- **GIVEN** this instance holds key `scheduler` in `aegis_locks` at revision R
-- **WHEN** it receives SIGTERM
-- **THEN** it SHALL stop firing timers, delete `scheduler` conditioned on R and only then close NATS
+- **WHEN** a running ingress instance receives SIGTERM
+- **THEN** it SHALL perform its drain (`ING-8`) and exit 0 after logging `stopped`
 
 ### Requirement: IF-22 — Terminal runtime failure
 
@@ -168,66 +161,3 @@ A terminal failure of a running component after readiness SHALL stop the process
 - **GIVEN** the process is ready
 - **WHEN** the outbox relay, scheduler or advisory bridge loop ends without a stop request
 - **THEN** the process SHALL exit 1 with `stopped on error`
-
-### Requirement: LNK-15 — Linking consumer lifecycle
-
-The linking consumer SHALL start and stop under the shared consumer lifecycle, and terminal consumer or connection failure SHALL propagate to process termination.
-
-#### Scenario: Linking loop fails terminally
-
-- **WHEN** the linking consumer cannot continue after startup
-- **THEN** the core SHALL surface the terminal failure rather than silently lose the consumer
-
-### Requirement: YT-15 — Ticket consumer lifecycle
-
-The ticket consumer SHALL start and stop under the shared consumer lifecycle, and terminal consumer or connection failure SHALL propagate to process termination.
-
-#### Scenario: Ticket loop stops on core shutdown
-
-- **WHEN** the core begins a clean stop
-- **THEN** the ticket consumer SHALL stop before the NATS connection is closed
-
-### Requirement: RV-6 — Reverse listener lifecycle
-
-The `/v1/youtrack` route SHALL become available with the shared listener and SHALL participate in the same stop, refusal and in-flight drain behaviour.
-
-#### Scenario: Stop during reverse request
-
-- **WHEN** shutdown begins while a reverse request is in flight
-- **THEN** the listener SHALL refuse new requests and allow the existing request only the shared drain interval
-
-### Requirement: RV-7 — Closure-before-ticket readiness
-
-The closure consumer SHALL be ready before the ticket consumer can publish a synthetic `aegis.youtrack` event.
-
-#### Scenario: First ticket event resolves immediately
-
-- **WHEN** ticketing publishes a closure event immediately after startup
-- **THEN** the already-created closure consumer SHALL be eligible to receive it
-
-### Requirement: RV-14 — Closure consumer lifecycle
-
-The closure consumer SHALL use the same stop, redelivery and terminal-failure lifecycle as the other durable procedure consumers.
-
-#### Scenario: Closure processing is interrupted by stop
-
-- **WHEN** core shutdown cancels closure processing
-- **THEN** the delivery SHALL remain available for later redelivery and SHALL not be reported as an application failure caused by the stop
-
-### Requirement: RV-25 — No reverse-specific configuration
-
-The reverse channel SHALL require no configuration values beyond the current procedure directory and YouTrack settings.
-
-#### Scenario: Reverse procedures are loaded
-
-- **WHEN** the current procedures and existing YouTrack configuration are valid
-- **THEN** no additional reverse-channel key or environment variable SHALL be required
-
-### Requirement: RV-27 — Closure consumer composition
-
-The process SHALL compose the closure consumer beside linking and ticket consumers in the consumer-start stage before listening.
-
-#### Scenario: Core reaches readiness
-
-- **WHEN** the current procedure set starts successfully
-- **THEN** linking, closure and ticket consumers SHALL all be running before the HTTP listener opens

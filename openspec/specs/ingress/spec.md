@@ -8,7 +8,7 @@ Define the ingress role: stateless replicas that accept hooks from Alertmanager,
 
 ### Requirement: ING-1 — Ingress role boundary
 
-An ingress instance SHALL accept HTTP hooks, publish hook messages to the stream named by `nats.stream` and answer the HTTP request. It SHALL NOT read or write any KV bucket or Object Store, SHALL NOT run procedures, processes, effectors, the scheduler, the outbox relay or the advisory bridge, and SHALL use NATS for hook publication and dependency checks. If OTLP is enabled, it MAY also send traces to the configured collector under `OBS-1` and `OBS-2`. Its only persistent application state changes SHALL be acknowledged stream publications. Any number of ingress instances MAY run behind one Kubernetes Service and Ingress; the supported production deployment SHALL be three ingress replicas, together with at least two host instances (`HST-7`) and at least one instance per effector target (`EFR-24`). Per-issue serialisation of YouTrack writes across effector instances is not provided by ingress or hosts; it is owned by the effector locks of `YTE-12`.
+An ingress instance SHALL accept HTTP hooks, publish hook messages to the stream named by `nats.stream` and answer the HTTP request. It SHALL NOT read or write any KV bucket or Object Store, SHALL NOT run procedures, processes, effectors, the scheduler, the outbox relay or the advisory bridge, and SHALL use NATS for hook publication and dependency checks. Outbound calls SHALL be limited to NATS and the optional OTLP collector. If OTLP is enabled, it MAY also send traces to the configured collector under `OBS-1` and `OBS-2`. Its only persistent application state changes SHALL be acknowledged stream publications. Any number of ingress instances MAY run behind one Kubernetes Service and Ingress; the supported production deployment SHALL be three ingress replicas, together with at least two host instances (`HST-7`) and at least one instance per effector target (`EFR-24`). Per-issue serialisation of YouTrack writes across effector instances is not provided by ingress or hosts; it is owned by the effector locks of `YTE-12`.
 
 #### Scenario: Ingress has no outbound path
 
@@ -54,7 +54,7 @@ Every hook message SHALL be one JSON object `{"v":1,"kind":"hook","source","type
 
 - **GIVEN** a valid Alertmanager body B received at 10:00:00.123Z by instance `aegis-ingress-7f9c-x2`
 - **WHEN** ingress publishes it
-- **THEN** the message SHALL carry `source: "alertmanager"`, `type: "notification"`, `received_at: "…T10:00:00.123Z"`, `ingress: "aegis-ingress-7f9c-x2"`, `body` equal to B message id `in:<dedup_key>`, `Aegis-Hook-At` with the receive time in epoch milliseconds, and `Aegis-Hook-Source: alertmanager`
+- **THEN** the message SHALL carry `source: "alertmanager"`, `type: "notification"`, `received_at: "…T10:00:00.123Z"`, `ingress: "aegis-ingress-7f9c-x2"`, `body` equal to B, message id `in:<dedup_key>`, `Aegis-Hook-At` with the receive time in epoch milliseconds, and `Aegis-Hook-Source: alertmanager`
 
 ### Requirement: ING-4 — Hook deduplication keys
 
@@ -160,6 +160,8 @@ An ingress instance SHALL report ready on `GET /readyz` only while its NATS conn
 
 The hook message on `aegis.in.alertmanager.notification` SHALL be consumed by the core stage `ingest`, which runs in module hosts (`HST-1`) on the shared durable consumer `stage-ingest` (`IF-8`, `MaxAckPending` 32). `stage-ingest` SHALL exist before the first ingress instance accepts a hook. `aegis provision` SHALL create it on the platform-provided stream (`IF-14`, `IF-15`), and hosts SHALL ensure it idempotently. Hook traffic for a fresh installation SHALL follow the consumer readiness checks in IF-15. For each message the stage SHALL create the record of `MOD-3`, then publish one `aegis.alert` event per alert under `MOD-13`, `MOD-14`, `MOD-16`, `MOD-18` and [MOD-24](../ingestion/spec.md#requirement-mod-24--v2-alert-event-payload), and acknowledge only after all publications are acknowledged. A record or publish failure SHALL negatively acknowledge with delay under `IF-11`; a redelivery SHALL derive the same record id and the same event message ids, so it SHALL produce no second record and no second event. The stage SHALL NOT call outside NATS.
 
+**Open contract gap (`GAP-1`).** The [traceability record](../../../docs/v2/traceability.md) identifies the boundary between the proven JetStream window and the unresolved guarantee after it.
+
 #### Scenario: Host crashes after the record write
 
 - **GIVEN** host A created `record.<id>` and published alert event 0 of 2, then crashed
@@ -194,7 +196,7 @@ Ingress SHALL log INFO `hook published` with source, type, dedup key, duplicate 
 
 ### Requirement: ING-12 — Alertmanager deduplication window gate
 
-Identical Alertmanager bodies received within `ingress.dedup_window` SHALL be one notification (`MOD-2`). The default window of 10 min SHALL be fixed only after the route configuration of the deployed Alertmanager has been read (the gating probe of Alertmanager route intervals, `probes.md`): if every receiver's `group_interval` and `repeat_interval` are at least the window, the window stays; if any receiver has `group_interval` or `repeat_interval` below it, `ingress.dedup_window` SHALL be set below the smallest such interval and SHALL NOT be below 2 min. Until the probe has been read, the rollout (`MIG-3`) SHALL NOT enable the Alertmanager source in production. A receiver with an interval below 2 min SHALL be reported as a rollout blocker rather than accepted with a window that collapses legitimate repeats.
+Identical Alertmanager bodies received within `ingress.dedup_window` SHALL be one notification (`MOD-2`). The default window of 10 min SHALL be fixed only after the route configuration of the deployed Alertmanager has been checked by the operator: if every receiver's `group_interval` and `repeat_interval` are at least the window, the window stays; if any receiver has `group_interval` or `repeat_interval` below it, `ingress.dedup_window` SHALL be set below the smallest such interval and SHALL NOT be below 2 min. The operator SHALL check these intervals before connecting the Alertmanager source in either a clean installation (`IF-15`) or migration (`MIG-3`). Ingress validates the configured window and its match with the stream (`ING-5`). An interval at or below 2 min that is below the proposed window blocks enablement because no shorter supported window exists.
 
 #### Scenario: All intervals at least 10 min
 

@@ -96,7 +96,7 @@ A library module result SHALL carry in `output`:
 - `items`: list of `{key, kind, outcome, error?, attachment?, text?, note?}`, where `error` = `{class, code}`;
 - `cost` = `{renders, calls}`.
 
-Envelope fields (`cmd_id`, `corr`, `caller`, `reply_to`, `not_after`, `status`, `error`) SHALL NOT be repeated in `args` or `output`. A call with a missing or ill-typed `args` field SHALL end with envelope `status` `failed`, error class `invalid`, and SHALL issue no call.
+Envelope fields (`cmd_id`, `corr`, `caller`, `reply_to`, `not_after`, `status`, `error`) SHALL NOT be repeated in `args` or `output`. A child call's deadline SHALL be capped by the parent's inherited absolute deadline under `EFR-16`, even when the parent transition commits late. This cap SHALL affect the remaining execution time and SHALL leave the data window of `GRL-19` unchanged. A call with a missing or ill-typed `args` field SHALL end with envelope `status` `failed`, error class `invalid`, and SHALL issue no call.
 
 #### Scenario: missing budget
 - **GIVEN** a caller that omits `args.budget`
@@ -284,7 +284,7 @@ An item SHALL declare its `window`:
 - `lookback:<dur>`: `from = starts_at − dur`, `to` as in ENR-14;
 - `since_previous`: `from` = the anchor of the previous plan of the ticket, `to` = the anchor of the current plan.
 
-Every window SHALL be clamped to `window.max` by moving `from` later: `from = to - from > max ? to - max : from`, using only the conditional operator.
+Every window SHALL be clamped to `window.max` by moving `from` later: `from = to - from > max ? to - max : from`, using only the conditional operator. Once selected for a plan, the data window SHALL remain fixed across child calls and SHALL NOT move with their execution deadlines (`GRL-4`).
 
 #### Scenario: 1h counter family
 - **GIVEN** an item with `window: lookback:1h`

@@ -5,12 +5,9 @@ import (
 	"time"
 )
 
-// TestIF22CorePullFailureRateLimited checks the rule of P-114 (owner answer
-// E-58, F-864 (d)) for WARN `core consumer pull failed`: the first transient
-// failure is logged, the same error again only once the 60 s interval has
-// passed since it was logged, a changed error at once, and after a pull that
-// returned deliveries the next failure at once (the procedure loop's reset
-// after a message).
+// TestIF22CorePullFailureRateLimited checks transient pull logging under IF-24 and IF-22. The
+// first failure and a changed error are logged immediately. Identical errors are throttled for 60
+// seconds; a pull with deliveries resets that throttle.
 func TestIF22CorePullFailureRateLimited(t *testing.T) {
 	start := time.Date(2026, 11, 27, 10, 0, 0, 0, time.UTC)
 	now := start

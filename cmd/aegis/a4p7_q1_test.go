@@ -93,11 +93,9 @@ func recordAttr(record slog.Record, key string) string {
 	return value
 }
 
-// TestF1147ReceiveTerminatesDeliveryWithoutMetadata checks P-153
-// (owner answer E-72 (a') to blocker F-1146, D-233) in jetStreamSource.Receive: a delivery
-// whose metadata does not parse between two good ones is terminated and
-// logged once, takes no slot, and Receive returns both good deliveries with
-// no error.
+// TestF1147ReceiveTerminatesDeliveryWithoutMetadata checks IF-24 in jetStreamSource.Receive. A
+// delivery without readable metadata is terminated and logged, takes no slot, and does not
+// prevent the batch's two valid deliveries.
 func TestF1147ReceiveTerminatesDeliveryWithoutMetadata(t *testing.T) {
 	bad := &unreadableMsg{subject: "aegis.cmd.youtrack.get_issue"}
 	source := &jetStreamSource{consumer: listConsumer{messages: []jetstream.Msg{&readableMsg{seq: 1}, bad, &readableMsg{seq: 3}}},
@@ -161,11 +159,9 @@ type passBatch struct {
 func (b *passBatch) Messages() <-chan jetstream.Msg { return b.messages }
 func (b *passBatch) Error() error                   { return b.inner.Error() }
 
-// TestF1147EffectorDeliveryWithoutMetadataTerminated checks P-153
-// (owner answer E-72 (a') to blocker F-1146, D-233) on the production youtrack effector
-// role: of three commands the second arrives without readable metadata; it
-// is terminated and logged once, both others are handled and acknowledged,
-// and no `effector consumer pull failed` record is written.
+// TestF1147EffectorDeliveryWithoutMetadataTerminated checks IF-24 on the effector path: the
+// unreadable delivery is terminated and logged, the remaining commands settle, and the defect is
+// not reported as a pull error.
 func TestF1147EffectorDeliveryWithoutMetadataTerminated(t *testing.T) {
 	seen := &atomic.Int64{}
 	badCh := make(chan *unreadableMsg, 4)

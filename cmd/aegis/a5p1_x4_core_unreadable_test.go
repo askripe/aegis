@@ -14,16 +14,9 @@ import (
 	"github.com/nats-io/nats.go/jetstream"
 )
 
-// TestF1150CoreTargetDeliveryWithoutMetadataTerminated proves the rule of
-// D-233 (owner answer E-72 to blocker F-1146, P-153) on the host core-target
-// path (F-1150): the store.get core consumer, started through
-// coreTargetService.startConsumer, receives three commands, the second of
-// them without readable JetStream metadata. That delivery is terminated once
-// and logged once as ERROR `consumer message without metadata` naming the
-// consumer and the subject, it is never handled, the two others are handled
-// and acknowledged, and no WARN `core consumer pull failed` is written. The
-// record comes from the logger startConsumer hands to the source, so a core
-// target without it fails here.
+// TestF1150CoreTargetDeliveryWithoutMetadataTerminated checks IF-24 for the store.get core target
+// (REG-14). The unreadable delivery is terminated once and logged with consumer and subject; the
+// remaining deliveries are handled and acknowledged.
 func TestF1150CoreTargetDeliveryWithoutMetadataTerminated(t *testing.T) {
 	seen := &atomic.Int64{}
 	badCh := make(chan *unreadableMsg, 4)

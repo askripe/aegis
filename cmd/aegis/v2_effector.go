@@ -1137,10 +1137,8 @@ fill:
 	for message := range batch.Messages() {
 		delivery, err := newJetStreamDelivery(message, s.tokens)
 		if err != nil {
-			// P-153 (owner answer E-72 (a') to blocker F-1146, D-233): a
-			// delivery whose metadata does not parse is logged and its
-			// termination is tried; it takes no slot, is not a pull failure,
-			// and the rest of the batch is handled.
+			// Under IF-24 an unreadable delivery is logged and marked terminal without taking a slot. The
+			// remaining batch is handled.
 			s.discardUnreadable(message)
 			continue
 		}

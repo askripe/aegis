@@ -222,9 +222,8 @@ func buildV2Ingress(ctx context.Context, cfg config.V2Config, instance string, l
 	server, err := ingress.New(conn.BusV2(), ingress.Options{
 		InstanceID: instance, SubjectPrefix: cfg.Ingress.SubjectPrefix, Sources: cfg.Ingress.Sources,
 		Drain: cfg.Ingress.Drain,
-		// E-26 / F-136: the body limit follows the connected server's live
-		// max_payload (ING-7 "Server raised in the rollout"), not the 1 MiB
-		// fallback of a caller that does not know it.
+		// ING-7 uses the connected NATS server's advertised max_payload to set the effective ingress
+		// body limit.
 		MaxPayload: conn.ServerMaxPayload(),
 		Metrics:    obs.role("ingress"),
 		Telemetry:  trace,

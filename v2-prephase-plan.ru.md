@@ -1,6 +1,6 @@
 # Aegis v2 — план префаз
 
-**Статус. Y-1-1653 (`ticketing`) завершён. Следующий по плану — Y-1-1654 (`reverse-channel`).**
+**Статус. Y-1-1654 (`reverse-channel`) завершён. Следующий по плану — Y-1-1655 (`commands`).**
 
 Рабочая ветка — `v2`. Во время работы делаем отдельные коммиты по каталогам. После приёмки результата сквашим рабочие изменения в один релизный коммит, единственный родитель которого — коммит тега `v1.0.0`. Тег `v2.0.0` укажет на этот коммит. Скваш и создание тега выполняются отдельной командой после проверок релизного дерева.
 
@@ -48,7 +48,7 @@ SHA и tree ID справочной реализации взяты из [фик
 | ☑ | Y-1-1651 | `storage` | 18 | Сверены bucket mapping, CAS, TTL, compaction и startup. Зафиксированы пределы гарантий immutable records и разграничение Put/CAS. [Журнал аудита](v2-prephase-audit.ru.md) |
 | ☑ | Y-1-1652 | `linking` | 30 | Сверены переходы и сигналы. Отмечены различия malformed signal и повторной публикации с новой sequence. [Журнал аудита](v2-prephase-audit.ru.md) |
 | ☑ | Y-1-1653 | `ticketing` | 46 | Сверены создание, attach, повторы, таймеры и ticket events. Записаны границы snapshot, поля runbook и область migration. [Журнал аудита](v2-prephase-audit.ru.md) |
-| ☐ | Y-1-1654 | `reverse-channel` | 26 | `procedures/processes/closure.yaml`, вход YouTrack. Источники callback, порядок `changed_at`, повторы, устаревшие события, несколько links на тикет, ожидание ответа, откат, следующий эпизод. |
+| ☑ | Y-1-1654 | `reverse-channel` | 26 | Сверены порядок callback, индекс, group close и защита нового эпизода. Отмечены legacy-границы и причины отклонений. [Журнал аудита](v2-prephase-audit.ru.md) |
 | ☐ | Y-1-1655 | `commands` | 20 | `procedures/processes/command.yaml`. Приём и идентичность комментария, права, парсинг, каждый глагол, ответы, close/relink и частичный сбой групповой операции. |
 | ☐ | Y-1-1656 | `reconciliation` | 17 | `reconcile.yaml`, `reconcile_gate.yaml`. Режимы report/force, ключ запуска, источники фактов, категории находок, автоматическое исправление и действия оператора. |
 | ☐ | Y-1-1657 | `aggregation` | 12 | `aggregate.yaml` и настройки. Семейства, ключ вызова, лимит входа 16 КиБ, границы batch, таймеры, идентичность item, повтор с тем же marker, результат каждого участника. |
@@ -96,3 +96,4 @@ SHA и tree ID справочной реализации взяты из [фик
 | Y-1-1651 | Сверены 18 ID `storage` на срезе `243087a`. Сверены bucket mapping, CAS, TTL, compaction и startup. Зафиксированы пределы гарантий immutable records и разграничение Put/CAS. | [Журнал аудита](v2-prephase-audit.ru.md). | Y-1-1652 (`linking`). |
 | Y-1-1652 | Сверены 30 ID `linking` на срезе `243087a`. Сверены переходы и сигналы. Отмечены различия malformed signal и повторной публикации с новой sequence. | [Журнал аудита](v2-prephase-audit.ru.md). | Y-1-1653 (`ticketing`). |
 | Y-1-1653 | Сверены 46 ID `ticketing` на срезе `243087a`. Сверены создание, attach, повторы, таймеры и ticket events. Записаны границы snapshot, поля runbook и область migration. | [Журнал аудита](v2-prephase-audit.ru.md). | Y-1-1654 (`reverse-channel`). |
+| Y-1-1654 | Сверены 26 ID `reverse-channel` на срезе `243087a`. Сверены порядок callback, индекс, group close и защита нового эпизода. Отмечены legacy-границы и причины отклонений. | [Журнал аудита](v2-prephase-audit.ru.md). | Y-1-1655 (`commands`). |

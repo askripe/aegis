@@ -1,6 +1,6 @@
 # Aegis v2 — журнал аудита OpenSpec
 
-**Состояние.** Последний проверенный каталог `ticketing` (Y-1-1653). Следующий по плану — `reverse-channel` (Y-1-1654).
+**Состояние.** Последний проверенный каталог `reverse-channel` (Y-1-1654). Следующий по плану — `commands` (Y-1-1655).
 
 Срез для проверки — `243087a94bb497676a4d15c6a3b1da48c2d26ab0`. Справочная реализация и предыдущие тестовые срезы зафиксированы в [плане префаз](v2-prephase-plan.ru.md). Перечни ID ниже сняты из Git на базовом срезе. Ссылки на файлы ведут к текущей рабочей копии.
 
@@ -180,14 +180,24 @@
 
 ## Y-1-1654 — reverse-channel
 
-**Состояние.** Ожидает проверки.
+**Состояние.** Сверены 26 активных ID. Пробелы и границы доказательств указаны в таблице.
 
 **Область проверки из плана.** `procedures/processes/closure.yaml`, вход YouTrack. Источники callback, порядок `changed_at`, повторы, устаревшие события, несколько links на тикет, ожидание ответа, откат, следующий эпизод.
 
 **Активные ID (26).** `RV-3`, `RV-8`, `RV-9`, `RV-10`, `RV-11`, `RV-12`, `RV-13`, `RV-15`, `RV-22`, `RV-23`, `CLM-1`, `CLM-2`, `CLM-3`, `CLM-4`, `CLM-5`, `CLM-6`, `CLM-7`, `CLM-8`, `CLM-9`, `CLM-10`, `CLM-11`, `CLM-12`, `CLM-13`, `CLM-14`, `CLM-15`, `CLM-16`. [Спецификация](openspec/specs/reverse-channel/spec.md)
 
+**Штатный путь и границы.** Штатный closure получает state hooks, ticket-created и внутренние signals. Внешний workflow и legacy ordered путь проверяются по применимости. Прежняя локальная приёмка 932026b использовала тестовый YouTrack.
+
 | Условие или сценарий | Фактическое поведение | Код или YAML | Тест, срез и граница доказательства | ID и правило OpenSpec | Статус | Последствие и каталог-владелец |
 |---|---|---|---|---|---|---|
+| Workflow прислал state hook, либо состояние пришло прямо из bus | Ingress authenticates и требует changed_at; CEL требует object, nonempty issue, bool и int, игнорирует stale ≤ last_state_ms. Штатный hook отвечает после PubAck. | [internal/ingress/envelope.go](internal/ingress/envelope.go) · [procedures/processes/closure.yaml](procedures/processes/closure.yaml) | TestRV3_RawWebhookPublication, TestRV8_ClosurePayloadGate, TestRV22_ExternalWorkflowPayload, TestRV23_ExternalDeliveryPrerequisite и TestCLM12_ResolutionOrder. | `RV-3`, `RV-8`, `RV-22`, `RV-23`, `CLM-12` | Описано неполно | Пустой issue проходит HTTP string gate, но закрытие его не принимает. Реальный внешний workflow не проверялся. Владелец reverse-channel совместно с ingress. |
+| Resolved раньше attach или по индексу нескольких links | Root keyed по issue. store.get ticket index — единственный read call. Известный link проверяется первым с episode, остальные из links без episode; unknown ожидает TTL. Legacy flat link читается как fallback. | [procedures/processes/closure.yaml](procedures/processes/closure.yaml) | TestCLM1_ClosureProcessType, TestRV9_IndexedClosureDecision и TestCLM2/3/7. | `CLM-1`, `RV-9`, `CLM-2`, `CLM-3`, `CLM-7` | Совпадает | Решение о действительном открытом link принимает link; closure не пишет YouTrack. |
+| Нечитаемый либо некорректный результат чтения индекса | Рабочая ветка при failed read повторно arms index при resolved_seen; ошибочная shape индекса завершает skipped с bad_index. Допустимая shapes — links list либо legacy link. | [procedures/processes/closure.yaml](procedures/processes/closure.yaml) | Сверка CEL result branch и TestCLM2_PendingResolution. | `RV-9`, `CLM-2` | Описано неполно | Точный ответ на повреждённый индекс и повторы store.get стоит закрепить в reverse-channel. |
+| Close succeeded, stale, отказ CAS или группа не отвечает | Link через CAS фиксирует closed и pending. Runtime исполняет/откатывает group. По истечении двух ожиданий no_answer, проверенные outcomes committed/skipped/compensated. Ручного InProgress у closure нет. | [procedures/processes/closure.yaml](procedures/processes/closure.yaml) · [procedures/processes/link.yaml](procedures/processes/link.yaml) · [internal/effectrt/engine.go](internal/effectrt/engine.go) | TestRV10/11/13 и TestCLM4_Completion, TestCLM11_CloseAnswerWait. | `RV-10`, `RV-11`, `RV-13`, `CLM-4`, `CLM-11` | Совпадает | Group дополняет атомарность одной записи компенсацией между links. |
+| Duplicate callback, более старая резолюция, reopen или параллельный close | В пределах окна совпадает ingress MsgID; за ним closure сравнивает last_state_ms. Terminal не открывается от reopen. CAS и group владеют повтором сигнала. | [procedures/processes/closure.yaml](procedures/processes/closure.yaml) · [procedures/processes/link.yaml](procedures/processes/link.yaml) | TestRV12_ClosureRedeliverySafety, TestCLM5_ReopenDoesNotReopen, TestCLM8_Concurrency, TestV2CleanInstallWorkflow. | `RV-12`, `CLM-5`, `CLM-8` | Совпадает | Старый callback не закрывает следующий link episode. |
+| Hook, poll, reconciliation или committed close/relink следуют к closure | Все resolution проходят state subject; source берётся по principal и body.source. Command group может выполнять link steps сам, после commit публикует результат для closure; повторный close будет rejected closed/stale. | [procedures/processes/closure.yaml](procedures/processes/closure.yaml) · [procedures/processes/command.yaml](procedures/processes/command.yaml) · [procedures/processes/reconcile.yaml](procedures/processes/reconcile.yaml) | TestRV15_ExclusiveClosureWriter, TestCLM6_SourceComesFromTheBody и TestCLM15/16. | `RV-15`, `CLM-6`, `CLM-15`, `CLM-16` | Совпадает | Ожидаемый rejected от bookkeeping не считается сбоем операции. |
+| Pending истёк или настройки неверны | Outcome codes фиксируются переходом; pending_expiry закрывает unknown ticket. Настройки проверяются при load. Классы логов проверяются в штатном host относительно EFR-20. | [procedures/processes/closure.yaml](procedures/processes/closure.yaml) · [procedures/settings/closure.yaml](procedures/settings/closure.yaml) | TestCLM9_ClosureOutcomeRecords и TestCLM13_Settings. | `CLM-9`, `CLM-13` | Совпадает | Хранимых YouTrack bodies нет на этом пути. |
+| Старый индекс и v1 closure до завершения migration | Нативный closure ищет legacy index через store.get при необходимости. v1 ordered path сохранён, но чистый профиль запускает native сразу и не ожидает MIG-7. | [procedures/processes/closure.yaml](procedures/processes/closure.yaml) · [procedures/now/closure.yaml](procedures/now/closure.yaml) · [docs/v2/clean-install.md](docs/v2/clean-install.md) | TestCLM10_MigrationOfOpenLinks и TestCLM14_V1Coexistence покрывают отдельные режимы. | `CLM-10`, `CLM-14` | Условный режим или legacy | Слова «only as migration sets it» нужно явно ограничить migration. Пограничный владелец reverse-channel. |
 
 ## Y-1-1655 — commands
 

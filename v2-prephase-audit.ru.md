@@ -1,6 +1,6 @@
 # Aegis v2 — журнал аудита OpenSpec
 
-**Состояние.** Первый каталог `ingress` проверен на Y-1-1648. Следующий каталог `ingestion` ожидает команды на Y-1-1649.
+**Состояние.** Последний проверенный каталог `ingestion` (Y-1-1649). Следующий по плану — `event-bus` (Y-1-1650).
 
 Срез для проверки — `243087a94bb497676a4d15c6a3b1da48c2d26ab0`. Справочная реализация и предыдущие тестовые срезы зафиксированы в [плане префаз](v2-prephase-plan.ru.md). Перечни ID ниже сняты из Git на базовом срезе. Ссылки на файлы ведут к текущей рабочей копии.
 
@@ -63,7 +63,7 @@
 
 ## Y-1-1649 — ingestion
 
-**Состояние.** Ожидает проверки.
+**Состояние.** Сверены 21 активных ID. Пробелы и границы доказательств указаны в таблице.
 
 **Область проверки из плана.** `internal/ingest`. Идентичность записи, сохранение тела, ноль и несколько алертов, схема `MOD-24`, порядок fan-out, потерянный PubAck, повторная доставка и DLQ.
 
@@ -71,8 +71,21 @@
 
 **Справочные ID.** `MOD-15`.
 
+**Штатный путь и границы.** Штатный Stage.Handle получает сохранённый Alertmanager hook через host driver и общий durable. Shadow меняет префикс событий. HTTP рассматривается только на стыке MOD-10/11/21/22. Прежние тесты — 932026b и целевой прогон MOD-24 на 813a0e4.
+
 | Условие или сценарий | Фактическое поведение | Код или YAML | Тест, срез и граница доказательства | ID и правило OpenSpec | Статус | Последствие и каталог-владелец |
 |---|---|---|---|---|---|---|
+| Повтор уже сохранённого webhook или новое сообщение с тем же телом | RecordID использует received_at, dedup_key и stream sequence. Повтор той же sequence обращается к тому же ключу, новая sequence получает новый ULID. | [internal/ingest/stage.go](internal/ingest/stage.go) | Предыдущие TestMOD_1, TestMOD_2 и TestMOD_3 проверяют форму ключа, энтропию, повтор и независимость записей. Сверена версия кода. | `MOD-1`, `MOD-2`, `MOD-3` | Совпадает | Дедуп входа внутри окна принадлежит ingress. |
+| Некорректный прямой hook или дата вне диапазона ULID | Проверяются версия, тип, источник, ключ, JSON и RFC3339/48-битный диапазон даты. Handler возвращает ошибку до Create. | [internal/ingest/stage.go](internal/ingest/stage.go) | TestMOD_3_RecordKeyAndIdentifier проверяет крайние timestamps и неверное сохранённое время. | `MOD-3` | Описано неполно | Нормативный ID описывает правильную запись. Отдельно описать отказ для прямого сообщения. Владелец ingestion. |
+| Create обнаружил существующий ключ | Сравниваются received_at и body рекурсивно, числа сравниваются без округления float64. Совпадение продолжает fan-out, ошибка/несовпадение содержимого приводит к DLQ и terminal settlement после его PubAck. | [internal/ingest/stage.go](internal/ingest/stage.go) · [internal/natsx/loop.go](internal/natsx/loop.go) | Предыдущий TestMOD_4_CollisionRetry проверяет совпадение, разные большие числа, точные десятичные формы и потерянный DLQ PubAck. | `MOD-4`, `MOD-8` | Совпадает | Повтор потерянного DLQ PubAck полагается на окно IF-7. |
+| Сохранение принятого JSON | Record сериализуется с ровно четырьмя полями. Path фиксирован, body сохраняется как RawMessage и метаданные HTTP не копируются. | [internal/ingest/stage.go](internal/ingest/stage.go) · [internal/ingress/server.go](internal/ingress/server.go) | TestRecordValueSchemaAndEventPayloadBoundaries и TestING_3_HookMessageEnvelope. | `MOD-7`, `MOD-8` | Совпадает | Порядок и форматирование JSON могут меняться без изменения значения. |
+| Пустой/не-массив alerts или несколько элементов | Последний alerts определяет массив. Столько событий, сколько элементов. При нуле record остаётся, handler возвращает успех без fan-out. | [internal/ingest/alert_event.go](internal/ingest/alert_event.go) · [internal/ingest/stage.go](internal/ingest/stage.go) | TestMOD_19_ZeroAlertSuccess и TestAlertEventCountFollowsMOD9 проверяют пустой вход и дубли ключа. | `MOD-9`, `MOD-13`, `MOD-19` | Совпадает | Некорректный элемент массива обрабатывается отдельно по MOD-24. |
+| Невалидный HTTP body или размер записи выше предела | Ingress возвращает 400/413 без hook. Исключительный oversized Create из stage уходит в DLQ без alert events и завершается Term после PubAck DLQ. | [internal/ingress/server.go](internal/ingress/server.go) · [internal/ingest/stage.go](internal/ingest/stage.go) · [internal/natsx/loop.go](internal/natsx/loop.go) | TestING_7_BodyLimitsAndValidation, TestMOD_11_OversizedRecord и TestRealJetStreamEncodedPayloadBoundary. | `MOD-10`, `MOD-11` | Совпадает | Отказ DLQ-публикации оставляет доставку на повтор. |
+| Ошибка хранилища или незавершённый PubAck первого элемента | Ошибка возвращается до fan-out. Stage consumer делает delayed NAK. Запись должна завершиться первой, event PubAck каждого индекса предшествует следующему. | [internal/ingest/stage.go](internal/ingest/stage.go) · [internal/natsx/loop.go](internal/natsx/loop.go) | TestMOD_12_RecordStoreFailure, TestMOD_18_PersistBeforePublishOrdering; код stage использует NakDelay. | `MOD-12`, `MOD-18` | Совпадает | Таймаут с уже сохранённой записью разрешается через ErrExists и сравнение. |
+| Публикация второго элемента ошиблась, а первый уже подтверждён | Subject aegis.alert, ID alertmanager:<id>:<index>. Остановка на первом сбое, повтор от индекса 0. Внутри окна JetStream снимает дубликаты. | [internal/ingest/stage.go](internal/ingest/stage.go) · [internal/natsx/bus.go](internal/natsx/bus.go) | TestMOD_20_EventPublicationFailure моделирует отказ и потерянный PubAck. TestJetStreamHookStageEndToEnd проверяет обычный транспорт. | `MOD-14`, `MOD-16`, `MOD-20` | Описано неполно | Слова «оставшиеся» и «дедуплицирует» требуют явно указать повтор всего списка и границу окна. Основная запись по ING-9 в ingress. |
+| HTTP получил PubAck, клиент отключается после upload | 200 содержит только accepted/duplicate. Публикация после полного чтения отделена от отмены HTTP и ограничена своим deadline. Stage работает в отдельном consumer. | [internal/ingress/server.go](internal/ingress/server.go) · [internal/ingest/stage.go](internal/ingest/stage.go) | TestMOD_21_SuccessResponse и TestMOD_22_WorkSurvivesClientCancellation. | `MOD-21`, `MOD-22`, `IF-23` | Совпадает | HTTP-ответ подтверждает приём hook, а не завершение fan-out. |
+| Трасса hook валидна, испорчена или отсутствует | Stage создаёт CONSUMER span. Без допустимой трассы начинает новую. Публикации наследуют trace через producer span, служебные hook headers вычисляются из envelope. | [internal/ingest/trace.go](internal/ingest/trace.go) · [internal/ingest/stage.go](internal/ingest/stage.go) | TestMOD_23_TraceContextThroughIngestStage охватывает retry, некорректный context и export none. TestV2LiveOneTracePerHookPath подтверждает родительскую цепочку. | `MOD-23` | Описано неполно | MOD-23 описывает нормальную трассу. Зафиксировать fallback и служебные заголовки у владельца observability, см. ING-3/13. |
+| Штатный и некорректный элемент массива | Базовые schema_version/record/alert есть всегда. Допустимые поля копируются только из заданных источников. Ошибка декодирования элемента убирает его проекцию, externalURL уведомления обрабатывается отдельно. | [internal/ingest/alert_event.go](internal/ingest/alert_event.go) · [internal/ingest/stage.go](internal/ingest/stage.go) | На 813a0e4 прошли TestMOD24AlertEventCarriesLinkingInput и TestMOD24AlertEventOmitsMalformedFields с точным сравнением JSON. | `MOD-24` | Совпадает | MOD-15 оставлен справочным. На штатном пути применяется MOD-24. |
 
 ## Y-1-1650 — event-bus
 

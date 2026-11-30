@@ -111,7 +111,7 @@ A failed handler call of a procedure or process consumer before maximum delivery
 
 ### Requirement: IF-12 — Abandon exhausted delivery
 
-When a failed message of a procedure consumer reaches `MaxDeliver`, the consumer SHALL terminate it, emit the abandonment error record and SHALL NOT publish it to a dead-letter subject. A process consumer SHALL terminate it, emit the same record and publish a dead letter under `EFR-19`. Effector commands that reach `MaxDeliver` SHALL be finished with status `exhausted` by the advisory bridge under `SCH-6` and `EFC-9`.
+When a failed message of a procedure consumer reaches `MaxDeliver`, the consumer SHALL terminate it, emit the abandonment error record and SHALL NOT publish it to a dead-letter subject. A process consumer SHALL publish a dead letter under `EFR-19` before terminal acknowledgement. A failed dead-letter publication SHALL leave the delivery unsettled. The advisory bridge owns exhausted effector deliveries (`SCH-6`, `EFC-9`), including hand-back for an already-sent write before issuing a terminal result.
 
 #### Scenario: Last delivery fails
 
@@ -120,8 +120,8 @@ When a failed message of a procedure consumer reaches `MaxDeliver`, the consumer
 
 #### Scenario: Effector never returned an outcome
 
-- **GIVEN** the handler of command C never returned an outcome
-- **WHEN** delivery `max_attempts` + 2 of C is not acknowledged
+- **GIVEN** the handler of command C never returned an outcome and no `sent` or `done` record exists
+- **WHEN** the last delivery of C at the `MaxDeliver` configured by `EFC-5` is not acknowledged
 - **THEN** the bridge SHALL publish one `exhausted` result and one message on `aegis.dlq.<target>.<op>`
 
 ### Requirement: IF-13 — Acknowledgement progress
@@ -141,7 +141,7 @@ When a failed message of a procedure consumer reaches `MaxDeliver`, the consumer
 
 ### Requirement: IF-24 — Consumer loop lifecycle
 
-The consumer loop SHALL handle pull failures, missing metadata, acknowledgement failures, terminal failures and stop cancellation with the defined terminal actions and structured records. A failure caused by core stop SHALL leave the message for later redelivery without logging it as a handler failure.
+The consumer loop SHALL handle pull failures, missing metadata, acknowledgement failures, terminal failures and stop cancellation with structured records. A delivery whose metadata cannot be read SHALL be terminated without running its handler. An acknowledgement failure SHALL be logged. The boundaries for startup and later pull failures follow `IF-15`, `IF-22`, `HST-6` and `EFC-16`. A failure caused by core stop SHALL leave the message for later redelivery without logging it as a handler failure.
 
 #### Scenario: Core stops during a handler call
 

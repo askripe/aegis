@@ -142,6 +142,8 @@ and the event published only after the commit succeeded. (Was: link write → me
 
 ### Requirement: LNK-12 — Linking failure boundary
 
+**Open contract gap (`GAP-3`).** See [traceability](../../../docs/v2/traceability.md) for the outcome of an invalid alert on an existing link and the decision still required.
+
 A malformed `aegis.alert` payload SHALL be a transition error for that event only (EFR-14 for an existing record; a
 declined start for an absent one) and SHALL NOT change the link. Store and bus failures SHALL be retried by the
 runtime (IF-11) without a partial commit.
@@ -155,6 +157,8 @@ runtime (IF-11) without a partial commit.
 - **THEN** the transition SHALL fail for that event only and SHALL NOT write a link
 
 ### Requirement: LNK-13 — Linking redelivery safety
+
+**Open contract gap (`GAP-1`).** See [traceability](../../../docs/v2/traceability.md) for the distinct case of the same record and index published with a new stream sequence.
 
 Redelivery SHALL be deduplicated by `event.id` (EFR-13); an event already applied SHALL not open, count or emit again.
 Because EFR-13 retains only a bounded window of event ids, the transition SHALL also drop by sequence: an `aegis.alert`

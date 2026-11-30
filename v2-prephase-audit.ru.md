@@ -1,6 +1,6 @@
 # Aegis v2 — журнал аудита OpenSpec
 
-**Состояние.** Последний проверенный каталог `reconciliation` (Y-1-1656). Следующий по плану — `aggregation` (Y-1-1657).
+**Состояние.** Последний проверенный каталог `aggregation` (Y-1-1657). Следующий по плану — `effect-runtime` (Y-1-1658).
 
 Срез для проверки — `243087a94bb497676a4d15c6a3b1da48c2d26ab0`. Справочная реализация и предыдущие тестовые срезы зафиксированы в [плане префаз](v2-prephase-plan.ru.md). Перечни ID ниже сняты из Git на базовом срезе. Ссылки на файлы ведут к текущей рабочей копии.
 
@@ -240,14 +240,21 @@
 
 ## Y-1-1657 — aggregation
 
-**Состояние.** Ожидает проверки.
+**Состояние.** Сверены 12 активных ID. Пробелы и границы доказательств указаны в таблице.
 
 **Область проверки из плана.** `aggregate.yaml` и настройки. Семейства, ключ вызова, лимит входа 16 КиБ, границы batch, таймеры, идентичность item, повтор с тем же marker, результат каждого участника.
 
 **Активные ID (12).** `AGG-1`, `AGG-2`, `AGG-3`, `AGG-4`, `AGG-5`, `AGG-6`, `AGG-7`, `AGG-8`, `AGG-9`, `AGG-10`, `AGG-11`, `AGG-12`. [Спецификация](openspec/specs/aggregation/spec.md)
 
+**Штатный путь и границы.** Поставляемый transparent keyed aggregate для yt_repeat, yt_slices и render_coalesce. Сверены runtime, настройки и ограничения. Доказательства из 932026b, граница 16 КиБ также проверена на 24f5116.
+
 | Условие или сценарий | Фактическое поведение | Код или YAML | Тест, срез и граница доказательства | ID и правило OpenSpec | Статус | Последствие и каталог-владелец |
 |---|---|---|---|---|---|---|
+| Загрузка families и вызов с правильным или неверным ключом/payload | Family выбирается по отдельной схеме; ключ <family>:<key>, item_key и fixed sink_args проверяются. Encoded payload max 16384, повтор item на одном pid не добавляет элемент. Ошибки маркируются кодами агрегатора. | [procedures/processes/aggregate.yaml](procedures/processes/aggregate.yaml) · [procedures/settings/aggregate.yaml](procedures/settings/aggregate.yaml) · [internal/modules/aggregate/settings.go](internal/modules/aggregate/settings.go) | TestAGG1_Families, TestAGG2_ItemCallAndAggregationKey, TestAGG2_PayloadLimitIs16KiB и TestAGG10_ErrorCodes. | `AGG-1`, `AGG-2`, `AGG-10` | Совпадает | Сырые 16 КиБ и лимит скомпонованного batch — независимые пределы. |
+| Окно/порог сработали, следующий item не помещается или ждать слишком долго | Замораживается одна порция; overflow остаётся в open, одиночный слишком большой завершается. Waiting помогает просрочить открытые items, не переносит frozen. Бюджет учитывает open+inflight; idle timer 1 h при отсутствии append target. | [procedures/processes/aggregate.yaml](procedures/processes/aggregate.yaml) | TestAGG3_WhenBatchIsFlushed, TestAGG4_ReactionToWaitingSignal, TestAGG6_ItemsBelongToOneBatch и TestAGG9_CombinedOpenAndInflightByteBudget. | `AGG-3`, `AGG-4`, `AGG-6`, `AGG-9` | Совпадает | Ограничения защищают record и сроки отдельных callers. |
+| Timeout, duplicate item либо одинаковый render в пределах окна | Marker batch включает incarnation и batch, сохраняется на rearm. Reply accepted немедленный, delivered после sink; timeout rearm ограничен. Идентичные read requests в окне разделяют результат. | [procedures/processes/aggregate.yaml](procedures/processes/aggregate.yaml) · [internal/effectrt/engine.go](internal/effectrt/engine.go) | TestAGG5_IdentityOfMergedSend, TestAGG7_OutcomePerItem, TestAGG8_CoalescingIdenticalReads и TestAGG5_CrashAfterCommitReplaysOneFrozenEffect. | `AGG-5`, `AGG-7`, `AGG-8` | Совпадает | Тот же item не мигрирует в другой batch после отправки. |
+| Владелец queued/inflight item отменён, но есть duplicate waiters | call_cancelled выбирает другого waiter для pending или frozen item, сохраняя one sink effect. Удаляется только связь отменённого caller. | [procedures/processes/aggregate.yaml](procedures/processes/aggregate.yaml) | TestAGG2_CancellationPreservesEveryDuplicateWaiter, TestAGG2_CancellingInflightOwnerPromotesWaiter. | `AGG-2`, `AGG-7` | Описано неполно | Уточнить распределение результата при отмене в AGG-7/EFR-18. Владелец aggregation. |
+| Семейство append, рестарт, count/trim limit или closed ticket | Append target сохраняется, нет повторного standalone comment при активном append. Count/trim проходит через YouTrack effectors; обработка недостоверного count проверена отдельно, при ticket.closed удаляется append state. | [procedures/processes/aggregate.yaml](procedures/processes/aggregate.yaml) | TestAGG11_DurableAppendProperty, TestAGG12_CountAndTrim, TestAGG12_TruncatedCountFallsBackWithoutDeleting и TestAGG12_KeepEqualsMaxOwnCommentsAppendsWithoutTrim. | `AGG-11`, `AGG-12` | Совпадает | Тесты проверяют поведение модуля с ответами эффектора, не live YouTrack. |
 
 ## Y-1-1658 — effect-runtime
 

@@ -1,6 +1,6 @@
 # Aegis v2 — журнал аудита OpenSpec
 
-**Состояние.** Последний проверенный каталог `module-host` (Y-1-1668). Следующий по плану — `process-lifecycle` (Y-1-1669).
+**Состояние.** Последний проверенный каталог `process-lifecycle` (Y-1-1669). Следующий по плану — `observability` (Y-1-1670).
 
 Срез для проверки — `243087a94bb497676a4d15c6a3b1da48c2d26ab0`. Справочная реализация и предыдущие тестовые срезы зафиксированы в [плане префаз](v2-prephase-plan.ru.md). Перечни ID ниже сняты из Git на базовом срезе. Ссылки на файлы ведут к текущей рабочей копии.
 
@@ -476,14 +476,20 @@
 
 ## Y-1-1669 — process-lifecycle
 
-**Состояние.** Ожидает проверки.
+**Состояние.** Сверены 8 активных ID. Пробелы и границы доказательств указаны в таблице.
 
 **Область проверки из плана.** `cmd/aegis/v2_lifecycle.go`, `internal/config`, `deploy/`. Запуск ролей, provision, потеря NATS, терминальные ошибки, завершение, конфигурация и readiness.
 
 **Активные ID (8).** `IF-15`, `IF-16`, `IF-17`, `IF-18`, `IF-19`, `IF-20`, `IF-21`, `IF-22`. [Спецификация](openspec/specs/process-lifecycle/spec.md)
 
+**Штатный путь и границы.** Чистый bootstrap, независимые роли и завершение на штатном или терминальном пути.
+
 | Условие или сценарий | Фактическое поведение | Код или YAML | Тест, срез и граница доказательства | ID и правило OpenSpec | Статус | Последствие и каталог-владелец |
 |---|---|---|---|---|---|---|
+| Запуск роли и неготовый NATS | Подключения и привязка к ресурсам предшествуют HTTP readiness. Fresh provision создаёт stage-ingest; запущенный без него ingress завершается. Отказ подключения или инициализации останавливает запуск. | [cmd/aegis/v2_lifecycle.go](cmd/aegis/v2_lifecycle.go) · [cmd/aegis/v2_roles.go](cmd/aegis/v2_roles.go) · [internal/natsx/natsx.go](internal/natsx/natsx.go) | TestIF15RoleStartupOrder, TestIF15IngressStartupFailsNamingStageIngest, TestV2ProvisionFromStoresWithoutConsumers. | `IF-15`, `IF-16` | Совпадает | Порядок cutover относится к migration, а не к чистому старту. |
+| Потеря соединения или терминальное завершение воркера | Временные ошибки pull обрабатываются на уровне worker; терминальное закрытие NATS-подключения или остановка обязательного worker приводит к выходу роли. | [cmd/aegis/v2_lifecycle.go](cmd/aegis/v2_lifecycle.go) · [internal/natsx/natsx.go](internal/natsx/natsx.go) | TestIF22RoleTerminalFailure, TestIF22EffectorConnectionFailureStopsRole, TestIF22CorePullFailureRateLimited. | `IF-17`, `IF-22` | Совпадает | Transient pull и окончательная потеря роли имеют разные результаты. |
+| Настройки, HTTP и эксплуатационные записи | Роли валидируют конфигурацию при старте и разделяют hook и admin listener. События запуска и завершения пишутся через role logger, ingress публикует структурированный результат без данных тела. | [internal/config](internal/config) · [cmd/aegis/v2_roles.go](cmd/aegis/v2_roles.go) · [cmd/aegis/v2_lifecycle.go](cmd/aegis/v2_lifecycle.go) · [internal/ingress](internal/ingress) | TestIF19RoleHTTPListeners, TestIF21V2ProcessRecords и статическая сверка веток конфигурации. | `IF-18`, `IF-19`, `IF-20` | Совпадает | Набор записей и полей корреляции развивается также в observability. |
+| Сигнал остановки и исчерпание drain | После прекращения приёма роли ожидают ограниченный drain. Host выполняет отдельные bounded шаги после drain, которые процесс ожидает до выхода. | [cmd/aegis/v2_lifecycle.go](cmd/aegis/v2_lifecycle.go) · [internal/host/service.go](internal/host/service.go) | TestIF21RoleProcessExit, TestF1128ProcessWaitsForTheHostPostDrainSteps. | `IF-21` | Описано неполно | Описать границу между drain и post-drain в process-lifecycle, увязать с HST-6. |
 
 ## Y-1-1670 — observability
 

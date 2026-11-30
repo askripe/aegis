@@ -1,6 +1,6 @@
 # Aegis v2 — план префаз
 
-**Статус. Y-1-1668 (`module-host`) завершён. Следующий по плану — Y-1-1669 (`process-lifecycle`).**
+**Статус. Y-1-1669 (`process-lifecycle`) завершён. Следующий по плану — Y-1-1670 (`observability`).**
 
 Рабочая ветка — `v2`. Во время работы делаем отдельные коммиты по каталогам. После приёмки результата сквашим рабочие изменения в один релизный коммит, единственный родитель которого — коммит тега `v1.0.0`. Тег `v2.0.0` укажет на этот коммит. Скваш и создание тега выполняются отдельной командой после проверок релизного дерева.
 
@@ -63,7 +63,7 @@ SHA и tree ID справочной реализации взяты из [фик
 | ☑ | Y-1-1666 | `enrichment` | 28 | Сверены 28 ID. Выделены остаточная обработка uncertain, условия text-only режима и проверка фактического timestamp. [Журнал аудита](v2-prephase-audit.ru.md) |
 | ☑ | Y-1-1667 | `registry` | 14 | Сверены 14 ID. Зафиксированы выбор retry policy при skew и байтовая граница `store.scan`. [Журнал аудита](v2-prephase-audit.ru.md) |
 | ☑ | Y-1-1668 | `module-host` | 9 | Сверены 9 ID. Записаны границы первого fetch, переход от blocked к ready и отдельные бюджеты shutdown. [Журнал аудита](v2-prephase-audit.ru.md) |
-| ☐ | Y-1-1669 | `process-lifecycle` | 8 | `cmd/aegis/v2_lifecycle.go`, `internal/config`, `deploy/`. Запуск ролей, provision, потеря NATS, терминальные ошибки, завершение, конфигурация и readiness. |
+| ☑ | Y-1-1669 | `process-lifecycle` | 8 | Сверены запуск, границы readiness, терминальные ошибки и завершение после drain. [Журнал аудита](v2-prephase-audit.ru.md) |
 | ☐ | Y-1-1670 | `observability` | 15 | `internal/telemetry`, `internal/metrics`, журналы компонентов. Трассировка, spans, поля логов, метрики, кардинальность и исключение чувствительных данных. |
 | ☐ | Y-1-1671 | `procedure-runtime` | 23 | `internal/procedure`, `internal/runner`, `procedures/now/`. Ordered DSL, ошибки загрузки и выполнения, применимость каждого правила к чистому и совместимому режимам. |
 | ☐ | Y-1-1672 | `migration` | 10 | `internal/migrate`, команды migration и replay, shadow-конфигурации. Фактически поддерживаемые сценарии, исторические инструкции, обязанности provision, общие для чистого старта. |
@@ -111,3 +111,4 @@ SHA и tree ID справочной реализации взяты из [фик
 | Y-1-1666 | Сверены 28 ID `enrichment` на срезе `243087a`. Сверены 28 ID. Выделены остаточная обработка uncertain, условия text-only режима и проверка фактического timestamp. | [Журнал аудита](v2-prephase-audit.ru.md). | Y-1-1667 (`registry`). |
 | Y-1-1667 | Сверены 14 ID `registry` на срезе `243087a`. Сверены 14 ID. Зафиксированы выбор retry policy при skew и байтовая граница `store.scan`. | [Журнал аудита](v2-prephase-audit.ru.md). | Y-1-1668 (`module-host`). |
 | Y-1-1668 | Сверены 9 ID `module-host` на срезе `243087a`. Сверены 9 ID. Записаны границы первого fetch, переход от blocked к ready и отдельные бюджеты shutdown. | [Журнал аудита](v2-prephase-audit.ru.md). | Y-1-1669 (`process-lifecycle`). |
+| Y-1-1669 | Сверены 8 ID `process-lifecycle` на срезе `243087a`. Сверены запуск, границы readiness, терминальные ошибки и завершение после drain. | [Журнал аудита](v2-prephase-audit.ru.md). | Y-1-1670 (`observability`). |

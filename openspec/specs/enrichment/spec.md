@@ -44,7 +44,7 @@ The process SHALL be keyed by the event field `ticket`. It SHALL start on `aegis
 and SHALL declare `aegis.ticket`, `aegis.ticket.repeat`, `aegis.ticket.closed` and `aegis.enrich.refresh` as signals
 keyed by `ticket`. It SHALL require from created and repeat events `schema_version`, `ticket`, `link`, `episode`,
 `alertname`, `labels`, `starts_at`, `runbook_url` and `created_at`, and from repeat events also `status`; from the
-closed event it SHALL require `schema_version`, `ticket` and `created_at`. It SHALL read `labels_truncated` and, on
+closed event it SHALL require `schema_version`, `ticket` and `created_at`. On created and repeat events, `starts_at` and `created_at` SHALL be strings accepted by the process CEL `timestamp` conversion (`PRC-24`); a string that fails conversion SHALL be handled as `bad_event`. It SHALL read `labels_truncated` and, on
 repeat events, `snoozed` as optional, both defaulting to `false`; a label dropped for size is treated as absent
 (GRL-10). An event with a missing or ill-typed required field, or `schema_version` other than `1`, SHALL be handled
 without any call, SHALL leave the plans, counters and anchor unchanged and SHALL record decision `rejected` with
@@ -310,9 +310,9 @@ posted if at least one item, text or image, produced content. If every item fail
 - **THEN** the slot SHALL stay armed and nothing else SHALL change
 
 ### Requirement: ENR-18 — Uncertain writes become text
-A write whose result has error class `uncertain` SHALL be final for that write: for an attachment the item SHALL become a text item with the note `upload outcome unknown`; for the comment the plan's outcome SHALL be `uncertain`. Neither the process nor the library SHALL issue that write again.
+If an input result carries error class `uncertain`, the process and library SHALL handle it defensively as final for that write. This is a receiver rule. Native effectors publish their final outcomes under `EFC-18`, and bridge exhaustion follows `SCH-6`. For a received `uncertain` result, for an attachment the item SHALL become a text item with the note `upload outcome unknown`; for the comment the plan's outcome SHALL be `uncertain`. Neither the process nor the library SHALL issue that write again.
 
-#### Scenario: comment POST lost
+#### Scenario: Caller receives an uncertain result
 - **GIVEN** the `ticket_note` result has an item with class `uncertain` code `unreconciled`
 - **WHEN** the root handles it
 - **THEN** the plan's outcome SHALL be `uncertain` and no second comment call SHALL be issued
@@ -365,7 +365,7 @@ The settings file `settings/enrichment.yaml` SHALL be loaded and validated once 
 - **THEN** the `enrich` process type SHALL be disabled and the rejection SHALL name the field path
 
 ### Requirement: ENR-24 — Disable switch
-`enabled: false` at the top of the settings or on a profile SHALL make new plans skip with reason `disabled`. Plans already written SHALL complete. Disabling SHALL require only an edit of `settings/enrichment.yaml` and a restart; process and module definitions stay unchanged, and no v1 procedure definition SHALL change.
+`enabled: false` at the top of the settings or on a profile SHALL make new plans skip with reason `disabled`. Plans already written SHALL complete. `render.mode: disabled` is a separate text-only mode under `ENR-5`. It SHALL allow eligible plans and their non-render items to continue while omitting image rendering. Disabling enrichment SHALL require only an edit of `settings/enrichment.yaml` and a restart; process and module definitions stay unchanged, and no v1 procedure definition SHALL change.
 
 #### Scenario: emergency off
 - **GIVEN** a running root with plan `full` in flight

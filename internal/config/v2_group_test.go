@@ -5,10 +5,8 @@ import (
 	"time"
 )
 
-// TestEFR28_29GroupRuntimeSettings proves that a host reads the group
-// operation settings runtime.group.step_wait (EFR-28: default 10 min, 1-60 min)
-// and runtime.group.halt_after (EFR-29: default 3, 1-20) named by owner
-// Q-2951, and that a value outside its range stops startup naming the key.
+// TestEFR28_29GroupRuntimeSettings checks the supported bounds and defaults of EFR-28 and EFR-29
+// group settings.
 func TestEFR28_29GroupRuntimeSettings(t *testing.T) {
 	env := map[string]string{PasswordEnv: "test-nats-password"}
 	t.Run("defaults", func(t *testing.T) {

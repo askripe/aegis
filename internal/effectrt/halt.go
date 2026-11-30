@@ -238,8 +238,7 @@ func ResumeModule(ctx context.Context, catalog store.Store, publisher Publisher,
 	request := map[string]any{
 		"scope": "all", "mode": "force", "by": "resume:" + processType, "request_id": requestID,
 	}
-	// E-25 / F-166 (P-32): the resume-published force request carries the
-	// commands values so the gate and the run accept it.
+	// The EFR-29 resume request carries the RCN-8 force operation settings.
 	if force.CloseState != "" {
 		request["close_state"] = force.CloseState
 	}

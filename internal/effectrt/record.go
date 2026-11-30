@@ -251,8 +251,8 @@ func (e *Engine) fitFailureRecord(record *Record) {
 
 func (e *Engine) saveRecord(ctx context.Context, record *Record) error {
 	if e.def.DefinitionRev != "" {
-		// E-16 / P-2: def_rev is the object {created, committed}; a record
-		// without created (legacy or pre-v2) gains it at its first v2 commit.
+		// HST-4 stores created and committed definition revisions separately. The first native commit
+		// fills created when reading an older record without it.
 		if record.DefRev.Created == "" {
 			record.DefRev.Created = e.def.DefinitionRev
 		}

@@ -32,7 +32,7 @@
 
 ### Блокер на стыке linking и ticketing
 
-`LNK-9` передаёт поля алерта в `aegis.link`. `YT-2` требует, чтобы первый `create_issue` строился из этого события без чтения исходного record или alert из хранилища. `TKM-2` ссылается на `YT-8`, где для описания по-прежнему предписано использовать сохранённое тело уведомления и выбранный alert. [LNK-9](openspec/specs/linking/spec.md#requirement-lnk-9--link-event) · [YT-2](openspec/specs/ticketing/spec.md#requirement-yt-2--ticketing-input) · [TKM-2](openspec/specs/ticketing/spec.md#requirement-tkm-2--create-with-marker) · [YT-8](openspec/specs/ticketing/spec.md#requirement-yt-8--issue-description)
+`LNK-9` передаёт поля алерта в `aegis.link`. `YT-2` требует, чтобы первый `create_issue` строился из этого события без чтения исходной записи или алерта из хранилища. До исправления `TKM-2` ссылался на `YT-8`, где для описания предписывалось использовать сохранённое тело уведомления и выбранный алерт. [LNK-9](openspec/specs/linking/spec.md#requirement-lnk-9--link-event) · [YT-2](openspec/specs/ticketing/spec.md#requirement-yt-2--ticketing-input) · [TKM-2](openspec/specs/ticketing/spec.md#requirement-tkm-2--create-with-marker) · [YT-8](openspec/specs/ticketing/spec.md#requirement-yt-8--issue-description)
 
 | Сценарий | Наблюдаемое различие |
 |---|---|
@@ -41,4 +41,4 @@
 
 Нативный `ticket` формирует описание из события и собранного из него снимка полей. `starts_at` заменяет прежнее имя входного поля `startsAt`, формат описания сохраняется. Тест различает пропущенный `externalURL` и переданную пустую строку. Проверка выполнена по исходному тексту. [Переход ticket](procedures/processes/ticket.yaml#L83) · [Тест обязательного поля](internal/modules/ticket/creation_test.go#L569)
 
-Рекомендация для согласования: пометить `YT-8` как справочный контракт v1 и в новом ID закрепить действующий источник `aegis.link` и неизменный формат описания. `TKM-2` должен ссылаться на новый ID. До решения по контракту дальнейшая сверка Y-1-1592 приостановлена.
+Принято отдельное требование [YT-20](openspec/specs/ticketing/spec.md#requirement-yt-20--v2-issue-description). Оно закрепляет `aegis.link` как источник и сохраняет формат описания. `TKM-2` ссылается на `YT-20`. `YT-8` остаётся справочным описанием v1.

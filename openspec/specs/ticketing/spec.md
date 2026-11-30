@@ -111,12 +111,23 @@ A new issue summary SHALL be `test AEGIS-<episode padded to at least 8 bytes> <a
 
 ### Requirement: YT-8 — Issue description
 
-A new issue description SHALL be `<externalURL>\n\n<status>  <alertname>  since <startsAt>` using the stored record body and selected alert.
+**Legacy — historical reference.** The v1 ticket procedure built `<externalURL>\n\n<status>  <alertname>  since <startsAt>` from the stored Alertmanager notification and selected alert. Native v2 uses [YT-20](#requirement-yt-20--v2-issue-description).
 
-#### Scenario: Description is built
+### Requirement: YT-20 — v2 issue description
 
-- **WHEN** the creation branch has all required string fields
-- **THEN** the description SHALL preserve the specified line break and spacing exactly
+The native `ticket` process SHALL build a new issue description from the `aegis.link` payload (`LNK-9`, `YT-2`). The description SHALL be `<externalURL>\n\n<status>  <alertname>  since <starts_at>`, with the four named string fields from that event. Required-field validation follows `YT-10`.
+
+#### Scenario: Description from the link event
+
+- **GIVEN** a ticketless `aegis.link` event with `externalURL` `https://alerts.example`, `status` `firing`, `alertname` `AegisRoute` and `starts_at` `2026-11-22T10:00:00Z`, with the remaining creation fields valid
+- **WHEN** the process arms the initial `create_issue`
+- **THEN** its description SHALL be `https://alerts.example\n\nfiring  AegisRoute  since 2026-11-22T10:00:00Z` without reading the stored notification
+
+#### Scenario: Missing or empty event URL
+
+- **GIVEN** two otherwise valid ticketless link events, one missing `externalURL` and one carrying an empty string
+- **WHEN** each is evaluated independently for creation
+- **THEN** the missing URL SHALL cause the first creation to be declined and the second description SHALL start with two newline characters
 
 ### Requirement: YT-9 — Existing-ticket comment
 
@@ -468,7 +479,7 @@ cleanup, MIG-7).
 
 ### Requirement: TKM-2 — Create with marker
 
-The start transition SHALL arm slot `create` with `youtrack.create_issue {project, summary (YT-7), description (YT-8),
+The start transition SHALL arm slot `create` with `youtrack.create_issue {project, summary (YT-7), description,
 fields (YT-10), marker}`, where `marker` SHALL be the issue marker token of YTE-2 built from the link hash and the
 episode only (`"aegis2i" + H + "e" + string(episode)`, YTE-3), which the effector stores in the custom field `Aegis ID`
 (not as a description line), so that every re-arm and every later create for the same link and episode carries the
@@ -482,6 +493,8 @@ safe because the effector reconciles every accepted write by the marker and answ
 true` (YTE-7, YTE-8). While the `create_retry` timer is pending no slot is armed, so no waiting signal can be applied
 (EFR-25) and no waiting reason SHALL be reported. Every other arming of `create` (start, re-arm from `failed`,
 `retry_create`) SHALL set `data.create_rearms` to 0.
+
+The description SHALL follow [YT-20](#requirement-yt-20--v2-issue-description).
 
 #### Scenario: Start
 - **WHEN** `aegis.link` opened for `link.H` episode 4868

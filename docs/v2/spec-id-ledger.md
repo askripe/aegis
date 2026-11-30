@@ -166,7 +166,7 @@ The last column records a preliminary disposition. Later reconciliation checkpoi
 | `YT-5` | Ticket index | — | [MODIFIED](../../openspec/changes/add-aegis-v2/specs/ticketing/spec.md) | Architecture text; clean-install review pending |
 | `YT-6` | Ticket creation commit order | [MODIFIED](../../openspec/changes/add-alert-enrichment/specs/ticketing/spec.md) | [MODIFIED](../../openspec/changes/add-aegis-v2/specs/ticketing/spec.md) | Architecture text; clean-install review pending |
 | `YT-7` | Issue summary | — | — | Inherited v1 text; reconciliation pending |
-| `YT-8` | Issue description | — | — | Inherited v1 text; reconciliation pending |
+| `YT-8` | Issue description | — | — | [Legacy — historical reference](../../openspec/specs/ticketing/spec.md#requirement-yt-8--issue-description); superseded by `YT-20` in native v2 |
 | `YT-9` | Existing-ticket comment | — | — | Inherited v1 text; reconciliation pending |
 | `YT-10` | Branch-specific required fields | — | — | Inherited v1 text; reconciliation pending |
 | `YT-11` | Ticketing state behaviour | — | [MODIFIED](../../openspec/changes/add-aegis-v2/specs/ticketing/spec.md) | Architecture text; clean-install review pending |
@@ -176,6 +176,7 @@ The last column records a preliminary disposition. Later reconciliation checkpoi
 | `YT-16` | Project resolution cache | — | [MODIFIED](../../openspec/changes/add-aegis-v2/specs/ticketing/spec.md) | Architecture text; clean-install review pending |
 | `YT-18` | YouTrack connection configuration | [MODIFIED](../../openspec/changes/add-alert-enrichment/specs/ticketing/spec.md) | [REMOVED](../../openspec/changes/add-aegis-v2/specs/ticketing/spec.md) | Retired by architecture delta |
 | `YT-19` | Ticketing outcome records | [MODIFIED](../../openspec/changes/add-alert-enrichment/specs/ticketing/spec.md) | [REMOVED](../../openspec/changes/add-aegis-v2/specs/ticketing/spec.md) | Retired by architecture delta |
+| `YT-20` | — | — | — | [Active v2 issue description](../../openspec/specs/ticketing/spec.md#requirement-yt-20--v2-issue-description); added during contract reconciliation |
 | `RV-16` | Poll-before-comment branch | — | [MODIFIED](../../openspec/changes/add-aegis-v2/specs/ticketing/spec.md) | Architecture text; clean-install review pending |
 | `RV-17` | Poll request and result | — | [MODIFIED](../../openspec/changes/add-aegis-v2/specs/ticketing/spec.md) | Architecture text; clean-install review pending |
 | `RV-18` | Comment unresolved ticket | [MODIFIED](../../openspec/changes/add-alert-enrichment/specs/ticketing/spec.md) | [MODIFIED](../../openspec/changes/add-aegis-v2/specs/ticketing/spec.md) | Architecture text; clean-install review pending |

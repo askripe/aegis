@@ -1,5 +1,7 @@
 # Ticketing Design
 
+This note describes the legacy v1 ordered procedure. Native v2 uses [YT-2](spec.md#requirement-yt-2--ticketing-input) for ticket input and [YT-20](spec.md#requirement-yt-20--v2-issue-description) for its issue description.
+
 ## Implementation map
 
 - `procedures/now/ticket.yaml` is the active ticketing procedure.

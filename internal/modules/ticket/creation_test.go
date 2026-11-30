@@ -515,7 +515,7 @@ func TestYT_16_ProjectResolutionCache(t *testing.T) {
 }
 
 func TestTKM_2_CreateWithMarker(t *testing.T) {
-	t.Run("Start", func(t *testing.T) {
+	t.Run("Start with YT-20 description from the link event", func(t *testing.T) {
 		r := newTicketRig(t)
 		cmd := startTicket(t, r)
 		assertMarker(t, cmd)
@@ -563,7 +563,7 @@ func TestTKM_2_CreateWithMarker(t *testing.T) {
 			t.Fatalf("fresh-link re-arm did not reset failure state: %+v", record)
 		}
 	})
-	t.Run("Create fields are required only for creation", func(t *testing.T) {
+	t.Run("YT-20 distinguishes missing and empty event URLs", func(t *testing.T) {
 		r := newTicketRig(t)
 		event := linkEvent(testHash)
 		delete(event, "externalURL")

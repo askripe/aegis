@@ -1,6 +1,6 @@
 # Aegis v2 — план префаз
 
-**Статус. Y-1-1659 (`effect-scheduler`) завершён. Следующий по плану — Y-1-1660 (`outbox`).**
+**Статус. Y-1-1660 (`outbox`) завершён. Следующий по плану — Y-1-1661 (`effector-contract`).**
 
 Рабочая ветка — `v2`. Во время работы делаем отдельные коммиты по каталогам. После приёмки результата сквашим рабочие изменения в один релизный коммит, единственный родитель которого — коммит тега `v1.0.0`. Тег `v2.0.0` укажет на этот коммит. Скваш и создание тега выполняются отдельной командой после проверок релизного дерева.
 
@@ -54,7 +54,7 @@ SHA и tree ID справочной реализации взяты из [фик
 | ☑ | Y-1-1657 | `aggregation` | 12 | Сверены идентичность item, batch, waiting, append и границы. Записано поведение при отмене исходного caller с duplicate waiters. [Журнал аудита](v2-prephase-audit.ru.md) |
 | ☑ | Y-1-1658 | `effect-runtime` | 29 | Сверены контракты runtime. Зафиксированы `postCommitError` и окно повторов halt journal, которые тесты описывают точнее спецификации. [Журнал аудита](v2-prephase-audit.ru.md) |
 | ☑ | Y-1-1659 | `effect-scheduler` | 9 | Сверены timers, lease, cron и exhausted bridge. Отдельно записана политика повторного hand-back и область штатного deadline. [Журнал аудита](v2-prephase-audit.ru.md) |
-| ☐ | Y-1-1660 | `outbox` | 9 | `internal/outbox`. Порядок commit/flush, guard, сироты, фиксированные ID, повтор после окна, чистка, отдельный outbox и pending в записи процесса. |
+| ☑ | Y-1-1660 | `outbox` | 9 | Сверены guard, publish/удаление, lease, TTL и trace. Записано поведение при ошибочной записи в начале sweep. [Журнал аудита](v2-prephase-audit.ru.md) |
 | ☐ | Y-1-1661 | `effector-contract` | 19 | `internal/effector`, `cmd/aegis/v2_effector.go`. Command/result, размеры сообщений, consumers, sent/done, дедлайны, retry/DLQ, регистрация, остановка, конечный исход записи. |
 | ☐ | Y-1-1662 | `rate-limiting` | 12 | `internal/limiter` и вызовы из effectors. Ключи и общие лимиты, CAS, пауза после 429, hold/defer/refuse, попытки, waiting signals, недоступное хранилище. |
 | ☐ | Y-1-1663 | `effector-primitives` | 22 | `internal/effectors/primitive`. Входы, результаты и ошибки каждой операции, бюджеты внешних вызовов, render, blobs, маркеры и восстановление записи после потери ответа. |
@@ -102,3 +102,4 @@ SHA и tree ID справочной реализации взяты из [фик
 | Y-1-1657 | Сверены 12 ID `aggregation` на срезе `243087a`. Сверены идентичность item, batch, waiting, append и границы. Записано поведение при отмене исходного caller с duplicate waiters. | [Журнал аудита](v2-prephase-audit.ru.md). | Y-1-1658 (`effect-runtime`). |
 | Y-1-1658 | Сверены 29 ID `effect-runtime` на срезе `243087a`. Сверены контракты runtime. Зафиксированы `postCommitError` и окно повторов halt journal, которые тесты описывают точнее спецификации. | [Журнал аудита](v2-prephase-audit.ru.md). | Y-1-1659 (`effect-scheduler`). |
 | Y-1-1659 | Сверены 9 ID `effect-scheduler` на срезе `243087a`. Сверены timers, lease, cron и exhausted bridge. Отдельно записана политика повторного hand-back и область штатного deadline. | [Журнал аудита](v2-prephase-audit.ru.md). | Y-1-1660 (`outbox`). |
+| Y-1-1660 | Сверены 9 ID `outbox` на срезе `243087a`. Сверены guard, publish/удаление, lease, TTL и trace. Записано поведение при ошибочной записи в начале sweep. | [Журнал аудита](v2-prephase-audit.ru.md). | Y-1-1661 (`effector-contract`). |

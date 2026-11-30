@@ -1,6 +1,6 @@
 # Aegis v2 — журнал аудита OpenSpec
 
-**Состояние.** Последний проверенный каталог `effect-scheduler` (Y-1-1659). Следующий по плану — `outbox` (Y-1-1660).
+**Состояние.** Последний проверенный каталог `outbox` (Y-1-1660). Следующий по плану — `effector-contract` (Y-1-1661).
 
 Срез для проверки — `243087a94bb497676a4d15c6a3b1da48c2d26ab0`. Справочная реализация и предыдущие тестовые срезы зафиксированы в [плане префаз](v2-prephase-plan.ru.md). Перечни ID ниже сняты из Git на базовом срезе. Ссылки на файлы ведут к текущей рабочей копии.
 
@@ -298,14 +298,21 @@
 
 ## Y-1-1660 — outbox
 
-**Состояние.** Ожидает проверки.
+**Состояние.** Сверены 9 активных ID. Пробелы и границы доказательств указаны в таблице.
 
 **Область проверки из плана.** `internal/outbox`. Порядок commit/flush, guard, сироты, фиксированные ID, повтор после окна, чистка, отдельный outbox и pending в записи процесса.
 
 **Активные ID (9).** `OBX-1`, `OBX-2`, `OBX-3`, `OBX-4`, `OBX-5`, `OBX-6`, `OBX-7`, `OBX-8`, `OBX-9`. [Спецификация](openspec/specs/outbox/spec.md)
 
+**Штатный путь и границы.** Ordered staged/ready entries и sweeper — отдельный KV. Native state transitions используют record.pending и flush delivery host. Прежние тесты — 932026b.
+
 | Условие или сценарий | Фактическое поведение | Код или YAML | Тест, срез и граница доказательства | ID и правило OpenSpec | Статус | Последствие и каталог-владелец |
 |---|---|---|---|---|---|---|
+| Ordered run staged entry, success или рестарт до MarkReady | Runner создаёт staged entry по стабильному ключу и после удачного run выполняет MarkReady/Flush; sweeper может восстановить запись по guard штатного ordered пути. | [internal/runner/outbox.go](internal/runner/outbox.go) · [internal/outbox/entry.go](internal/outbox/entry.go) · [internal/outbox/relay.go](internal/outbox/relay.go) | Сверка runner/outbox.go и TestOBX_3_GuardEvaluationAndOrphaning. Native pending проверен TestEFR08AtomicPendingOutbox отдельно. | `OBX-1`, `OBX-4` | Условный режим или legacy | Правила отдельного KV не являются контрактом нативной записи pending. |
+| Ready, staged с true/false guard, потерянный PubAck | Ready без guard; staged читает текущий data guard. False стареет по server Created и CAS становится orphan. Publish с исходным MsgID, затем DeleteAtRevision. | [internal/outbox/relay.go](internal/outbox/relay.go) · [internal/outbox/entry.go](internal/outbox/entry.go) | TestOBX_2_PublicationWithFixedMessageID, TestOBX_2_DeleteRaceAfterPublish и TestOBX_3_GuardEvaluationAndOrphaning. | `OBX-2`, `OBX-3` | Совпадает | Потерянный PubAck допускает повтор, защита по ID ограничена окном. |
+| Sweep handover и истечение orphan | Lease защищает обход только outbox bucket. Age от сервера, не от created_at, orphan удаляет TTL 7 d; native pending не зависит от этого lease. | [internal/outbox/sweep.go](internal/outbox/sweep.go) · [internal/natsx/v2_ensure.go](internal/natsx/v2_ensure.go) | TestOBX_5_Sweep и TestOBX_7_Retention. | `OBX-5`, `OBX-7` | Совпадает | Просроченная запись исчезает по bucket retention. |
+| Некорректная запись либо publish/Get первой из списка завершился ошибкой | SweepOnce возвращает ошибку и пропускает оставшиеся записи этого прохода. Следующий tick может попробовать снова. | [internal/outbox/sweep.go](internal/outbox/sweep.go) · [internal/outbox/relay.go](internal/outbox/relay.go) | Статическая сверка ветвей SweepOnce и Relay.Process. Сквозной сценарий с постоянно испорченной первой записью не подтверждён. | `OBX-5` | Описано неполно | Обещание «process each entry» не задаёт прекращение обхода при ошибке. Указать, что происходит с последующими ready entries. Владелец outbox. |
+| Повтор после окна, orphan и перенос context другому хосту | At-least-once, повтор после окна требует idempotency consumer. Relay переносит сохранённый trace/context и пишет structured publish/orphan outcomes. | [internal/outbox/relay.go](internal/outbox/relay.go) · [internal/outbox/entry.go](internal/outbox/entry.go) · [internal/outbox/pending.go](internal/outbox/pending.go) | TestOBX_6_DeliverySemantics, TestOBX_8_OutboxOutcomeRecords и TestOBX_9_TraceContextKeptInEntries. | `OBX-6`, `OBX-8`, `OBX-9` | Совпадает | OBX-6 явно допускает второй stream message; граница stage отдельно записана у ING-9. |
 
 ## Y-1-1661 — effector-contract
 

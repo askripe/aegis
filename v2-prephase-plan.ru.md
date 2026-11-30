@@ -1,6 +1,6 @@
 # Aegis v2 — план префаз
 
-**Статус. Y-1-1667 (`registry`) завершён. Следующий по плану — Y-1-1668 (`module-host`).**
+**Статус. Y-1-1668 (`module-host`) завершён. Следующий по плану — Y-1-1669 (`process-lifecycle`).**
 
 Рабочая ветка — `v2`. Во время работы делаем отдельные коммиты по каталогам. После приёмки результата сквашим рабочие изменения в один релизный коммит, единственный родитель которого — коммит тега `v1.0.0`. Тег `v2.0.0` укажет на этот коммит. Скваш и создание тега выполняются отдельной командой после проверок релизного дерева.
 
@@ -62,7 +62,7 @@ SHA и tree ID справочной реализации взяты из [фик
 | ☑ | Y-1-1665 | `grafana-library` | 29 | Сверены 29 ID. Отмечены наследование дедлайна child calls, граница portable runbooks и ручные probes. [Журнал аудита](v2-prephase-audit.ru.md) |
 | ☑ | Y-1-1666 | `enrichment` | 28 | Сверены 28 ID. Выделены остаточная обработка uncertain, условия text-only режима и проверка фактического timestamp. [Журнал аудита](v2-prephase-audit.ru.md) |
 | ☑ | Y-1-1667 | `registry` | 14 | Сверены 14 ID. Зафиксированы выбор retry policy при skew и байтовая граница `store.scan`. [Журнал аудита](v2-prephase-audit.ru.md) |
-| ☐ | Y-1-1668 | `module-host` | 9 | `internal/host`, `cmd/aegis/v2_host.go`. Загрузка и отбор типов, общие consumers, ожидание регистрации, первый fetch, readiness, остановка и shadow subjects. |
+| ☑ | Y-1-1668 | `module-host` | 9 | Сверены 9 ID. Записаны границы первого fetch, переход от blocked к ready и отдельные бюджеты shutdown. [Журнал аудита](v2-prephase-audit.ru.md) |
 | ☐ | Y-1-1669 | `process-lifecycle` | 8 | `cmd/aegis/v2_lifecycle.go`, `internal/config`, `deploy/`. Запуск ролей, provision, потеря NATS, терминальные ошибки, завершение, конфигурация и readiness. |
 | ☐ | Y-1-1670 | `observability` | 15 | `internal/telemetry`, `internal/metrics`, журналы компонентов. Трассировка, spans, поля логов, метрики, кардинальность и исключение чувствительных данных. |
 | ☐ | Y-1-1671 | `procedure-runtime` | 23 | `internal/procedure`, `internal/runner`, `procedures/now/`. Ordered DSL, ошибки загрузки и выполнения, применимость каждого правила к чистому и совместимому режимам. |
@@ -110,3 +110,4 @@ SHA и tree ID справочной реализации взяты из [фик
 | Y-1-1665 | Сверены 29 ID `grafana-library` на срезе `243087a`. Сверены 29 ID. Отмечены наследование дедлайна child calls, граница portable runbooks и ручные probes. | [Журнал аудита](v2-prephase-audit.ru.md). | Y-1-1666 (`enrichment`). |
 | Y-1-1666 | Сверены 28 ID `enrichment` на срезе `243087a`. Сверены 28 ID. Выделены остаточная обработка uncertain, условия text-only режима и проверка фактического timestamp. | [Журнал аудита](v2-prephase-audit.ru.md). | Y-1-1667 (`registry`). |
 | Y-1-1667 | Сверены 14 ID `registry` на срезе `243087a`. Сверены 14 ID. Зафиксированы выбор retry policy при skew и байтовая граница `store.scan`. | [Журнал аудита](v2-prephase-audit.ru.md). | Y-1-1668 (`module-host`). |
+| Y-1-1668 | Сверены 9 ID `module-host` на срезе `243087a`. Сверены 9 ID. Записаны границы первого fetch, переход от blocked к ready и отдельные бюджеты shutdown. | [Журнал аудита](v2-prephase-audit.ru.md). | Y-1-1669 (`process-lifecycle`). |

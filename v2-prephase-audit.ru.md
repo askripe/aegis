@@ -1,6 +1,6 @@
 # Aegis v2 — журнал аудита OpenSpec
 
-**Состояние.** Последний проверенный каталог `registry` (Y-1-1667). Следующий по плану — `module-host` (Y-1-1668).
+**Состояние.** Последний проверенный каталог `module-host` (Y-1-1668). Следующий по плану — `process-lifecycle` (Y-1-1669).
 
 Срез для проверки — `243087a94bb497676a4d15c6a3b1da48c2d26ab0`. Справочная реализация и предыдущие тестовые срезы зафиксированы в [плане префаз](v2-prephase-plan.ru.md). Перечни ID ниже сняты из Git на базовом срезе. Ссылки на файлы ведут к текущей рабочей копии.
 
@@ -458,14 +458,21 @@
 
 ## Y-1-1668 — module-host
 
-**Состояние.** Ожидает проверки.
+**Состояние.** Сверены 9 активных ID. Пробелы и границы доказательств указаны в таблице.
 
 **Область проверки из плана.** `internal/host`, `cmd/aegis/v2_host.go`. Загрузка и отбор типов, общие consumers, ожидание регистрации, первый fetch, readiness, остановка и shadow subjects.
 
 **Активные ID (9).** `HST-1`, `HST-2`, `HST-3`, `HST-4`, `HST-5`, `HST-6`, `HST-7`, `HST-8`, `HST-9`. [Спецификация](openspec/specs/module-host/spec.md)
 
+**Штатный путь и границы.** Нативный host composition запускает shared consumers, scheduler, sweep, bridge и registration controllers. Опциональные combined и shadow profiles проверены отдельно. Доказательства из 932026b.
+
 | Условие или сценарий | Фактическое поведение | Код или YAML | Тест, срез и граница доказательства | ID и правило OpenSpec | Статус | Последствие и каталог-владелец |
 |---|---|---|---|---|---|---|
+| Запуск одиночного/двух hosts и разрешённых типов | Loader обнаруживает shipped definitions, host.enable фильтрует запускаемые типы. Общие durables с type-level tuning, триггеры из bus и timer, CAS/pending остаются в runtime. Host вызывает upstream только через commands. | [cmd/aegis/v2_host.go](cmd/aegis/v2_host.go) · [internal/host/service.go](internal/host/service.go) · [internal/host/types.go](internal/host/types.go) · [internal/host/consumer.go](internal/host/consumer.go) | TestHST1ShippedRuntimeMakesNoOutboundCall, TestHST2SharedConsumers, TestHST3TypeSelectionPerHost и TestHST5TriggerRule. | `HST-1`, `HST-2`, `HST-3`, `HST-5` | Совпадает | Старые ordered procedures имеют отдельные настройки и контракты. |
+| Rolling update с другой def_rev и масштабирование shared consumer | Skew log и registry view видят разные definitions. Pending/ack-pending и local in-flight доступны метрикам роли. Дополнительные hosts добавляют fetchers существующего consumer. | [internal/host/service.go](internal/host/service.go) · [cmd/aegis/v2_metrics.go](cmd/aegis/v2_metrics.go) | TestHST4DefinitionSetAndRolloutSkew и TestHST7ScaleFromTwoToFourHosts. | `HST-4`, `HST-7` | Совпадает | Это тест локальной многорепликовой работы, а не live rollout. |
+| Startup до initial view, blocked type и публикуемый host-start event | Readiness зависит от registry initial view и fetch non-blocked types. Host публикует host-started и может оставаться ready при проблеме доставки стартового события. На stop отключает fetch и отдаёт leases. | [internal/host/service.go](internal/host/service.go) · [internal/host/consumer.go](internal/host/consumer.go) | TestHST6ReadinessWaitsForInitialView, TestHST6StopBeforeInitialViewPublishesNothing и TestHST6ReadinessAndGracefulStop. | `HST-6` | Совпадает | Blocked optional type не равен неготовности host. |
+| NATS не держит первый pull после создания durable или истёк drain | Driver ограничивает first fetch 5 s; поздно разрешённый type при таком timeout откладывается до обновления registry, host остаётся ready. После drain выполняются дополнительные bounded шаги shutdown. | [internal/host/consumer.go](internal/host/consumer.go) · [internal/host/service.go](internal/host/service.go) · [cmd/aegis/v2_lifecycle.go](cmd/aegis/v2_lifecycle.go) | TestHST6FirstFetchTimeoutReleasesConsumer, TestF1128HostPostDrainStepsRunAfterAFullDrain, TestF1128ProcessWaitsForTheHostPostDrainSteps. | `HST-6` | Описано неполно | Описать разные последствия на startup и после activation и порядок работы после исчерпания drain. Владелец module-host, зависимость process-lifecycle. |
+| Combined для локального стенда или shadow host | Один процесс может запустить несколько разделённых role paths. Shadow mapper префиксует transport subjects и меняет bucket mapping, native definitions сохраняют обычные имена. | [cmd/aegis/v2_roles.go](cmd/aegis/v2_roles.go) · [internal/host/subjects.go](internal/host/subjects.go) · [internal/host/runtime.go](internal/host/runtime.go) | TestHST8CombinedRoleForDevelopment, TestHST9ShadowSubjectRewriting и TestHST9RuntimePublicationAndHandlers. | `HST-8`, `HST-9` | Условный режим или legacy | Это отдельные режимы, а не требования для production чистого v2. |
 
 ## Y-1-1669 — process-lifecycle
 

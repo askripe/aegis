@@ -255,15 +255,21 @@ func TestWFEnrichSettingsProductionChecks(t *testing.T) {
 			t.Fatalf("an expanded dashboard outside the uid grammar must disable enrich: %q", reason)
 		}
 	})
-	t.Run("coverage ledger deviation disables enrich", func(t *testing.T) {
-		broken := strings.Replace(shippedSettings(t), "  - {runbook: ITI-A-449, catalog_id: CB-RT-05, alertnames: [cBridgeRouterOrderExecutionLatencyMajor], profile: cb-rt-order-exec-latency}   # F1\n", "", 1)
-		if broken == shippedSettings(t) {
+	t.Run("installation ledger loads independently of the reference profile", func(t *testing.T) {
+		const row = "  - {runbook: ITI-A-449, catalog_id: CB-RT-05, alertnames: [cBridgeRouterOrderExecutionLatencyMajor], profile: cb-rt-order-exec-latency}   # F1\n"
+		settings := shippedSettings(t)
+		local := strings.Replace(settings, row, "", 1)
+		if local == settings {
 			t.Fatal("ledger patch did not apply")
 		}
-		loaded := loadEnrich(t, enrichLoaderRoot(t, broken, ""))
-		reason, disabled := loaded.Disabled["enrich"]
-		if !disabled || !strings.Contains(reason, "runbooks") {
-			t.Fatalf("a missing ledger row must disable enrich naming runbooks: %q", reason)
+		loaded := loadEnrich(t, enrichLoaderRoot(t, local, ""))
+		if reason, disabled := loaded.Disabled["enrich"]; disabled {
+			t.Fatalf("a valid installation ledger disabled enrich: %q", reason)
+		}
+		broken := strings.Replace(settings, row, row+row, 1)
+		loaded = loadEnrich(t, enrichLoaderRoot(t, broken, ""))
+		if reason := loaded.Disabled["enrich"]; !strings.Contains(reason, "duplicate runbook") {
+			t.Fatalf("a duplicate installation row must disable enrich: %q", reason)
 		}
 	})
 }

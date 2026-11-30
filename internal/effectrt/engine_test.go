@@ -32,6 +32,7 @@ func retryCAS(operation func() error) error {
 		if !errors.As(last, &retry) {
 			return last
 		}
+		time.Sleep(retry.Delay)
 	}
 	return last
 }

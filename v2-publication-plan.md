@@ -6,7 +6,7 @@ Prepare Aegis v2.0 for a clean installation. Retain the imported implementation 
 
 Prepare a separate GitHub history with exactly two commits: an audited v1 snapshot for historical reference, followed by the audited v2 snapshot. Keep the detailed working history locally.
 
-**Status: Phase 2 in progress. Y-2-1446 is complete. The first unchecked step is Y-2-1431.**
+**Status: Phase 2 checklist complete. The first unchecked item is owner acceptance at Gate V2-2.**
 
 The local [v1 production plan](production-update-plan.md) is the model for checkpoints, explicit gates, and evidence. Its deployment procedures and production permissions do not carry over to this plan.
 
@@ -99,7 +99,21 @@ Each item is a separate checkpoint. Verify the fresh-start path before changing 
 - [x] **Y-2-1446 — Prepare native v2 acceptance scenarios.** `TestV2CleanInstallWorkflow` passed in Docker (91 s) from empty JetStream with shipped process definitions, a neutral catalog and HTTPS Grafana and YouTrack doubles. Two episodes produced two issues, two enrichment comments, one repeat comment and three records and alert events. The test checks lost-create recovery by marker, duplicate delivery on another ingress, continued processing after stopping the first replica, HTTP 400 with no state publication, stale callback isolation, both ticket indices and per-message membership TTL with compaction disabled.
   - The base workflow passed in Docker in 67 s. It recovered the first external create after an ambiguous response, deduplicated a resend through a second ingress, continued after stopping the first, and verified the repeat, closure, stale callback and new episode. It observed two issues, one repeat comment and three records.
   - **Contract decision accepted.** Under `GRL-21` the exact 47-row comparison belongs to the offline CI check of the internal profile. Runtime validates each installation's catalog structure, unique runbook IDs and profile references.
-- [ ] **Y-2-1431 — Run full local acceptance.** Run both Go modules in Docker, render both bundles, rehearse clean installation, and execute the integrated workflow and replica-failure checks. Commit the evidence summary.
+- [x] **Y-2-1431 — Run full local acceptance.** Both Go modules passed in Docker. The root rerun tested 42 packages, with three packages containing no tests. It included the shipped bootstrap and the native workflow from empty JetStream. Both bundles rendered locally and matched the baseline checksums. The separate resilience and Python generator checks passed.
+
+#### Y-2-1431 acceptance evidence
+
+The runtime candidate was `cb96b99f54856a3f9fb5420c28bb9c24d30da994`. The final root rerun includes the two test-only adjustments in this checkpoint. The first run found an obsolete runtime expectation for GRL-21 and one CAS retry exhaustion in the test harness. The loader regression now checks local catalog acceptance and duplicate rejection. The CAS harness now waits the delay returned by the engine. The isolated CAS scenario passed 100 times before and after the harness adjustment, and the full rerun passed. Production CAS behavior was unchanged.
+
+| Check | Result |
+|---|---|
+| Docker | Go `1.26.10` (`linux/arm64`), Python `3.13.5`, embedded JetStream `2.11.4`. Both Go modules returned exit code 0. |
+| Clean workflow | Bootstrap, durable reuse, confirmed first create after an ambiguous response, cross-replica duplicate delivery, ingress interruption, Grafana query and enrichment comment, repeat, closure, stale callback, new episode, ticket indices, and membership TTL passed with local doubles. |
+| Replica resilience | `TestTask91ThreeNodeJetStream`, `TestHST7ScaleFromTwoToFourHosts`, and `TestING8RoleProcessWaitsForInFlightPublication` passed. `TestEnrichDefinitionMatchesGenerator` ran in Docker and passed. |
+| Manifest render | Base: 18 distinct objects, SHA-256 `ccec6849d6b5cadd8870b4e406798d300cbcd6c06d8e5d0f389dcec2badc1390`. Shadow: two distinct objects, SHA-256 `bcc194a86cf8320adf2c49b8a61fff5bdfb32714eca194632af10d776634f181`. |
+| Documentation | Checked 52 local link targets in the gate, handoff, and installation documents and the structure of 25 capabilities, 471 unique requirement IDs, and 901 scenarios. |
+
+Local evidence directory: `/tmp/aegis-v2-acceptance.834EXb`. The initial root log is `go-root.log`. The passing root log is `go-root-rerun.log` (SHA-256 `e9e964d97410ea3b8ca92acd05fee6fb11337fbd1b99fdfe17084cd96facc149`). Separate logs are `celcheck.log` and `resilience.log`. Kubernetes admission and live external integration probes are installation-specific checks beyond this local evidence.
 
 ### Gate V2-2 — implementation accepted
 
@@ -179,3 +193,4 @@ Use Git-tracked summaries for decisions and reproducible checks. Raw logs, rende
 | 2026-11-30 | Y-2-1446 | Base lifecycle passed against empty JetStream and a local YouTrack double. The portable enrichment variant reproduced `settings_rejected` due to the hard-coded catalog comparison in `LoadSettings`. The step remains open. | Await the owner's decision on GRL-21 before proceeding with native enrichment acceptance. |
 | 2026-11-30 | Y-2-1446 | Owner approved keeping the exact internal ledger comparison in CI and validating the installation's own catalog at runtime. | Verify the loader and the full portable enrichment workflow. |
 | 2026-11-30 | Y-2-1446 | Implemented the approved GRL-21 scope. Grafana library and deploy suites passed. The native integrated scenario passed in Docker with a local catalog, two episodes and exact issue, comment, record and stream counts. | Run full local acceptance under Y-2-1431. |
+| 2026-11-30 | Y-2-1431 | Corrected two test expectations found by the initial full run. The uncached full root rerun, celcheck, resilience tests, and both local renders passed. Recorded evidence and scope above. | Await explicit owner acceptance of Gate V2-2. Phase 3 has not started. |

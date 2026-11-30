@@ -5,13 +5,9 @@ import (
 	"testing"
 )
 
-// TestP158AdditionalDatasourceRouting pins the owner answer E-79 to blocker
-// F-1155 (option (a) of D-238, P-158, P-159): a query uses the uid of the
-// current settings revision of its template's type, an older uid is kept only
-// as a fallback among the retained revisions, the preflight probe of the
-// metrics and logs effectors takes the uid of the first process type in name
-// order, and alerts.snapshot, served by the alerts effector without a
-// template registry, does not resolve an additional alias.
+// TestP158AdditionalDatasourceRouting checks revision-aware template datasource lookup under
+// EFC-15 and PRIM-24. An older retained UID is a fallback when the current revision does not
+// provide it.
 func TestP158AdditionalDatasourceRouting(t *testing.T) {
 	t.Run("queries of every host use the current revision's uid", func(t *testing.T) {
 		registry := NewTemplateRegistry(f1158Aliases())
@@ -55,11 +51,9 @@ func TestP158AdditionalDatasourceRouting(t *testing.T) {
 	})
 }
 
-// TestP160OldRevisionCallsAfterAShapeEdit pins the owner answer E-79 to
-// blocker F-1157 (option (a) of D-240, P-160): until the host rolling update
-// is complete, a host of the old revision runs the current entry; when the
-// edit changed the entry's alias, kind or placeholders, its calls fail invalid
-// datasource_mismatch, template_kind_mismatch or placeholder_mismatch.
+// TestP160OldRevisionCallsAfterAShapeEdit checks PRIM-24 validation during EFC-15 rolling
+// registration. Old call arguments must still match the active template's alias, kind and
+// placeholders.
 func TestP160OldRevisionCallsAfterAShapeEdit(t *testing.T) {
 	old := Template{ID: "enrich.p.q", Kind: "metrics", Datasource: "vm", Text: "t1{ {{selector}} }", SettingsRevision: "s1"}
 	cases := []struct {

@@ -638,12 +638,8 @@ func cloneStringMap(input map[string]string) map[string]string {
 	return output
 }
 
-// grafanaOutputSchema is the typed output schema of one Grafana-family
-// operation (PRIM-1): the members each operation returns, in the closed form of
-// the YouTrack set_state schema; outcome and the members every output of the
-// operation carries are required (owner answer E-70 to blocker F-1041, option
-// (c) of D-203, P-142, F-1042). The processor validates the JSON form of an
-// output against it.
+// grafanaOutputSchema defines the closed typed output published in the manifest (PRIM-1, REG-3).
+// The processor validates the response against it.
 func grafanaOutputSchema(target, name string) map[string]any {
 	str := func() map[string]any { return map[string]any{"type": "string"} }
 	integer := func() map[string]any { return map[string]any{"type": "integer"} }

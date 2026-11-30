@@ -21,13 +21,9 @@ import (
 	"github.com/askripe/aegis/internal/testnats"
 )
 
-// TestPRIM22GrafanaRetryUsesCurrentOperationToken runs the production alerts
-// effector composition over a live JetStream (F-882; D-149, owner answer E-55
-// to the token group). The upstream rotates the Grafana token file and answers
-// the first request 401. With a metrics.query token in the shared bucket the
-// production retry admission takes one more token and sends the retry with the
-// new token; with the bucket empty after admission the retry is not sent and
-// the command ends unauthorized http_401.
+// TestPRIM22GrafanaRetryUsesCurrentOperationToken checks PRIM-22 and RLM-3. After the first 401
+// rotates the token, the retry uses the new token and consumes another operation token. Admission
+// refusal prevents the retry.
 func TestPRIM22GrafanaRetryUsesCurrentOperationToken(t *testing.T) {
 	for _, test := range []struct {
 		name         string

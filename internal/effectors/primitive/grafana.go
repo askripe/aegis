@@ -27,17 +27,11 @@ type GrafanaService struct {
 	OrgID       int
 	RenderScale int
 	Datasources map[string]string
-	// ExtraDatasource resolves an additional datasource alias learned from a
-	// template registration (owner answer E-41) for a call without a
-	// template: the preflight probe of the metrics and logs effectors (P-158).
-	// nil means none: the alerts effector leaves it nil, so alerts.snapshot
-	// on an additional alias answers precondition unknown_datasource.
+	// ExtraDatasource resolves an additional alias for metrics and logs preflight (PRIM-20,
+	// PRIM-24). It is absent for targets without registered query templates.
 	ExtraDatasource func(alias string) (string, bool)
-	// ExtraDatasourceFor resolves an additional datasource alias for a query
-	// of one template: the uid of the template's process type and settings
-	// revision (owner answer E-71 to F-1061, option b; the current revision's
-	// uid, owner answer E-79 to blocker F-1155, P-158); nil falls back to
-	// ExtraDatasource.
+	// ExtraDatasourceFor resolves a registered datasource in template context. Under EFC-15 and
+	// PRIM-24 the active revision supplies the UID and a retained revision can supply a fallback.
 	ExtraDatasourceFor func(templateID, alias string) (string, bool)
 	Blobs              BlobStore
 	Gates              *GateSet
@@ -322,10 +316,7 @@ func positivePanelID(value any) (int, bool) {
 
 var renderSizes = map[string][2]int{"s": {800, 400}, "m": {1000, 500}, "l": {1600, 800}}
 
-// renderSize returns the preset dimensions of a PRIM-9 size. E-25 / F-21
-// (amendment P-26): the GRL-29 default size is l and the only accepted values
-// are the PRIM-9 presets s, m and l; the wide/tall aliases of the temporary
-// answer are removed.
+// renderSize maps PRIM-9 presets to pixel dimensions.
 func renderSize(size string) ([2]int, bool) {
 	dimensions, ok := renderSizes[size]
 	return dimensions, ok

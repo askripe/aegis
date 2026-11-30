@@ -129,10 +129,8 @@ func listOutcome(count int) string {
 	return "ok"
 }
 
-// YouTrackListPageSize and YouTrackListPages are the PRIM-14 paging numbers of
-// a YouTrack list ($top=100, at most ten pages). The custom-field read of the
-// create gate and the link-type read of link_issues page with them too (owner
-// answer E-70 to blocker F-1039, option (a) of D-202, P-140, F-1040).
+// YouTrackListPageSize and YouTrackListPages define the PRIM-14 paging bounds shared by the
+// custom-field and link-type reads (YTE-19, YTE-11).
 const (
 	YouTrackListPageSize = 100
 	YouTrackListPages    = 10
@@ -346,14 +344,8 @@ func (c *YouTrackClient) PostComment(ctx context.Context, issue, text string) (C
 		Marker: marker, MarkerKind: kind}, nil
 }
 
-// CheckAegisID checks one project's custom-field attachment without probing
-// any operation other than the create gate. The list is read as PRIM-14 reads
-// a YouTrack list: $top=100, $skip advanced by 100, at most ten pages, a page
-// shorter than 100 entries ends it, and every later page takes one read token
-// through the operation's page acquirer. Only a list read to its end decides
-// "not attached": ten full pages without the field finish transient
-// list_truncated, which leaves the gate as it was (owner answer E-70 to blocker
-// F-1039, option (a) of D-202, P-140, F-1040).
+// CheckAegisID checks the YTE-19 create gate using PRIM-14 pagination and per-page admission. A
+// truncated list does not establish that the field is missing.
 func (c *YouTrackClient) CheckAegisID(ctx context.Context, project string) (bool, *Error) {
 	if !ValidProject(project) {
 		return false, Failure(ClassInvalid, CodeBadProject)

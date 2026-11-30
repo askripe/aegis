@@ -2,12 +2,8 @@ package primitive
 
 import "testing"
 
-// TestF1222RewriteOfOneRevisionReplacesItsEntries: a registration record
-// written again under the same settings revision replaces that revision's
-// entries and uids once it is accepted (owner answer E-79 to blocker F-1221,
-// option (a) of D-245, P-161): an entry the new record dropped is no longer served, a
-// changed text or uid is accepted, and until the new record is accepted the
-// previous table keeps serving.
+// TestF1222RewriteOfOneRevisionReplacesItsEntries checks EFC-15 and PRIM-24. An accepted
+// same-revision record replaces the entire table for that revision.
 func TestF1222RewriteOfOneRevisionReplacesItsEntries(t *testing.T) {
 	t.Run("an entry the rewritten record drops is no longer served", func(t *testing.T) {
 		registry := NewTemplateRegistry(f1158Aliases())

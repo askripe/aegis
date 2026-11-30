@@ -741,11 +741,8 @@ func (r *effectorRole) startBatch(ctx context.Context, deliveries []effector.Del
 	return true
 }
 
-// runPreflight publishes every secret-safe PRIM-20 report through the role
-// logger as `preflight check`: WARN for a failed check, INFO for passed and
-// not configured (owner answer E-56 to F-672, option a'). Sorting keeps each
-// run's set contiguous and deterministic without adding operational failures
-// to preflight.
+// runPreflight writes the secret-safe preflight check records of PRIM-20 through the role logger:
+// WARN for failed checks and INFO for passed or unconfigured checks.
 func (r *effectorRole) runPreflight(ctx context.Context) {
 	reports := r.implementation.Preflight(ctx)
 	checks := make([]string, 0, len(reports))

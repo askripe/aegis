@@ -24,11 +24,8 @@ func CallBudget(target, op string, lockHeld bool) time.Duration {
 	return budget
 }
 
-// YouTrack call kinds are the rows of the CallBudget table that every YouTrack
-// upstream call takes its bound from (YTE-12, PRIM-13; owner answer E-56 to
-// F-668, option c'): a read or one list page, a write (create, field, state,
-// link, comment, delete) and an attachment upload. Each kind may be sent
-// while a yt./ytc. lock is held, so its bound is the lock-held one.
+// The YouTrack call kinds are the PRIM-13 budget table rows: read or list page, write, and
+// attachment upload. YTE-12 constrains the calls that hold an issue or marker lock.
 const (
 	YouTrackReadCall   = "read"
 	YouTrackWriteCall  = "write"
@@ -43,16 +40,8 @@ var YouTrackCallKinds = []string{YouTrackReadCall, YouTrackWriteCall, YouTrackAt
 // of the kind.
 func YouTrackCallBound(kind string) time.Duration { return CallBudget("youtrack", kind, true) }
 
-// UpstreamRequests is the number of upstream requests one attempt of an
-// operation may send. Every one of them is preceded by tokens of all its
-// limiter keys (PRIM-13), so an attempt takes this many tokens per key before
-// its first request: alerts.snapshot reads ALERTS and then ALERTS_FOR_STATE
-// (QueryService.Alerts); every other Grafana-family operation sends one.
-// The count covers the requests of the operation itself (owner answer E-55 to
-// F-646/F-843, option a). It does not count the single same-attempt retry of
-// PRIM-22 that HTTPClient.Do sends after a 401 when the re-read token changed:
-// that retry takes its own token of each key, without waiting, right before it
-// is sent (HTTPRetryAcquirer, D-149), and is not sent when no token is there.
+// UpstreamRequests gives the admission call count used by PRIM-13 and RLM-3. Each upstream
+// request needs its operation's limiter keys.
 func UpstreamRequests(target, op string) int {
 	if target == "alerts" && op == "snapshot" {
 		return 2

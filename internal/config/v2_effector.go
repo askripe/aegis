@@ -245,8 +245,8 @@ func (c *EffectorConfig) loadGrafana(root *yaml.Node, getenv func(string) string
 		return err
 	}
 	for _, alias := range mapNames(datasources) {
-		// The alias is at most 20 characters so that its PRIM-20 gate name
-		// datasource_<alias> fits the REG-3 gate grammar (owner answer E-35, F-295).
+		// The datasource alias is limited to 20 characters so its PRIM-20 gate name fits the REG-3
+		// grammar.
 		if !namePattern.MatchString(alias) || len(alias) > 20 {
 			return fmt.Errorf("%w: grafana.datasources.%s has an invalid alias (lowercase name of at most 20 characters)", ErrInvalid, alias)
 		}

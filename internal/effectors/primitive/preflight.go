@@ -116,8 +116,8 @@ func (p *Preflight) probeRenderer(ctx context.Context, token *tokenEvidence) Che
 func (p *Preflight) probeDatasource(ctx context.Context, alias, kind string, token *tokenEvidence) (bool, bool, CheckReport) {
 	uid := p.Grafana.Datasources[alias]
 	if uid == "" && p.Grafana.ExtraDatasource != nil {
-		// An additional datasource of a variables module (owner answer E-41)
-		// is probed like a configured one.
+		// The PRIM-20 preflight probes additional registered datasource aliases as well as configured
+		// aliases.
 		uid, _ = p.Grafana.ExtraDatasource(alias)
 	}
 	params := url.Values{}

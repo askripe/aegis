@@ -245,10 +245,8 @@ func TestF1044QueueDepthReader(t *testing.T) {
 	}
 }
 
-// TestF1042GrafanaOutputSchemas proves the Grafana half of the owner answer
-// E-70 to blocker F-1041, option (c) of D-203, P-142: every Grafana-family
-// operation publishes a typed output schema with properties and a required
-// outcome, and the registry accepts it.
+// TestF1042GrafanaOutputSchemas checks PRIM-1 and REG-3: Grafana-family manifests declare typed
+// outputs with a required outcome and are accepted by the registry.
 func TestF1042GrafanaOutputSchemas(t *testing.T) {
 	for _, target := range []string{"grafana", "metrics", "logs", "alerts"} {
 		for name, operation := range grafanaOperations(target) {

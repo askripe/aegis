@@ -82,11 +82,7 @@ func (g *GateSet) Snapshot() map[string]Gate {
 	return out
 }
 
-// DatasourceGateName is the manifest name of the PRIM-20 gate of one
-// datasource alias: datasource_<alias> (owner answer E-35/E-36 for F-295,
-// direction P-47). It stays inside the REG-3 gate grammar
-// [a-z][a-z0-9_]{0,30} because aliases are limited to 20 characters at
-// configuration load (MaxDatasourceAliasLength).
+// DatasourceGateName constructs a PRIM-20 datasource gate that fits the REG-3 manifest grammar.
 func DatasourceGateName(alias string) string { return "datasource_" + alias }
 
 // MaxDatasourceAliasLength keeps datasource_<alias> within 31 characters.

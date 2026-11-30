@@ -24,11 +24,8 @@ func f1061Check(t *testing.T, err error) string {
 	return registration.Check
 }
 
-// F-1061, owner answer E-71 (option b): the effector keeps the uid of an
-// additional datasource per process type and settings revision. A new
-// revision registers its own uid without an effector restart; within one
-// revision an alias has one uid; the oldest accepted revision beyond
-// RetainedSettingsRevisions is removed with its uids.
+// This checks EFC-15 and PRIM-24 revision handling: another accepted revision can supply a new
+// UID without restart, while one revision cannot assign an alias multiple UIDs.
 func TestF1061AdditionalDatasourcePerRevision(t *testing.T) {
 	t.Run("a new revision registers its own uid without a restart", func(t *testing.T) {
 		registry := NewTemplateRegistry(map[string]string{"vm": "victoria-metrics"})

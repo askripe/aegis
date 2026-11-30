@@ -2,9 +2,8 @@ package primitive
 
 import "testing"
 
-// TestRenderSizePresets covers the E-25 / F-21 answer (amendment P-26): the
-// GRL-29 render size accepts only the PRIM-9 presets s, m and l with default
-// l; the wide/tall aliases of the temporary answer are removed and refused.
+// TestRenderSizePresets checks the accepted PRIM-9 render presets and rejects unsupported
+// aliases.
 func TestRenderSizePresets(t *testing.T) {
 	for size, want := range map[string][2]int{
 		"s": {800, 400}, "m": {1000, 500}, "l": {1600, 800},

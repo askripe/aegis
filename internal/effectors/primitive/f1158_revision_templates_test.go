@@ -36,12 +36,9 @@ func f1158Unknown(t *testing.T, registry *TemplateRegistry, id string) {
 	}
 }
 
-// TestF1158TemplateEditUnderANewRevision: EFC-15 keeps the accepted entries
-// of every retained settings revision; a new revision may change the text,
-// kind or alias of an entry under the same full id, and a query runs the
-// entry of the type's current revision, with fallback to the newest retained
-// revision that holds the id (owner answer E-79 to blocker F-1157, option
-// (a) of D-240, P-160).
+// TestF1158TemplateEditUnderANewRevision checks EFC-15 and PRIM-24. An accepted template revision
+// takes effect immediately, while retained revisions can supply entries missing from the current
+// revision.
 func TestF1158TemplateEditUnderANewRevision(t *testing.T) {
 	t.Run("an edit under a new revision is accepted and served once accepted", func(t *testing.T) {
 		registry := NewTemplateRegistry(f1158Aliases())

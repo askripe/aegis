@@ -2,10 +2,8 @@ package primitive
 
 import "testing"
 
-// TestPRIM_6_ControlBytesInsertedQuoted covers F-533 (owner answer E-43): a
-// label value with a control byte other than the five escaped ones is
-// inserted inside the double-quoted literal, not refused; the length and
-// UTF-8 checks stay.
+// TestPRIM_6_ControlBytesInsertedQuoted checks PRIM-6 literal formatting. It preserves other
+// UTF-8 bytes after validating size and escaping the required characters.
 func TestPRIM_6_ControlBytesInsertedQuoted(t *testing.T) {
 	literal, failure := QuoteMatcher("pod", "a\x01b\x7fc\n\"")
 	if failure != nil {

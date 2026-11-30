@@ -23,17 +23,11 @@ type Template struct {
 	Kind       string
 	Datasource string
 	Text       string
-	// DatasourceUID is set only for an additional datasource declared in a
-	// variables module (owner answer E-41): an alias that is not in the
-	// effector configuration arrives with its uid in the registration.
+	// DatasourceUID holds the UID of an additional datasource carried by a query template
+	// registration (EFC-15, PRIM-24).
 	DatasourceUID string
-	// SettingsRevision is the settings revision of the registration record
-	// that carries the template (EFC-15). The entry and the uid of an
-	// additional datasource are kept per process type and settings revision
-	// (EFC-15; owner answer E-79 to blocker F-1157, option (a) of D-240,
-	// P-160, for the entry; owner answer E-71 to F-1061, option b, for the
-	// uid). An empty revision is a direct
-	// registration outside a registration record: it is accepted at once.
+	// SettingsRevision identifies the EFC-15 registration revision that owns this entry and any
+	// additional datasource UID. PRIM-24 defines retention of accepted revisions.
 	SettingsRevision string
 
 	parts      []templatePart
@@ -73,16 +67,8 @@ type TemplateRegistry struct {
 // accepted revision beyond it is removed with its entries and uids.
 const RetainedSettingsRevisions = 5
 
-// typeRevisions holds the registrations of one process type per settings
-// revision (EFC-15: an effector keeps the accepted entries of every revision
-// still present in the catalog; owner answer E-71 to F-1061, option b, for
-// the uids of additional datasources), and the accepted revisions, oldest
-// first; the last accepted revision is the current one. The record being
-// validated fills a staging table of its revision, which is never served:
-// AcceptRevision swaps it in as the revision's table, so a record written
-// again under the same settings revision replaces that revision's entries and
-// uids (owner answer E-79 to blocker F-1221, option (a) of D-245, P-161), and
-// RejectRevision drops it with the revision.
+// typeRevisions holds one process type's accepted settings revisions and staging tables (EFC-15,
+// PRIM-24).
 type typeRevisions struct {
 	revisions map[string]*revisionTables
 	staging   map[string]*revisionTables
@@ -122,13 +108,9 @@ func (r *TemplateRegistry) typeLocked(processType string) *typeRevisions {
 	return tables
 }
 
-// AcceptRevision records that the registration record of the process type
-// with the settings revision was accepted: the staging table that record
-// filled replaces the revision's table (the entries and uids the record does
-// not carry are gone; a record without entries leaves the revision empty;
-// owner answer E-79, option (a) of D-245, P-161), the revision becomes the
-// current one of the type, and the oldest accepted revision beyond RetainedSettingsRevisions is
-// removed with its entries and uids.
+// AcceptRevision replaces the entire staging table for the accepted revision, including entries
+// and UIDs. It becomes current, and PRIM-24 bounds how many accepted revisions are retained
+// (EFC-15).
 func (r *TemplateRegistry) AcceptRevision(processType, settingsRevision string) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -249,16 +231,8 @@ func parseTemplate(text string) ([]templatePart, bool, map[string]bool, map[stri
 	return parts, selector, matchers, parameters, ""
 }
 
-// Register validates a template and keeps it under its process type and
-// settings revision, in the staging table of the record being validated.
-// Repeating an identical entry within a record is idempotent; another text,
-// kind or alias under the same full id within one record is refused
-// «duplicate id», while a new revision, or the same revision written again
-// by a later record, may change them (EFC-15; owner answer E-79 to blockers
-// F-1157 and F-1221, option (a) of D-240 and of D-245, P-160, P-161). An
-// entry is served only once its record is
-// accepted (AcceptRevision); a direct registration with an empty revision is
-// accepted at once and is kept with the earlier direct registrations.
+// Register validates and stages one template under its process type and revision (EFC-15,
+// PRIM-24). Identical data is idempotent inside the same record; conflicting data is rejected.
 func (r *TemplateRegistry) Register(entry Template) error {
 	if !templateIDPattern.MatchString(entry.ID) {
 		return &RegistrationError{ID: entry.ID, Check: "id"}
@@ -284,10 +258,8 @@ func (r *TemplateRegistry) Register(entry Template) error {
 		}
 	}
 	if additional {
-		// One uid per alias within a registration record of a process type
-		// (P-72 as amended by the owner answer E-71 to F-1061, option b);
-		// another revision, another type, or a later record of the same
-		// revision (D-245 (a)) may give the alias another uid.
+		// An EFC-15 registration record has one UID per alias. PRIM-24 allows the accepted replacement
+		// record to supply its own table.
 		if held != nil {
 			if known, seen := held.extra[entry.Datasource]; seen && known != entry.DatasourceUID {
 				return &RegistrationError{ID: entry.ID, Check: "additional datasource uid differs"}
@@ -329,16 +301,8 @@ func (r *TemplateRegistry) Register(entry Template) error {
 	return nil
 }
 
-// Lookup returns a copy of the template a query of the full id runs: the
-// entry of the current settings revision of its process type (the revision
-// accepted last), or, when that revision does not hold the id, of the newest
-// retained accepted revision that does (owner answer E-79 to blocker F-1157,
-// option (a) of D-240, P-160; the routing of D-238 (a)). An entry of a
-// revision that was never accepted is not served. Until the host rolling
-// update is complete, hosts of the old revision run the current entry too;
-// when an edit changed the entry's alias, kind or placeholders, Build refuses
-// their calls invalid datasource_mismatch, template_kind_mismatch or
-// placeholder_mismatch.
+// Lookup returns the current accepted entry for a full ID or the newest retained accepted entry
+// that defines it (EFC-15, PRIM-24).
 func (r *TemplateRegistry) Lookup(id string) (Template, bool) {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
@@ -384,10 +348,8 @@ func (r *TemplateRegistry) DatasourceKinds() map[string]map[string]bool {
 	return usage
 }
 
-// QuoteMatcher validates and emits exactly one double-quoted query literal.
-// QuoteMatcher follows PRIM-6 (owner answer E-43, F-533): five characters are
-// escaped and every other byte of a valid UTF-8 value of at most 256 bytes is
-// inserted unchanged inside the double-quoted literal.
+// QuoteMatcher emits one double-quoted PRIM-6 literal after checking UTF-8 and length. It escapes
+// the required characters and preserves the other bytes.
 func QuoteMatcher(name, value string) (string, *Error) {
 	if !labelPattern.MatchString(name) || !utf8.ValidString(value) || len(value) > 256 {
 		return "", Failure(ClassInvalid, CodeBadMatcher)
@@ -515,15 +477,9 @@ func (r *TemplateRegistry) Build(id, operation, datasource string, matchers map[
 	return builder.String(), nil
 }
 
-// ExtraDatasourceFor returns the uid a query of the template uses for an
-// additional datasource alias (owner answer E-41; per process type and
-// settings revision, owner answer E-71 to F-1061, option b): the uid of the
-// current settings revision of the template's process type, or, when that
-// revision does not declare the alias, of the newest retained accepted
-// revision that does (owner answer E-79 to blocker F-1155, option (a) of
-// D-238, P-158, P-159). Queries of hosts of an older revision use that uid
-// too: an older uid is kept among the retained revisions only as this
-// fallback. Configured aliases are not here.
+// ExtraDatasourceFor returns a registered UID in the template's process-type context. PRIM-24
+// limits retained revisions; the current accepted mapping is preferred and a retained mapping can
+// provide fallback.
 func (r *TemplateRegistry) ExtraDatasourceFor(templateID, alias string) (string, bool) {
 	r.mu.RLock()
 	defer r.mu.RUnlock()

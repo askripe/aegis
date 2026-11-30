@@ -1,6 +1,6 @@
 # Aegis v2 — журнал аудита OpenSpec
 
-**Состояние.** Префаза 3 принята. Идёт Y-4-1676, обработан rate-limiting.
+**Состояние.** Префаза 3 принята. Идёт Y-4-1676, обработан effector-primitives.
 
 Срез для проверки — `243087a94bb497676a4d15c6a3b1da48c2d26ab0`. Справочная реализация и предыдущие тестовые срезы зафиксированы в [плане префаз](v2-prephase-plan.ru.md). Перечни ID ниже сняты из Git на базовом срезе. Ссылки на файлы ведут к текущей рабочей копии.
 
@@ -754,3 +754,4 @@ GAP-1–GAP-6 сохранены. Новые GAP-7–GAP-10 описывают �
 | outbox | 2 блоков комментариев в 1 файлах | В тестовых helpers закреплены действующие стадии ordered KV outbox. [outbox](openspec/specs/outbox/spec.md) |
 | effector-contract | 14 блоков комментариев в 11 файлах | Уточнены указатели к регистрации, пустым таблицам, первой выборке и settlement. [effector-contract](openspec/specs/effector-contract/spec.md) |
 | rate-limiting | 7 блоков комментариев в 6 файлах | Привязаны queued_ahead, кэш и исключение recheck к RLM-9 и EFC-19. [rate-limiting](openspec/specs/rate-limiting/spec.md) |
+| effector-primitives | 30 блоков комментариев в 17 файлах | Указатели охватывают preflight, schema, rendering, pagination и обновление query templates. [effector-primitives](openspec/specs/effector-primitives/spec.md) |

@@ -6,7 +6,7 @@ Prepare Aegis v2.0 for a clean installation. Retain the imported implementation 
 
 Prepare a separate GitHub history with exactly two commits: an audited v1 snapshot for historical reference, followed by the audited v2 snapshot. Keep the detailed working history locally.
 
-**Status: Phase 1 checklist complete. The first unchecked item is owner acceptance at Gate V2-1.**
+**Status: Gate V2-1 accepted. Phase 2 is in progress, starting with Y-2-1506.**
 
 The local [v1 production plan](production-update-plan.md) is the model for checkpoints, explicit gates, and evidence. Its deployment procedures and production permissions do not carry over to this plan.
 
@@ -86,7 +86,7 @@ Use the existing OpenSpec and runbook as the basis for the clean profile. Preser
 
 ### Gate V2-1 — clean v2 contract accepted
 
-- [ ] **Owner acceptance.** Accept the v2.0 clean profile and targeted contract decisions, then authorize Phase 2 separately. Legacy removal belongs to v2.1.
+- [x] **Owner acceptance.** On 2026-11-30 the owner accepted the v2.0 clean profile and targeted contract decisions and authorized Phase 2 through Gate V2-2. Legacy removal belongs to v2.1.
 
 ## 5. Phase 2 — implementation and operation of clean v2
 
@@ -169,3 +169,4 @@ Use Git-tracked summaries for decisions and reproducible checks. Raw logs, rende
 | 2026-11-30 | Y-1-1440 | Scoped YT-9 to repeat item text, aligned the TKM-7 key with AGG-2 and the shipped process, and reviewed the first firing, repeat, closure and reopen acceptance criteria. Eight focused Docker tests passed. | Review clean storage and lifecycle under Y-1-1441. |
 | 2026-11-30 | Y-1-1441 | Aligned IF-15, ING-9 and STR-8 with the clean profile. Documented the durable readiness boundary, platform-owned settings and membership retention with compaction disabled. Four focused Docker tests passed. | Define specification and publication boundaries under Y-1-1427. |
 | 2026-11-30 | Y-1-1427 | Indexed the maintained v2 contract, marked the already-applied proposals historical, and identified the v1 checkout and the open clean-release checks. Validated 134 relative link targets and the structure of 25 capabilities, 471 requirement IDs and 899 scenarios. | Await explicit owner acceptance of Gate V2-1. Phase 2 has not started. |
+| 2026-11-30 | Gate V2-1 | Owner accepted the clean v2.0 contract and authorized Phase 2 through the next gate. | Rehearse the shipped bootstrap under Y-2-1506. |

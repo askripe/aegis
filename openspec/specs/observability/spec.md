@@ -18,7 +18,7 @@ Ingress, host and effector code SHALL be able to export OpenTelemetry traces ove
 
 ### Requirement: OBS-2 — Disabled or failing exporter is a no-op
 
-With `telemetry.traces.exporter: none` the process SHALL install a no-op tracer, SHALL open no exporter connection and SHALL still read, carry and forward incoming trace context unchanged (`OBS-4`). With an exporter configured, export SHALL be asynchronous with a bounded queue; an unreachable collector, a full queue or an export error SHALL drop spans, increase `aegis_trace_spans_dropped_total`, and SHALL NOT delay, fail or retry any hook, transition, command or acknowledgement, and SHALL NOT affect readiness.
+With `telemetry.traces.exporter: none` the process SHALL open no exporter connection. It SHALL use non-recording spans with valid IDs for propagation and trace-aware logs. A child of a valid incoming context SHALL retain its trace id and tracestate and receive a new span id. Work without a valid parent SHALL start a local root (`OBS-4`). With an exporter configured, export SHALL be asynchronous with a bounded queue; an unreachable collector, a full queue or an export error SHALL drop spans, increase `aegis_trace_spans_dropped_total`, and SHALL NOT delay, fail or retry any hook, transition, command or acknowledgement, and SHALL NOT affect readiness.
 
 #### Scenario: Collector down
 
@@ -30,7 +30,7 @@ With `telemetry.traces.exporter: none` the process SHALL install a no-op tracer,
 
 - **GIVEN** a host with `telemetry.traces.exporter: none`
 - **WHEN** it consumes a message with a `traceparent` header and publishes a command from that transition
-- **THEN** the command SHALL carry a `traceparent` with the same trace id
+- **THEN** the command SHALL carry a `traceparent` with the same trace id and a new span id while opening no exporter connection
 
 ### Requirement: OBS-3 — One trace per hook path
 

@@ -437,20 +437,9 @@ func TestRunbookDocumentsVariablesCheck(t *testing.T) {
 	}
 }
 
-// TestRunbookDocumentsAdditionalDatasourceUIDChange pins the runbook section
-// 10 paragraph on changing the uid of an additional datasource of a variables
-// module after the owner answer E-71 to F-1061 (option b) and F-1117: the
-// change is an ordinary host rolling update with no effector restart; the
-// effectors keep the uids per process type and settings revision, one uid
-// per alias within a revision (the refusal and the host log lines when a
-// registration gives two), the removal of revisions beyond the last five
-// accepted ones, and which uid the queries use while the update runs. After
-// the owner answer E-79 to blockers F-1155, F-1157 and F-1221 (P-158 to P-161)
-// it also names the fallback to the newest retained revision, that the old
-// uid is kept only as that fallback, the probe rule of the metrics and logs
-// effectors without alerts.snapshot, and the invalid refusals old-revision
-// hosts get after an edit of a template's alias, kind or placeholders; it no
-// longer calls these answers temporary.
+// TestRunbookDocumentsAdditionalDatasourceUIDChange verifies that the runbook describes EFC-15
+// and PRIM-24 revision acceptance, retention and current-template validation during rolling host
+// updates.
 func TestRunbookDocumentsAdditionalDatasourceUIDChange(t *testing.T) {
 	section := runbookSection(t, string(readParentFile(t, "docs/v2/runbook.md")), "10. Deployment inventory")
 	paragraph := runbookParagraph(t, section, "Changing the uid of an additional datasource of a variables module")

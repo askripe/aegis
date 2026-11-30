@@ -203,8 +203,7 @@ func TestHostConfigurationHasNoExternalCredentials(t *testing.T) {
 	// IF-18 and CMD-15 scope the host configuration to YouTrack state and link-type allowlists
 	// without credentials.
 	assertExactKeys(t, mustMap(t, config, "youtrack"), []string{"allowed_states", "allowed_link_types"})
-	// E-41: the host carries a copy of the base Grafana datasources and base
-	// URL, never a Grafana token.
+	// The IF-18 host role carries the Grafana URL and alias metadata without upstream credentials.
 	assertExactKeys(t, mustMap(t, config, "grafana"), []string{"base_url", "datasources"})
 	for _, forbidden := range []string{"http", "ingress", "effector", "effectors", "YOUTRACK_TOKEN", "GRAFANA_TOKEN"} {
 		if _, exists := config[forbidden]; exists {
@@ -706,9 +705,8 @@ func TestHostAndYouTrackEffectorAllowListsEqual(t *testing.T) {
 	}
 }
 
-// TestHostGrafanaCopyEqualsEffectors pins the deploy test of the owner's answer
-// E-41: the host copy of grafana.base_url and grafana.datasources equals the
-// configuration of every Grafana-family effector.
+// TestHostGrafanaCopyEqualsEffectors checks shared alias and URL configuration at the IF-18
+// credential boundary.
 func TestHostGrafanaCopyEqualsEffectors(t *testing.T) {
 	catalog := loadCatalog(t)
 	host := mustMap(t, catalog.configs["host"], "grafana")

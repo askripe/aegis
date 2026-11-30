@@ -1,6 +1,6 @@
 # Aegis v2 — журнал аудита OpenSpec
 
-**Состояние.** Префаза 3 принята. Идёт Y-4-1676, обработан module-host.
+**Состояние.** Префаза 3 принята. Идёт Y-4-1676, обработан process-lifecycle.
 
 Срез для проверки — `243087a94bb497676a4d15c6a3b1da48c2d26ab0`. Справочная реализация и предыдущие тестовые срезы зафиксированы в [плане префаз](v2-prephase-plan.ru.md). Перечни ID ниже сняты из Git на базовом срезе. Ссылки на файлы ведут к текущей рабочей копии.
 
@@ -768,3 +768,4 @@ GAP-1–GAP-6 сохранены. Новые GAP-7–GAP-10 описывают �
 | commands (вычитка) | 2 блоков комментариев в 2 файлах | Сверены отказ команды и host allowlists. [commands](openspec/specs/commands/spec.md) |
 | effect-runtime (вычитка) | 3 блоков комментариев в 3 файлах | Уточнены runtime settings, force request и def_rev. [effect-runtime](openspec/specs/effect-runtime/spec.md) |
 | module-host (вычитка) | 2 блоков комментариев в 2 файлах | Связаны revision и fallback логина. [module-host](openspec/specs/module-host/spec.md) |
+| process-lifecycle (вычитка) | 2 блоков комментариев в 1 файлах | Сверена конфигурация Grafana в host и effector. [process-lifecycle](openspec/specs/process-lifecycle/spec.md) |

@@ -1,0 +1,38 @@
+# Aegis v2.0 clean installation profile
+
+This profile describes the release path for a new installation. It selects the native v2 roles, stores and integration contracts from the existing OpenSpec. The [migration specification](../../openspec/specs/migration/spec.md) describes an installation that already has v1 data and consumers. Its transfer, takeover, v1 comparison and cleanup steps apply to that migration path.
+
+This is an installation and acceptance profile. The shipped definitions and manifests still need to pass the clean-start rehearsal below before the profile is confirmed. Use the [v2 runbook](runbook.md) for role configuration, readiness and routine operations.
+
+## What v2.0 supports
+
+- An isolated JetStream stream, KV buckets and Object Store with no imported v1 data or consumer state. They may share a NATS cluster with another installation only when their account and resources are isolated.
+- The `ingress`, `host` and `effector:<target>` roles, selected explicitly. Aegis recovers using its own durable consumers and state.
+- Alertmanager and YouTrack ingress. Treat YouTrack state callback `changed_at` as an external workflow prerequisite. The approved HTTP 400 behavior for missing or invalid `changed_at` still needs to be implemented and tested before release.
+- Grafana enrichment as a separately verified profile. Prepare a base configuration with enrichment disabled or excluded from the active host definitions. The shipped example settings currently enable it. Choose the effective settings before starting the hosts.
+
+Existing v1 launch and migration helpers may remain in the source tree for v2.0. They are outside this installation profile. Removal is deferred to v2.1 after checking for v2 callers. In particular, ordered procedures and shared recovery code are not classified as legacy solely because v1 also used them.
+
+## Bootstrap sequence
+
+| Order | Action | Evidence before proceeding |
+|---|---|---|
+| 1 | Select a disposable isolated environment and an exact candidate image. Prepare separate test Alertmanager and YouTrack inputs and the role configurations. Keep the webhook routes disconnected from senders. | The resource namespace/account, image, effective source settings and test integrations are recorded. Configurations contain references to secrets, without embedding their values. |
+| 2 | Have the platform or test harness create the empty resources defined by [IF-14](../../openspec/specs/storage/spec.md#requirement-if-14--store-compatibility-at-startup). Configure per-message TTL for membership from the start under [STR-8](../../openspec/specs/storage/spec.md#requirement-str-8--membership-key-ttl). Use the chosen replica profile. | Check stream subjects, discard policy, size and age limits, bucket histories and TTLs, Object Store, and replica health. The effective ingress body limit and the single effective duplicate window must be compatible with the target source. The implementation currently requires the ingress and stream duplicate windows to match. |
+| 3 | Run `aegis provision` with the host configuration. It checks pre-created stores and prepares stage and applicable process consumers. | `stage-ingest` exists with the expected subject and policy. Capture the full created, existing and skipped consumer list. `provision` can skip `proc-link` and `proc-ticket`, so this result alone does not permit traffic. |
+| 4 | Start the required effectors, then hosts in normal mode using the shipped v2 process definitions. For the base profile this includes the YouTrack effector. Add the Grafana, metrics, logs and alerts effectors as required by the chosen enrichment configuration. | Check effectors and hosts on their admin listeners. Check `/v1/registry` on the host for the required targets and modules. A ready host can still have blocked types. Verify `stage-ingest`, `proc-link`, `proc-ticket`, `proc-closure` and any additional consumer required by the enabled profile exist on the isolated stream and the relevant hosts are fetching. |
+| 5 | Start ingress replicas and verify readiness. Connect the sources only after the domain consumer and target checks pass. Send the first webhook from the test sender. | The clean-start evidence shows which component created each required durable, that no v1 consumer or sequence was used, and that the first hook reached the intended process. If a required consumer is absent, stop before sending traffic and investigate the native v2 bootstrap path. |
+
+The consumer checks are intentional. The current `provision` implementation reserves some consumers for takeover, while host startup has a native creation path. The release check must establish whether that path is sufficient with the shipped definitions. The migration takeover command is outside the clean-start sequence.
+
+## Integration and acceptance checks
+
+| Check | Pass criterion |
+|---|---|
+| Alertmanager admission | The effective body limit and the actual stream duplicate window fit the source's body sizes and receiver intervals. A valid hook receives `accepted` after publication. A retry at another replica uses the same message identity. |
+| YouTrack admission | The test project exposes the `Aegis ID` custom field, exact search works, and the workflow sends `issue`, `resolved` and valid integer `changed_at`. Missing or invalid timestamps yield 400 and zero JetStream publication on the release candidate. |
+| Ticket lifecycle | First firing opens one episode and creates one issue. A normal repeat uses the existing issue under the v2 aggregation rules. Resolution closes the link. A stale callback leaves newer state intact. A new firing opens a new episode. Record the effect counts and resulting KV state. |
+| Delivery and recovery | Re-run provisioning, restart a role and interrupt one replica during the controlled test. Existing v2 state and durable consumer progress remain usable. No unexpected record or external effect is created by the retry. Recovery uses a compatible v2 release and its own state. |
+| Optional enrichment | Explicitly enable one test profile after satisfying [GRL-24](../../openspec/specs/grafana-library/spec.md#requirement-grl-24--acceptance-probes-before-enabling-a-profile). Check the selected datasource, registrations, resulting context and renderer behavior against the configured mode. |
+
+Record the candidate commit, toolchain, stream and consumer inventory before opening ingress, role and registry state, and the observed states and effect counts after the test. A local YAML render covers object shape. The later clean-start rehearsal covers actual startup and delivery.

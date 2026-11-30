@@ -2,11 +2,11 @@
 
 ## 1. Objective and status
 
-Prepare Aegis v2 for a clean installation. Bring the implementation and both OpenSpec changes from the source repository into a local `v2` branch, consolidate the normative specification, remove the compatibility paths needed only for v1, and verify the resulting release locally.
+Prepare Aegis v2.0 for a clean installation. Retain the imported implementation and consolidated OpenSpec. Verify the native v2 path and correct concrete release blockers. Defer removal of v1 compatibility paths to v2.1.
 
 Prepare a separate GitHub history with exactly two commits: an audited v1 snapshot for historical reference, followed by the audited v2 snapshot. Keep the detailed working history locally.
 
-**Status: Phase 1 in progress. Y-1-1438 awaits the YouTrack state-hook contract decision. Gate V2-0 is accepted. Phase 2 requires Gate V2-1.**
+**Status: Phase 1 in progress. The v2.0 clean installation profile is drafted. Targeted contract review and Gate V2-1 are pending.**
 
 The local [v1 production plan](production-update-plan.md) is the model for checkpoints, explicit gates, and evidence. Its deployment procedures and production permissions do not carry over to this plan.
 
@@ -18,7 +18,8 @@ The local [v1 production plan](production-update-plan.md) is the model for check
 | Target working branch | `v2`, starting from local tag `v1.0.0` at `7200f3d` |
 | Input repository | `/Users/akulikov/cbridge.alerts/aegis/aegis.new`, immutable input |
 | Import range | `5617672..886bd6c`, as recorded during the earlier read-only review. `886bd6c` includes `772d56b` and `54556fd`. Reconfirm at import time. |
-| Installation model | Fresh v2 streams, buckets, and consumers. No imported v1 data, shared v1/v2 state, or v1 consumer takeover. |
+| v2.0 installation model | [Clean installation profile](docs/v2/clean-install.md) with fresh v2 streams, buckets and consumers. No imported v1 data, shared state, consumer takeover or mandatory v1 replay. |
+| v2.1 legacy removal | Remove compatibility paths only after identifying v2 callers and reviewing public contracts. Candidates include the v1 launch path, migration-only commands and legacy KV readers. Ordered DSL and shared recovery are evaluated separately. |
 | Integrations | Alertmanager, YouTrack, and Grafana remain in scope for v2. Confirm their public contract and test settings during Phases 1–2. |
 | Verification | Go and Python run in Docker. Test external services with local doubles or separately approved isolated test systems. Use a clean, disposable JetStream and an isolated Kubernetes target if needed. |
 | Documentation | English primary, with Russian companion material where useful. The v2 specification and public installation guide stand on their own. |
@@ -63,7 +64,7 @@ Local evidence directory: `/tmp/aegis-v2-baseline.AFaIzF`.
 
 ## 4. Phase 1 — normative specification for clean v2
 
-Use adjacent specifications and tests as evidence. Preserve stable IDs. A withdrawn or retired ID remains reserved. Keep a concise disposition table with ID, baseline, enrichment delta, architecture delta, final fate, and compatibility impact. Mark intentional changes from the imported implementation so Phase 2 has concrete acceptance criteria.
+Use the existing OpenSpec and runbook as the basis for the clean profile. Preserve stable IDs and reserve retired IDs. Reconcile only disputes that affect the v2.0 install or supported behavior. The completed import and ID ledger remain the baseline. The remaining broad reconciliation rows document earlier scope and are deferred unless the v2.0 release depends on them.
 
 | Substep | Deliverable | Check before the checkpoint commit |
 |---|---|---|
@@ -71,27 +72,25 @@ Use adjacent specifications and tests as evidence. Preserve stable IDs. A withdr
 | Y-1-1423 · Enrichment — complete | Applied `add-alert-enrichment` to the normative tree first. | Checked all 172 operations against the imported baseline. Verified 274 unique IDs and 466 scenarios across 15 capabilities. |
 | Y-1-1424 · Architecture — complete | Applied `add-aegis-v2` over enrichment. The [ID ledger](docs/v2/spec-id-ledger.md) records overlap with the original baseline and enrichment-only additions. | Verified all 336 operations and the resulting 471 unique IDs and 894 scenarios across 25 capabilities. Clean-install reconciliation and reference checks follow in the next checkpoints. |
 | Y-1-1438 · Ingress and bus — decision pending | Reconcile webhook, response, envelope, deduplication and delivery rules. `ING-4`, `RV-22`, `CLM-12` and the current parser deliberately accept YouTrack state callbacks without `changed_at`. The recommended clean-v2 contract requires a valid integer `changed_at` and returns HTTP 400 without publication if it is absent or invalid. This requires configuring the external workflow before connecting it to v2. | After the owner decision, trace HTTP acceptance, publication and closure state ordering. Match every changed outcome with a scenario, including duplicate and rejected input. |
-| Y-1-1439 · Runtime and roles | Reconcile ordered procedures, CEL, role startup and shutdown, process transitions, effects, scheduler and outbox. Decide which ordered primitives remain in actual v2 use. Review `PRC-15` and related rules. | Verify requirement references against real v2 entry points. List callers and tests for any proposed retirement. |
-| Y-1-1440 · Linking and ticketing | Reconcile v2 link, episode, membership, index, ticket and closure contracts. Resolve `YT-9` against `TKM-7` and identify any fields retained solely for v1. | Walk first firing, repeat, attach, relink, closure and stale callback against the revised contracts. Give each intentional format change a test expectation. |
-| Y-1-1441 · Storage and lifecycle | Reconcile remaining inherited storage, retry, readiness, configuration and operational rules. Distinguish v2 data retention from one-time v1 cleanup. | Validate key ownership, TTL, replicas, failure handling and role prerequisites against the normative resource inventory. All 40 unchanged-by-delta IDs now have an approved or pending disposition. |
-| Y-1-1426 · Clean-install contract | Replace mandatory migration, takeover, shared-state rollback and differential replay with standalone installation, first boot, local v2 acceptance and recovery. | Trace install from empty storage to ready roles. Every prerequisite can be satisfied without v1 data or consumers. Preserve duplicate, stale and recovery scenarios as v2 requirements. |
-| Y-1-1427 · Consolidation | Make `openspec/specs/` the only active normative tree. Retain proposal history in the local working history as needed. Update traceability and prepare the exact Phase 2 removal and retention list. | Check ID uniqueness, retired-ID reservation, broken links and unresolved conflicts. Each live requirement maps to code and a test or a named Phase 2 item. Record tooling used. |
+| Y-1-1439 · Runtime and roles — legacy review deferred to v2.1 | Reconcile ordered procedures, CEL, role startup and shutdown, process transitions, effects, scheduler and outbox. Decide which ordered primitives remain in actual v2 use. Review `PRC-15` and related rules. | Verify requirement references against real v2 entry points. List callers and tests for any proposed retirement. |
+| Y-1-1440 · Linking and ticketing — review release blockers only | Reconcile v2 link, episode, membership, index, ticket and closure contracts. Resolve `YT-9` against `TKM-7` and identify any fields retained solely for v1. | Walk first firing, repeat, attach, relink, closure and stale callback against the revised contracts. Give each intentional format change a test expectation. |
+| Y-1-1441 · Storage and lifecycle — review release blockers only | Reconcile remaining inherited storage, retry, readiness, configuration and operational rules. Distinguish v2 data retention from one-time v1 cleanup. | Validate key ownership, TTL, replicas, failure handling and role prerequisites against the normative resource inventory. All 40 unchanged-by-delta IDs now have an approved or pending disposition. |
+| Y-1-1504 · Clean-install profile — complete | Added [the v2.0 clean installation profile](docs/v2/clean-install.md). Its bootstrap starts with empty stores, makes consumer and target readiness explicit, and scopes `MIG-*` to installations that choose migration. | Checked the documented sequence against the existing runbook, `IF-14`/`STR-8`, the provision skip behavior and the host's durable-creation path. Live runtime evidence belongs to Y-2-1506. |
+| Y-1-1505 · Targeted specification review | Complete the owner-approved strict state callback contract. Review the duplicate-window discrepancy and `EFC-10`/`EFC-18` outcome conflict separately. | Verify each changed requirement against a concrete expected outcome and test. Track other audit findings without rewriting unrelated capabilities. |
+| Y-1-1427 · Publication boundaries | Clarify the maintained v2 OpenSpec, the applicability of the clean profile and the historical role of the proposals. Record the v2.0 blockers and tests. | Check current links, applicable requirements and remaining gaps. Broad legacy disposition is deferred to v2.1. |
 
 ### Gate V2-1 — clean v2 contract accepted
 
-**Pending.** The owner accepts the consolidated contract and approves the list of compatibility paths to remove, including any changes observable to integrators or operators. Phase 2 begins after that decision and an explicit execution command.
+**Pending.** The owner accepts the v2.0 clean profile and the targeted contract decisions. Phase 2 begins after acceptance and an explicit execution command. A legacy-removal list is not required for this gate.
 
 ## 5. Phase 2 — implementation and operation of clean v2
 
-Each row is a separate checkpoint. Keep runtime recovery and the test harness separate from migration code. If a candidate removal still has a v2 caller, report the caller and resolve its contract before removal.
+Each row is a separate checkpoint. Verify the fresh-start path before changing bootstrap code. Keep the migration helpers, ordered runtime and legacy readers in place for v2.0.
 
 | Substep | Deliverable | Check before the checkpoint commit |
 |---|---|---|
-| Y-2-1442 · CLI baseline | Lock down the v2 role and admin command surface in tests. Classify legacy default launch and migration commands separately from v2 provision, validation and diagnostics. | Run the CLI tests in Docker. The classification agrees with the Gate V2-1 disposition list. |
-| Y-2-1428 · Entry point and takeover | Remove approved legacy launch paths and commands used only for v1 takeover, shared-state migration or v1 cleanup. Adjust associated tests. | Build the binary. Exercise supported CLI entry points, startup errors and provisioning. Search for orphaned commands and references. |
-| Y-2-1443 · Durable consumers | Remove v1 consumer-seeding and ack-floor dependencies. Keep provisioning and any native v2 restart or recovery paths. | Start against empty JetStream. Verify first creation, repeat provision, compatible reuse after restart, and consumer delivery on more than one host. |
-| Y-2-1429 · Ticket index | Apply the approved v2 index schema. Remove the read fallback and compatibility-only fields identified at Gate V2-1. | Run focused attach, multi-link relink, duplicate delivery and stale-callback tests. |
-| Y-2-1444 · Links and membership | Apply the agreed native v2 formats and remove obsolete v1 readers. Preserve v2 retention, compaction and consistency guarantees. | Run schema, TTL, reopen, stale event, CAS and redelivery tests. Check store snapshots for the agreed fields and key families. |
+| Y-2-1506 · Fresh bootstrap rehearsal | Start the shipped v2 definitions on empty JetStream and inspect stores, durables and registry before the first webhook. Change bootstrap only if the native path is insufficient. | Verify `stage-ingest`, `proc-link`, `proc-ticket`, `proc-closure` and the enabled profile's targets. Document repeat provision and compatible reuse after restart. |
+| Y-2-1507 · Targeted v2.0 fixes and acceptance | Implement only approved changes needed by the clean profile and external contract. Run the v2 acceptance flow. | Focused tests after each fix. The full workflow and replica failure checks remain required at Gate V2-2. |
 | Y-2-1445 · Hook integrations | Implement the approved Alertmanager and YouTrack contracts. Fix or remove any transitional hook parser as agreed. Validate credentials via safe fixtures. | Run HTTP and security-boundary tests for auth, method and route handling, deduplication, callback ordering and invalid input. |
 | Y-2-1430 · Install and enrichment | Provide portable deployment manifests, non-secret examples and install instructions. Make enrichment activation explicit. Document role startup, Grafana datasources and required external-service settings. | Render the complete install bundle. Check config validity and start all applicable roles against empty local resources with test services. |
 | Y-2-1446 · Native v2 acceptance suite | Replace the required v1/v2 replay comparator with assertions over a v2-only corpus. Keep replay or diagnostics only where the approved v2 contract needs them. | Assert exact outcomes for duplicates, failures, final states and recorded effects. Show that the suite starts from empty NATS and does not require a v1 binary. |
@@ -123,19 +122,23 @@ Prepare the publication snapshots from the tagged v1 and the accepted v2 candida
 
 **Pending.** The owner reviews and accepts both audited trees, the public diff and the two-commit history. Completion of this plan means the local publication candidate is ready. The owner authorizes publication separately.
 
-## 7. Checkpoint and recovery rules
+## 7. Deferred v2.1 legacy work
+
+The earlier legacy-removal work (`Y-2-1442`, `Y-2-1428`, `Y-2-1443`, `Y-2-1429`, `Y-2-1444`) is tracked for v2.1. Inventory callers and compatibility-only contracts first. Then scope separate changes for the legacy CLI, migration and takeover, and legacy KV reads or fields. Retain native v2 durable delivery, installation, storage and recovery throughout. If a candidate removal breaks a supported v2.0 interface, review the release version before implementation.
+
+## 8. Checkpoint and recovery rules
 
 - Record the working commit and the last passed gate before each stage. Use local checkpoints to isolate failures and compare the precise before/after change set. Keep backups and the existing v1 tag intact.
 - Reproduce a failing check before amending its acceptance criteria. Separate harness fixes from implementation changes. Rerun the affected tests after the fix and broad checks at the next gate.
 - Stop publication preparation on an unresolved disclosure. Fix the earliest public tree that contains the material, regenerate both public commit IDs as needed, and repeat the audit.
 
-## 8. Execution evidence
+## 9. Execution evidence
 
 For each completed substep, retain the substep ID, source and target refs where relevant, command or test name, environment and toolchain, result, evidence path, known limits, and owner decision where applicable. Record the checkpoint commit in the next progress entry or gate summary. This avoids embedding a commit's own hash in the contents used to compute it.
 
 Use Git-tracked summaries for decisions and reproducible checks. Raw logs, renders and external responses stay in the approved local evidence location. The public snapshots carry only reviewed artifacts.
 
-## 9. Progress log
+## 10. Progress log
 
 | Date | Step | Result | Next action |
 |---|---|---|---|
@@ -148,3 +151,4 @@ Use Git-tracked summaries for decisions and reproducible checks. Raw logs, rende
 | 2026-11-30 | Y-1-1423 | Applied 146 additions and 26 modifications. Verified requirement and scenario text against the input and confirmed that reserved IDs were not reused. | Apply the architecture delta under Y-1-1424. |
 | 2026-11-30 | Y-1-1424 | Applied 214 additions, 105 modifications, and 17 removals over enrichment. Verified all active requirement and scenario blocks against the sequential inputs. | Reconcile ingress and event bus rules under Y-1-1438. |
 | 2026-11-30 | Y-1-1438 | Found explicit legacy state-hook compatibility in the merged requirements and corresponding Go tests. Changing it affects external producers independently of KV migration. | Await owner decision on mandatory `changed_at` before revising the normative contract. |
+| 2026-11-30 | Y-1-1504 | Owner scoped v2.0 to clean installation and deferred legacy removal to v2.1. Added the clean profile and checked the bootstrap sequence against the runbook and code. | Finish the targeted specification review (Y-1-1505). Rehearse from empty stores later under Y-2-1506. |

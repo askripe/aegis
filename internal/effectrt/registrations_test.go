@@ -10,11 +10,8 @@ import (
 	"github.com/askripe/aegis/internal/grafanalib"
 )
 
-// The registrations member of EFC-15 in the form of the owner's answer E-50
-// to F-1009 (amendment P-69): a list of {target, entries}, entries a CEL
-// expression over settings and, for a type that declares import, imports,
-// returning a map from local id to entry; the loader evaluates it once the
-// settings are validated and prefixes every id with the process type.
+// These cases exercise EFC-15 registrations. Entries are evaluated once validated settings and
+// any imported inputs are available; the loader prefixes local IDs with the process type.
 
 func probeRegistrationsYAML(member string) string {
 	text := strings.Replace(rootYAML("  start: '{\"state\":\"idle\"}'"), "name: enrich", "name: probe", 1)
@@ -189,11 +186,8 @@ func shippedVariables(t *testing.T) string {
 	return string(raw)
 }
 
-// expectedEnrichEntries is the oracle of the removed Go builder: every
-// effective query item of every profile, base and repeat lists, under
-// <profile>.<item id> with the expanded template, split by query kind. The
-// enrich definition declares both targets (owner answer E-66 to F-1031,
-// option (b)), so a kind without items is an empty map.
+// expectedEnrichEntries derives the expected EFC-15 entries for effective query items in base and
+// repeat profiles. It partitions entries by target; a target with no items returns an empty map.
 func expectedEnrichEntries(t *testing.T, settings string, opts grafanalib.LoadOptions) map[string]map[string]any {
 	t.Helper()
 	document := loadYAMLMap(t, []byte(settings))

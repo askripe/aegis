@@ -13,15 +13,9 @@ import (
 	"github.com/askripe/aegis/internal/testnats"
 )
 
-// TestF1061RegistrationOfANewRevisionWithoutRestart runs the production wiring
-// of the metrics and logs effectors (wireTemplateRegistrations: the
-// registration manager over the catalog, the template validator with the
-// record's settings revision and the template registry) over a live
-// JetStream catalog. Owner answer E-71 to F-1061 (option b): a host of a new
-// settings revision that gives an additional datasource another uid is
-// accepted by the running effector, without a restart, and queries of the
-// type then use the new uid; a record that gives one alias two uids within a
-// revision is rejected with the path of the entry.
+// TestF1061RegistrationOfANewRevisionWithoutRestart exercises EFC-15 and PRIM-24. An additional
+// datasource can change UID in a new revision without restarting the effector; conflicting UIDs
+// within a revision are rejected.
 func TestF1061RegistrationOfANewRevisionWithoutRestart(t *testing.T) {
 	server := testnats.Start(t)
 	cfg := roleTestConfig(t, server.URL(), t.TempDir())

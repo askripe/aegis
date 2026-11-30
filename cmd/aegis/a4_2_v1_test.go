@@ -417,11 +417,8 @@ func TestF1070EffectorStopFinishesInFlightAttempt(t *testing.T) {
 	}
 }
 
-// TestF1077EffectorFirstPullTimeoutFailsStart proves owner answer E-49 to
-// F-997 (F-1077): an effector consumer whose first pull is not parked within
-// the deadline makes startConsumer fail with "effector consumer did not park
-// its first pull" - here the fetch gate stays closed because the role has not
-// registered - and that start error makes the process exit 1.
+// TestF1077EffectorFirstPullTimeoutFailsStart checks the EFC-16 startup boundary: when the
+// consumer cannot park the first pull, startup fails and the role exits with status 1.
 func TestF1077EffectorFirstPullTimeoutFailsStart(t *testing.T) {
 	previous := effectorFirstPullTimeout
 	effectorFirstPullTimeout = 300 * time.Millisecond

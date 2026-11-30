@@ -31,10 +31,8 @@ type RegistrationStatus struct {
 // EntryValidator applies the target's own documented registration grammar.
 type EntryValidator func(fullID string, entry json.RawMessage) (path string, err error)
 
-// RevisionEntryValidator is an EntryValidator that also learns the settings
-// revision of the record the entry belongs to (owner answer E-71 to F-1061,
-// option b: the uid of an additional datasource is kept per process type and
-// settings revision).
+// RevisionEntryValidator receives the registration record's settings revision so the target can
+// validate and serve entries by revision (EFC-15, PRIM-24).
 type RevisionEntryValidator func(settingsRevision, fullID string, entry json.RawMessage) (path string, err error)
 
 // BuildRegistration prefixes local ids after settings expansion and validation.

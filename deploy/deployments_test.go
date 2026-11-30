@@ -563,11 +563,8 @@ func TestPodReferencesAreUniqueAndMounted(t *testing.T) {
 			if drainSeconds > 0 && grace < drainSeconds+5 {
 				t.Errorf("termination grace %ds does not cover drain %ds plus listener shutdown margin", grace, drainSeconds)
 			}
-			// EFC-16 as amended by P-155 (owner answer E-73 (a') to blocker
-			// F-1125): an effector-only process drains 25 s, then gives the
-			// cancelled attempts up to 10 s and the deregistration up to
-			// another 10 s, and the trace flush takes up to 5 s (D-134); the
-			// pod grace covers the sum.
+			// EFC-16 and IF-21 divide shutdown into drain, attempt settlement and deregistration. The pod
+			// grace covers those steps and the trace flush.
 			if strings.HasPrefix(expected.configRole, "effector-") && !expected.shadowOnly {
 				const effectorStopBudget = 25 + 10 + 10 + 5
 				if grace < effectorStopBudget {

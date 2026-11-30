@@ -32,9 +32,8 @@ import (
 
 const efc15Version = "1.0.0"
 
-// efc15RegistrationsMember returns the registrations member of the shipped
-// enrich definition verbatim: the generated CEL entries expressions over
-// settings and imports (owner answer E-50, F-1009).
+// efc15RegistrationsMember returns the shipped EFC-15 registration declarations, including their
+// CEL entries expressions over settings and imports.
 func efc15RegistrationsMember(t *testing.T) string {
 	t.Helper()
 	shipped := readShipped(t, "../../procedures/processes/enrich.yaml")
@@ -324,10 +323,8 @@ func TestWFEFC15StartupRegistrationGate(t *testing.T) {
 		}
 	})
 
-	// F-1031, owner answer E-66 (option (b), P-126): the shipped enrich
-	// definition declares metrics and logs; the shipped settings have no
-	// logs_range item, so the logs entries are empty: reg.logs.enrich is not
-	// written and the start does not wait for a logs effector.
+	// An empty logs registration under EFC-15 contributes no catalog record or readiness gate.
+	// Metrics entries still participate in registration.
 	t.Run("an empty logs target is neither written nor waited for", func(t *testing.T) {
 		logs := &lockedBuffer{}
 		options, loaded, conn := newHarness(t, shipped, logs)

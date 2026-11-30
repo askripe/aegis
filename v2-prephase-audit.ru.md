@@ -1,6 +1,6 @@
 # Aegis v2 — журнал аудита OpenSpec
 
-**Состояние.** Префаза 3 принята. Идёт Y-4-1676, обработан outbox.
+**Состояние.** Префаза 3 принята. Идёт Y-4-1676, обработан effector-contract.
 
 Срез для проверки — `243087a94bb497676a4d15c6a3b1da48c2d26ab0`. Справочная реализация и предыдущие тестовые срезы зафиксированы в [плане префаз](v2-prephase-plan.ru.md). Перечни ID ниже сняты из Git на базовом срезе. Ссылки на файлы ведут к текущей рабочей копии.
 
@@ -752,3 +752,4 @@ GAP-1–GAP-6 сохранены. Новые GAP-7–GAP-10 описывают �
 | effect-runtime | 9 блоков комментариев в 6 файлах | Привязаны CEL loader, метаданные keyed calls и журнал EFR-29; поведение GAP-3 не менялось. [effect-runtime](openspec/specs/effect-runtime/spec.md) |
 | effect-scheduler | 3 блоков комментариев в 3 файлах | Привязаны bridge для group writes и проверка identity доменного таймера. [effect-scheduler](openspec/specs/effect-scheduler/spec.md) |
 | outbox | 2 блоков комментариев в 1 файлах | В тестовых helpers закреплены действующие стадии ordered KV outbox. [outbox](openspec/specs/outbox/spec.md) |
+| effector-contract | 14 блоков комментариев в 11 файлах | Уточнены указатели к регистрации, пустым таблицам, первой выборке и settlement. [effector-contract](openspec/specs/effector-contract/spec.md) |

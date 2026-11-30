@@ -363,14 +363,9 @@ func convertPrimitiveError(failure *primitive.Error) *effector.Error {
 	}
 }
 
-// wireTemplateRegistrations connects the registration manager of the metrics
-// or logs effector to its template registry: entries are validated with the
-// settings revision of their record, and the registry keeps the template
-// entries and the uids of additional datasources per process type and
-// settings revision, accepting, rejecting and forgetting a revision as the
-// manager does (EFC-15; owner answer E-71 to F-1061, option b, for the uids;
-// owner answer E-79 to blockers F-1157 and F-1221, option (a) of D-240 and of
-// D-245, P-160, P-161, for the entries).
+// wireTemplateRegistrations connects the metrics or logs catalog watcher to the template
+// registry. EFC-15 and PRIM-24 govern validation by process type and revision, acceptance,
+// rejection and removal.
 func wireTemplateRegistrations(registrations *effector.RegistrationManager, templates *primitive.TemplateRegistry) {
 	registrations.RevisionValidator = templateRegistrationValidator(templates)
 	registrations.Applied = func(processType, settingsRevision string, accepted bool) {

@@ -13,18 +13,9 @@ import (
 	"github.com/askripe/aegis/internal/testnats"
 )
 
-// TestEFC15TemplateRevisionsThroughTheProductionWiring runs the production
-// wiring of the metrics and logs effectors (wireTemplateRegistrations over a
-// live JetStream catalog) and builds queries through the TemplateRegistry
-// the binary queries with. EFC-15: the accepted entries of every retained
-// settings revision stay servable; a template edit under a new revision is
-// accepted without an effector restart and the type's current revision
-// serves (owner answer E-79 to blocker F-1157, option (a) of D-240, F-1158);
-// an id only an older retained revision holds still builds (F-1163); a record
-// written again under the same settings revision with an edited entry and
-// without another one is accepted and replaces that revision's entries (owner
-// answer E-79 to blocker F-1221, option (a) of D-245, F-1222); after a same-revision rejection the rejected revision's
-// entries no longer build (F-1160, F-1163).
+// TestEFC15TemplateRevisionsThroughTheProductionWiring checks EFC-15 and PRIM-24 through the
+// production catalog watcher. New revisions are served without restart, retained revisions remain
+// usable, same-revision replacement removes omitted entries, and rejection removes that revision.
 func TestEFC15TemplateRevisionsThroughTheProductionWiring(t *testing.T) {
 	server := testnats.Start(t)
 	cfg := roleTestConfig(t, server.URL(), t.TempDir())
@@ -116,10 +107,8 @@ func TestEFC15TemplateRevisionsThroughTheProductionWiring(t *testing.T) {
 		t.Fatalf("the entry of the retained s1 must keep building: %q", query)
 	}
 
-	// The same revision s2 written again with another text for pilot.q and
-	// without pilot.new is accepted and replaces the entries of s2: the new
-	// text builds and pilot.new, which only s2 held, no longer builds
-	// (owner answer E-79, option (a) of D-245, F-1222).
+	// Under EFC-15, accepting another record of the same revision replaces its entire table. This
+	// verifies changed text and removal of the omitted entry.
 	write("s2", map[string]string{"pilot.q": "t3{ {{selector}} }"})
 	eventually("the rewritten s2 serves its new text", func() bool {
 		query, failure := templates.Build("enrich.pilot.q", "metrics.query", "vm", map[string]string{"job": "x"}, nil)

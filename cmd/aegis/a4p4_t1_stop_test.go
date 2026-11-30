@@ -11,12 +11,8 @@ import (
 	"github.com/askripe/aegis/internal/effector"
 )
 
-// TestF1126ProcessWaitsForTheEffectorSettlement proves EFC-16 on the real
-// roleProcess (F-1126, P-155, owner answer E-73 to blocker F-1125, D-227): an attempt
-// that ignores cancellation past the process drain is still negatively
-// acknowledged (redelivered at once) and the effector's registry key is gone
-// before the process runs its closers and before Run returns. Durations are
-// scaled down: a 300 ms drain stands for the 25 s default.
+// TestF1126ProcessWaitsForTheEffectorSettlement checks EFC-16 and IF-21. After drain expiry the
+// attempt is negatively acknowledged and the registry key is removed before process closers run.
 func TestF1126ProcessWaitsForTheEffectorSettlement(t *testing.T) {
 	started := make(chan struct{}, 1)
 	var settled atomic.Bool

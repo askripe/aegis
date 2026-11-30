@@ -927,9 +927,8 @@ func (r *effectorRole) attemptTimeout() time.Duration {
 	return longest
 }
 
-// effectorFirstPullTimeout bounds the wait for an effector consumer to park
-// its first pull at start; past it the start fails and the process exits 1
-// (owner answer E-49 to F-997). A test may shorten it (F-1077).
+// effectorFirstPullTimeout bounds the first pull at effector startup. Missing the bound fails
+// startup under EFC-16 and IF-21.
 var effectorFirstPullTimeout = 5 * time.Second
 
 func waitEffectorFetch(ctx context.Context, consumer jetstream.Consumer) error {

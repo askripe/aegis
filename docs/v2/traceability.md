@@ -20,6 +20,7 @@ The `ING-4`, `RV-3`, `RV-8` and `CLM-12` timestamp rules are covered by `interna
 | GAP-6 | MIG-5, MIG-9 | This audit has local clean-install evidence. It does not confirm the v1/v2 corpus comparison with three ingress replicas or the production run after cutover. These are migration evidence gaps. |
 | GAP-7 | ING-10, CMD-16, CMD-17, CMD-18, CLM-16 | The state subject is the notification input of the closure process. The close and relink command groups can change links before producing a conditional state notification. ING-10 calls that subject the sole input path for closing a link, which also appears to cover the direct group path. The specification needs to reconcile the scopes. |
 | GAP-8 | CLM-14, IF-15, MIG-7 | CLM-14 says that before MIG-7 the native closure type runs only as migration configures it. The clean profile starts proc-closure on an empty installation without MIG-7. The legacy coexistence condition needs an explicit migration-only scope. |
+| GAP-9 | RCN-6, RCN-7, REG-14 | RCN-6 requires an Object Store report for every run. When the initial objects.put fails definitively or reaches its reporting budget, the reconcile process can publish the audit event, report a sink failure and end without a stored report or repairs. The reporting guarantee needs an explicit failure boundary. |
 
 ## Imported evidence
 

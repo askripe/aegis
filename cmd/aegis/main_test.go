@@ -532,14 +532,9 @@ func scenarioLinking(t *testing.T) string {
 	return c.out.String()
 }
 
-// scenarioTicket runs the binary with youtrack.base_url pointed at the fake
-// YouTrack server of internal/testyt: a firing alert of a fresh alertname runs
-// the creation branch and writes "ticket created", the same alert again runs
-// the comment branch and writes "comment added", and a link in another state
-// writes "ticket skipped", so the table check covers all ticketing outcomes.
-// See openspec/specs/ticketing/spec.md, YT-11 and YT-19.
-// The planted link and the published aegis.link event go through a
-// second connection of the test, as the store-mismatch scenario does.
+// scenarioTicket exercises the legacy ordered procedure with the test YouTrack server. It
+// observes creation, repeat comment and skip outcomes. PRC-15 and PRC-20 describe the ordered
+// YouTrack steps and logs; TKM-13 describes the native outcomes.
 func scenarioTicket(t *testing.T) string {
 	s := testnats.Start(t)
 	yt := testyt.Start(t)
@@ -565,11 +560,9 @@ procedures:
 	c := startChild(t, childOpts{config: cfg})
 	addr := c.listenAddr()
 
-	// A firing alert of a fresh alertname: linking opens the link and
-	// publishes aegis.link; the ticket handler resolves, creates, indexes and
-	// writes the ticket id into the link, and writes ticket created. The
-	// webhook body carries every field needed to build issue and comment text.
-	// See openspec/specs/ticketing/spec.md, YT-7, YT-8, YT-9 and YT-10.
+	// This exercises issue creation through the legacy ordered flow (PRC-15). YT-8 is historical and
+	// builds text from the webhook. Native v2 describes the same text format using the link event in
+	// YT-20.
 	firing := `{"externalURL":"http://alertmanager-bc23.invalid:9093","alerts":[{"status":"firing","fingerprint":"9d2e5b1a4c7f8306","labels":{"alertname":"TK1"},"startsAt":"2026-11-08T08:04:38.131039403Z"}]}`
 	if st, b, err := post(addr, "/v1/alertmanager", firing, nil); err != nil || st != 200 {
 		t.Fatalf("firing webhook: %d %q %v, want 200", st, b, err)

@@ -7,12 +7,8 @@ import (
 	"github.com/askripe/aegis/internal/effectrt"
 )
 
-// TestF1060EveryEntryIntoOpenArmsStatePoll pins the invariant the closing path
-// of ticket.yaml relies on under the owner answer E-69 to blocker F-1059
-// (option (a) of D-212, P-138: cancel_timers names only timers armed in this
-// record): every transition into state open arms state_poll, and the runtime
-// keeps a fired or cancelled timer in the record, so cancel_timers
-// ["state_poll"] in state open always names a timer armed in this record.
+// TestF1060EveryEntryIntoOpenArmsStatePoll checks RV-19 and TKM-5: every entry into open arms
+// state_poll, so closing can cancel the timer it owns under SCH-5.
 func TestF1060EveryEntryIntoOpenArmsStatePoll(t *testing.T) {
 	for _, test := range []struct {
 		name  string

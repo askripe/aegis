@@ -57,10 +57,9 @@ func ticketTestComment(status string) string {
 	return "Alertmanager: " + status + "  " + ticketTestName + "  since " + ticketTestStartsAt
 }
 
-// TestCoreTicket verifies the complete create-then-comment ticket flow, ticket
-// indexing, startup readiness, and secret-safe outcome logs.
-// See openspec/specs/ticketing/spec.md, YT-1, YT-4, YT-5, YT-7, YT-8, YT-9, YT-11 and YT-19.
-// See openspec/specs/process-lifecycle/spec.md, IF-15 and IF-20.
+// TestCoreTicket verifies legacy ordered create followed by comment, including index updates and
+// logs. PRC-15, PRC-17 and PRC-20 govern the ordered execution path; TKM-2 and TKM-13 describe
+// the native contracts.
 func TestCoreTicket(t *testing.T) {
 	s := testnats.Start(t)
 	yt := testyt.Start(t)
@@ -178,10 +177,9 @@ func TestCoreTicket(t *testing.T) {
 	})
 	jsonEqualStr(t, indexKey+" value", value(t, reader, indexKey), fmt.Sprintf(`{"link":%q}`, linkKey))
 
-	// The fake YouTrack recorded one resolve and one create: method POST, path
-	// /api/issues?fields=idReadable, a Bearer Authorization header, and the
-	// exact required summary and description.
-	// See openspec/specs/ticketing/spec.md, YT-7, YT-8 and YT-18.
+	// The fake YouTrack receives the project lookup and issue creation of the legacy ordered flow
+	// (PRC-15). The test checks the exact request, including the historical YT-8 description. Native
+	// ticket descriptions use YT-20.
 	if n := len(yt.RequestsOf("/api/admin/projects/SRE?fields=id")); n != 1 {
 		t.Fatalf("%d resolve requests, want 1", n)
 	}

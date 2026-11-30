@@ -815,11 +815,8 @@ func TestTKM_9_Snooze(t *testing.T) {
 		}
 	})
 	t.Run("Until forms of the snooze signal", func(t *testing.T) {
-		// TKM-9 as amended by the owner's answer E-35 (F-282 option (c),
-		// amendment P-43): until is epoch milliseconds; a positive integer
-		// sets data.snooze_until, 0 or null clears it (note snooze_cleared),
-		// any other value leaves the record unchanged with outcome ticket
-		// skipped and note bad_until.
+		// TKM-9 interprets until as epoch milliseconds: a positive integer sets snooze_until, zero or
+		// null clears it, and an invalid value leaves it unchanged.
 		set := time.Date(2026, 11, 22, 12, 0, 0, 0, time.UTC).UnixMilli()
 		r := newTicketRig(t)
 		openExisting(t, r, "SRE-12")

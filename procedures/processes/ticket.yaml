@@ -14,8 +14,8 @@ signals:
     key: 'event.data.link.substring(5) + ":" + event.data.episode'
   - subject: aegis.ticket.closed
     key: 'event.data.link.substring(5) + ":" + event.data.episode'
-# The synthetic hook publication of RV-19 is declared here (D-27): it
-# authorizes publishing, never subscribing.
+# RV-19 declares this subject for synthetic poll resolution publication. Subscriptions are
+# declared separately under EFR-2.
 publishes: [aegis.in.youtrack.state]
 # The state poll branch is work not caused by a hook (OBS-3, RV-19): its timer
 # firing starts its own root trace.

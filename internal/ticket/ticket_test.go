@@ -115,8 +115,9 @@ func seedLink(e *env, value string) {
 	e.data.seed(linkKey(N1), []byte(value))
 }
 
-// TestTicketCreate verifies the complete new-ticket transition and outcome record.
-// See openspec/specs/ticketing/spec.md, YT-2, YT-4, YT-5, YT-6, YT-7, YT-8, YT-11, YT-16 and YT-19.
+// TestTicketCreate verifies the legacy ordered ticket creation path. PRC-15 and PRC-20 cover the
+// YouTrack step and logs; the historical YT-8 describes the stored-notification description
+// input. Native v2 uses YT-20.
 func TestTicketFirstEvent(t *testing.T) {
 	e := newEnv(t)
 	seedRecord(e, alertPlain("firing", N1))
@@ -162,8 +163,8 @@ func TestTicketFirstEvent(t *testing.T) {
 	}
 }
 
-// TestTicketComment verifies the existing-ticket comment branch and outcome record.
-// See openspec/specs/ticketing/spec.md, YT-2, YT-9, YT-11 and YT-19.
+// TestTicketComment verifies the existing-ticket comment and its log in the legacy runner
+// (PRC-15, PRC-20).
 func TestTicketComment(t *testing.T) {
 	for _, status := range []string{"firing", "resolved"} {
 		t.Run(status, func(t *testing.T) {
@@ -198,8 +199,8 @@ func TestTicketComment(t *testing.T) {
 	}
 }
 
-// TestTicketSkip verifies non-actionable ticket states and their outcome records.
-// See openspec/specs/ticketing/spec.md, YT-2, YT-11 and YT-19.
+// TestTicketSkip verifies the legacy ordered procedure's no-op branches and outcome logs (PRC-11,
+// PRC-20).
 func TestTicketSkipped(t *testing.T) {
 	cases := []struct {
 		name  string
@@ -1052,8 +1053,8 @@ func TestTicketStop(t *testing.T) {
 	})
 }
 
-// TestTicketTexts verifies exact summary, description, comment, and required-field rules.
-// See openspec/specs/ticketing/spec.md, YT-7, YT-8, YT-9 and YT-10.
+// TestTicketTexts checks the historical YT-8 description and the legacy branch-specific inputs
+// used by the ordered YouTrack steps (PRC-15). YT-20 specifies the native description.
 func TestTicketTexts(t *testing.T) {
 	cases := []struct {
 		episode string
@@ -1202,8 +1203,8 @@ func TestTicketProjectCache(t *testing.T) {
 	}
 }
 
-// TestTicketLogLines verifies every ticketing state outcome record.
-// See openspec/specs/ticketing/spec.md, YT-11 and YT-19.
+// TestTicketLogLines checks ordered ticket procedure outcome records (PRC-20). TKM-13 applies to
+// the native process.
 func TestTicketLogLines(t *testing.T) {
 	e := newEnv(t)
 	// The label values and the annotations of the input hold the marker, and

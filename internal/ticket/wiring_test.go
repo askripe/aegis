@@ -241,8 +241,8 @@ func createdLines(lb *logBuf) []logcheck.Line {
 	return logcheck.Find(lb.String(), "ticket created")
 }
 
-// TestTicketWiringRedelivery verifies commit ordering, retry safety, and outcomes.
-// See openspec/specs/ticketing/spec.md, YT-4, YT-5, YT-11, YT-12, YT-13 and YT-19.
+// TestTicketWiringRedelivery checks the legacy ordered runner's commit, redelivery and logging
+// boundaries (PRC-10, PRC-17, PRC-20).
 func TestTicketRedelivery(t *testing.T) {
 	t.Run("index_create_lost", func(t *testing.T) {
 		c, s, yt, lb := openTicket(t)
@@ -259,9 +259,8 @@ func TestTicketRedelivery(t *testing.T) {
 		eventually(t, 30*time.Second, "the redelivery settles", func() bool {
 			return len(createdLines(lb)) == 2
 		})
-		// Two ticket created lines with one link and episode and two ticket
-		// values: the duplicate is logged without changing the committed link.
-		// See openspec/specs/ticketing/spec.md, YT-13 and YT-19.
+		// Two legacy ticket-created log records can describe one link and episode with two ticket
+		// values. The test verifies that the committed link is kept (YT-13, PRC-20).
 		lines := createdLines(lb)
 		if lines[0].String("ticket") != T1 || lines[1].String("ticket") != T2 {
 			t.Fatalf("ticket values %q and %q, want %q and %q", lines[0].String("ticket"), lines[1].String("ticket"), T1, T2)

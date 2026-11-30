@@ -355,18 +355,15 @@ func TestYT_18_RemovedYouTrackConnectionConfiguration(t *testing.T) {
 	})
 }
 
-// tkm13Outcomes are the outcome record names of TKM-13, the requirement that
-// replaced the removed YT-19 ticketing outcome records.
+// tkm13Outcomes lists the native ticket transition records under TKM-13.
 var tkm13Outcomes = map[string]bool{
 	"ticket created": true, "comment added": true, "ticket skipped": true,
 	"ticket failed": true, "retry_ignored": true, "ticket relinked": true,
 	"state polled": true, "poll failed": true, "duplicate ticket": true,
 }
 
-// TestYT_19_RemovedTicketingOutcomeRecords pins the disposition of the removed
-// YT-19: ticket transitions write TKM-13 outcome records, and neither those
-// records nor the ticket record type carry the ordered-consumer fields
-// (consumer, seq) that YT-19 demanded.
+// The test verifies TKM-13: native ticket transitions log their outcomes without the consumer and
+// sequence fields of the legacy ordered runner.
 func TestYT_19_RemovedTicketingOutcomeRecords(t *testing.T) {
 	t.Run("Transitions log TKM-13 outcomes without consumer or seq", func(t *testing.T) {
 		r := newTicketRig(t)

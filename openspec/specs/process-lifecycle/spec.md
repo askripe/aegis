@@ -143,7 +143,7 @@ Every process log record SHALL be one JSON object on one line with its required 
 
 Change (against the enrichment version): the single ten-second drain of the one core process is replaced by the role-specific drain (`ING-8`, `HST-6`, `EFC-16`); the instance's registry keys are deleted and every held lease (not only `scheduler`) is released before NATS closes.
 
-Startup failure SHALL exit 1 with final record `start failed`. A SIGTERM or SIGINT after startup SHALL run the role's drain (`ING-8`, `HST-6`, `EFC-16`), release every held lease (`scheduler`, `outbox-sweep`, `yt.<issue>`, `ytc.<h>`) by a revision-conditioned delete (`STR-2`), delete the instance's registry keys, close NATS and exit 0 with final record `stopped`. A signal during startup SHALL exit 0 with `stopped before start completed`.
+Startup failure SHALL exit 1 with final record `start failed`. A SIGTERM or SIGINT after startup SHALL run the role's drain (`ING-8`, `HST-6`, `EFC-16`), release every held lease (`scheduler`, `outbox-sweep`, `yt.<issue>`, `ytc.<h>`) by a revision-conditioned delete (`STR-2`), delete the instance's registry keys, close NATS and exit 0 with final record `stopped`. A signal during startup SHALL exit 0 with `stopped before start completed`. The process SHALL await the host's post-drain steps (`HST-6`) and the effector's bounded settlement and deregistration (`EFC-16`) before closing their NATS connections, including when the initial drain budget was exhausted.
 
 #### Scenario: Effector SIGTERM
 

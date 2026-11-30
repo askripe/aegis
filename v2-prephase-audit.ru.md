@@ -664,3 +664,4 @@
 | enrichment | Уточнены timestamp gate, defensive uncertain и отличие text-only от отключения enrichment. | Проверены ID, сценарии и новые ссылки. |
 | registry | Зафиксированы выбор retry при skew, порог размеров страницы, cursor и too_large. | Проверены ID, сценарии и новые ссылки. |
 | module-host | Уточнены timeout первого pull, отложенная активация типа и пять секунд post-drain. | Проверены ID, сценарии и новые ссылки. |
+| process-lifecycle | Описано ожидание post-drain и settlement перед закрытием NATS. | Проверены ID, сценарии и новые ссылки. |

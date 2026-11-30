@@ -658,3 +658,4 @@
 | effect-scheduler | Явно описана публикация найденного авторитетного done на ветке advisory. | Проверены ID, сценарии и новые ссылки. |
 | effector-contract | Описаны атомарная замена регистрации, startup и settlement budgets, а также отдельный финальный исход bridge. | Проверены ID, сценарии и новые ссылки. |
 | rate-limiting | Зафиксирована очистка per-delivery cache без сброса durable sequence. | Проверены ID, сценарии и новые ссылки. |
+| effector-primitives | Добавлены сценарий усечённого поиска и срок жизни таблиц query templates. | Проверены ID, сценарии и новые ссылки. |

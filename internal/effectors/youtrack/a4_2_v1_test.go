@@ -41,11 +41,8 @@ func countingPageAcquirer(count *int) context.Context {
 	})
 }
 
-// TestF1040FieldCheckPages proves the owner answer E-70 to blocker F-1039,
-// option (a) of D-202, P-140, for the YTE-19 custom-field read: $top=100 pages,
-// the field on page 2 is found with one later-page token, a list that ends on a
-// short or empty page decides "not attached", and ten full pages without the
-// field finish transient list_truncated, leaving the published gate as it was.
+// TestF1040FieldCheckPages checks YTE-19 and PRIM-14 pagination, later-page tokens and the
+// difference between absent and truncated field results.
 func TestF1040FieldCheckPages(t *testing.T) {
 	t.Run("Field on page 2", func(t *testing.T) {
 		rig := newTestRig(t)
@@ -107,11 +104,8 @@ func TestF1040FieldCheckPages(t *testing.T) {
 	})
 }
 
-// TestF1040LinkTypePages proves the owner answer E-70 to blocker F-1039, option
-// (a) of D-202, P-140, for the link type read of link_issues: the configured
-// type on page 2 is resolved with one later-page token, a short page ends the
-// list with bad_link_type, and ten full pages without it finish precondition
-// list_truncated.
+// TestF1040LinkTypePages checks YTE-11 and PRIM-14. A later page may resolve the type; only a
+// complete list supports the bad_link_type outcome.
 func TestF1040LinkTypePages(t *testing.T) {
 	t.Run("Type on page 2", func(t *testing.T) {
 		rig := newTestRig(t)
@@ -157,11 +151,7 @@ func TestF1040LinkTypePages(t *testing.T) {
 	})
 }
 
-// TestF1042OutputSchemas proves the owner answer E-70 to blocker F-1041, option
-// (c) of D-203, P-142: every YouTrack operation publishes a typed output schema
-// with properties and a required outcome, the argument schema stays the open
-// object, and a bad project still answers bad_project through the processor
-// (the YTE code, not args_schema).
+// TestF1042OutputSchemas checks the typed manifest outputs of YTE-1 under PRIM-1 and REG-3.
 func TestF1042OutputSchemas(t *testing.T) {
 	rig := newTestRig(t)
 	e := rig.effector(t)
@@ -264,12 +254,8 @@ func TestF1044WaitingInputCarriesQueueDepth(t *testing.T) {
 	}
 }
 
-// TestF1071CommentWriteTokenTakesTheTableBound proves owner answer E-56 (c')
-// at comments.go (F-1071): the comment write token's call bound is the write
-// row of the checked table. With the production row (10 s) a 500 ms wait is
-// holdable inside the 20 s attempt and nothing is reserved; with the write row
-// at 19.8 s the same wait no longer fits, so the acquire defers and reserves
-// the token.
+// TestF1071CommentWriteTokenTakesTheTableBound checks PRIM-13, YTE-12 and RLM-5. A changed write
+// budget affects whether the limiter can hold the token.
 func TestF1071CommentWriteTokenTakesTheTableBound(t *testing.T) {
 	bucket := func(t *testing.T, rig *testRig) limiter.BucketRecord {
 		t.Helper()

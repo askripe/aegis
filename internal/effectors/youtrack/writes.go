@@ -281,12 +281,8 @@ type linkType struct {
 	TargetToSource string `json:"targetToSource"`
 }
 
-// resolveLinkType finds the configured link type in GET /api/issueLinkTypes.
-// The list pages as PRIM-14 pages a YouTrack list ($top=100, $skip by 100, at
-// most ten pages, a short page ends it, one read token per later page through
-// the page acquirer); only a list read to its end answers bad_link_type, ten
-// full pages without the type finish precondition list_truncated (owner
-// answer E-70 to blocker F-1039, option (a) of D-202, P-140, F-1040).
+// resolveLinkType reads the public link-type list under YTE-11 and PRIM-14. Later pages acquire
+// read tokens, and only a fully scanned list establishes a missing type.
 func (e *Effector) resolveLinkType(ctx context.Context, name string) (linkType, *effector.Error) {
 	e.projectMu.Lock()
 	cached, ok := e.linkTypeIDs[name]

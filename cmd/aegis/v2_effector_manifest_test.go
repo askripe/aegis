@@ -206,9 +206,8 @@ func TestRegistryManifestTestEchoFieldByField(t *testing.T) {
 	requireRegistryManifestEqual(t, registryManifest(input), expected)
 }
 
-// youtrackOutputSchemaJSON pins the published output schema of every YouTrack
-// operation (PRIM-1; owner answer E-70 to blocker F-1041, option (c) of D-203,
-// P-142, F-1042).
+// youtrackOutputSchemaJSON is the manifest output schema oracle for YouTrack operations (PRIM-1,
+// REG-3, YTE-1).
 var youtrackOutputSchemaJSON = map[string]string{
 	"append_comment":   `{"additionalProperties":false,"properties":{"comment_id":{"type":"string"},"outcome":{"enum":["ok"],"type":"string"},"reused":{"type":"boolean"}},"required":["outcome","comment_id","reused"],"type":"object"}`,
 	"attach":           `{"additionalProperties":false,"properties":{"attachment_id":{"type":"string"},"name":{"type":"string"},"outcome":{"enum":["ok"],"type":"string"},"reused":{"type":"boolean"},"size":{"type":"integer"}},"required":["outcome","attachment_id","name","size","reused"],"type":"object"}`,

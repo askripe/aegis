@@ -8,13 +8,8 @@ import (
 	"github.com/askripe/aegis/internal/effectors/primitive"
 )
 
-// TestF1100LinkIssuesTruncatedLinkTypesSettles drives a link_issues command
-// through the production processor (F-1100) when the link-type list holds ten
-// full pages without the configured type (owner answer E-70 to blocker F-1039,
-// option (a) of D-202, P-140, F-1040): the first delivery publishes the final
-// failed result precondition list_truncated and terminates the delivery, with
-// no NAK and no redelivery; upstream it read the issue once and each of the ten
-// link-type pages once, and sent no link request.
+// TestF1100LinkIssuesTruncatedLinkTypesSettles checks YTE-11 and PRIM-14. A full paging budget
+// without a match yields list_truncated without a link write.
 func TestF1100LinkIssuesTruncatedLinkTypesSettles(t *testing.T) {
 	rig := newTestRig(t)
 	rig.server.Set(issuePath("ITI-1"), testAnswer(jsonBody(t, issueWithFields("ITI-1", "Open", "Normal"))))

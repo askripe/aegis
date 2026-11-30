@@ -49,8 +49,8 @@ const (
 	OutboxPending           = "aegis_outbox_pending"
 	ModuleHalted            = "aegis_module_halted"
 	MetricSeriesRefused     = "aegis_metric_series_refused_total"
-	// YouTrackDuplicateIssues counts create_issue results with non-empty
-	// duplicates (YTE-14), labelled target and op (owner answer E-56 to F-642).
+	// YouTrackDuplicateIssues counts create_issue results with non-empty duplicates under YTE-14,
+	// labelled by target and operation.
 	YouTrackDuplicateIssues = "aegis_youtrack_duplicate_issues_total"
 )
 

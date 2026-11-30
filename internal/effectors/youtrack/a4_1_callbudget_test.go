@@ -32,11 +32,8 @@ func shortRowTable(kind string, bound time.Duration) func(target, op string, loc
 	}
 }
 
-// TestF668YouTrackCallsTakeTheCheckedTable proves owner answer E-56 to F-668,
-// option c': every YouTrack upstream call takes its bound from the table that
-// New checks at start, not from a literal at the call site. A row shortened to
-// 150 ms makes a call of that kind against a server that answers after 3 s end
-// with timeout well before the production bound (10 s or 20 s).
+// TestF668YouTrackCallsTakeTheCheckedTable checks PRIM-13 and YTE-12: the runtime uses the same
+// call budget table that startup validates.
 func TestF668YouTrackCallsTakeTheCheckedTable(t *testing.T) {
 	const short = 150 * time.Millisecond
 	slow := testyt.Answer{Delay: 3 * time.Second, Body: "[]"}

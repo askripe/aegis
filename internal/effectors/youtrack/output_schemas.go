@@ -1,12 +1,7 @@
 package youtrack
 
-// Output schemas of the YouTrack operations (PRIM-1 "its argument and output
-// schema"). The argument schema stays the open object so that the YTE codes
-// remain what callers receive; every operation publishes a typed output schema
-// with the members its handler returns, in the closed form of the set_state
-// schema (owner answer E-70 to blocker F-1041, option (c) of D-203, P-142,
-// F-1042). Members that a not_found or empty output lacks are not required. The
-// processor validates the JSON form of an output against it.
+// These are typed YouTrack operation outputs under YTE-1, PRIM-1 and REG-3. The processor retains
+// operation-specific validation for input errors.
 
 func schemaString() map[string]any { return map[string]any{"type": "string"} }
 

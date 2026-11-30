@@ -100,9 +100,8 @@ func DefaultRatePolicies() (policies []limiter.Policy, pauseGroup []string) {
 
 const maxLockHeldCallBudget = 20 * time.Second
 
-// callBudgetTable is the PRIM-13 per-call table of the YouTrack effector. New
-// checks it at start (YTE-12) and every YouTrack upstream call takes its bound
-// from it (owner answer E-56 to F-668, option c'). A test may replace it.
+// callBudgetTable is the PRIM-13 upstream call budget table. Startup validates its lock-held rows
+// using YTE-12, and the effector uses it for the actual calls.
 var callBudgetTable = primitive.CallBudget
 
 // validateLockHeldCallBudgets applies the YTE-12 load-time bound to every
@@ -608,9 +607,7 @@ func (e *Effector) operationManifest(name string, class effector.OperationClass)
 	manifest := effector.OperationManifest{Class: class,
 		ArgsSchema: map[string]any{"type": "object", "additionalProperties": true},
 		Outcomes:   []string{"ok", "empty", "not_found"}, Errors: operationErrorDescriptors(name, class), Limits: limits}
-	// Every operation publishes a typed output schema (owner answer E-70 to
-	// blocker F-1041, option (c) of D-203, P-142, F-1042); set_state keeps its
-	// closed one.
+	// PRIM-1 and REG-3 require typed manifest outputs for every YouTrack operation.
 	manifest.OutputSchema = operationOutputSchemas()[name]
 	if class != effector.Read {
 		manifest.Reconcile = &effector.ReconcileSpec{Grace: e.cfg.CreateGrace}

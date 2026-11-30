@@ -503,13 +503,9 @@ func scenarioAsyncError(t *testing.T) string {
 	return c.out.String()
 }
 
-// scenarioLinking runs the binary with the real linking consumer (no test
-// consumer): a firing alert whose labels carry an alertname writes the
-// "alert linked" line with opened true, and a resolved
-// alert of another alertname with no open link writes "alert not linked". The
-// binary therefore writes both linking outcomes required by the structured-log
-// check. The alerts carry a fingerprint, although linking reads only alertname.
-// See openspec/specs/linking/spec.md, LNK-1, LNK-2, LNK-3, LNK-11 and LNK-18.
+// scenarioLinking exercises the legacy ordered consumer: it observes linked and ignored alerts in
+// the binary log. PRC-17 and PRC-20 describe the maintained ordered execution and log boundary.
+// LNM-11 defines native link outcomes.
 func scenarioLinking(t *testing.T) string {
 	s := testnats.Start(t)
 	c := startChild(t, childOpts{config: writeConfig(t, s.URL(), "127.0.0.1:0")})

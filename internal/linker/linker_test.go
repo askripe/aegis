@@ -687,8 +687,8 @@ func waitCalls(t *testing.T, e *env, n int) {
 	}
 }
 
-// TestLinkingLogLines verifies every linking state outcome record.
-// See openspec/specs/linking/spec.md, LNK-11 and LNK-18.
+// TestLinkingLogLines covers historical ordered linking outcomes. PRC-20 governs ordered
+// procedure logs; LNM-11 specifies the native link process logs.
 func TestLinkerLogLines(t *testing.T) {
 	e := newEnv(t)
 	// One run per observed linking state: label values and annotations

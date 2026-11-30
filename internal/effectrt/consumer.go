@@ -103,11 +103,8 @@ func EnsureProcessConsumer(ctx context.Context, manager ConsumerManager, stream 
 	return consumer, nil
 }
 
-// consumerConfigEqual compares the settings a host owns. The deliver policy
-// and start sequence are not among them: a host SHALL NOT change them on an
-// existing process consumer (MIG-6 as amended by P-44, owner answer E-35,
-// F-321), so a takeover consumer created at F + 1 by aegis migrate takeover
-// is not "different".
+// consumerConfigEqual compares settings the host owns. In particular it preserves the deliver
+// policy and start sequence of an existing MIG-6 takeover consumer.
 func consumerConfigEqual(a, b jetstream.ConsumerConfig) bool {
 	af := append([]string(nil), a.FilterSubjects...)
 	bf := append([]string(nil), b.FilterSubjects...)

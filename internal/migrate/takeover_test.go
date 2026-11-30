@@ -30,12 +30,8 @@ func shippedDefinition(t *testing.T, name string) *effectrt.Definition {
 	return def
 }
 
-// TestMIG6TakeoverCommand covers aegis migrate takeover (MIG-6 as amended by
-// P-44, owner answer E-35, F-321 option (d)): it reads the ack floor F of the
-// v1 durables linking and ticket itself, creates proc-link and proc-ticket
-// create-only at F + 1, reports the F it used, refuses an existing takeover
-// consumer or a missing v1 durable naming it and then creates nothing, and a
-// host ensuring the process consumer afterwards keeps its start position.
+// TestMIG6TakeoverCommand checks MIG-6 ack floors, create-only durables and the F + 1 boundary.
+// Payload compatibility remains outside this assertion.
 func TestMIG6TakeoverCommand(t *testing.T) {
 	ctx := context.Background()
 	setup := func(t *testing.T, withTicket bool) (jetstream.JetStream, effectrt.Catalog) {

@@ -1,6 +1,6 @@
 # Aegis v2 — журнал аудита OpenSpec
 
-**Состояние.** Префаза 3 принята. Идёт Y-4-1676, обработан procedure-runtime.
+**Состояние.** Префаза 3 принята. Идёт Y-4-1676, обработан migration.
 
 Срез для проверки — `243087a94bb497676a4d15c6a3b1da48c2d26ab0`. Справочная реализация и предыдущие тестовые срезы зафиксированы в [плане префаз](v2-prephase-plan.ru.md). Перечни ID ниже сняты из Git на базовом срезе. Ссылки на файлы ведут к текущей рабочей копии.
 
@@ -763,3 +763,4 @@ GAP-1–GAP-6 сохранены. Новые GAP-7–GAP-10 описывают �
 | process-lifecycle | 27 блоков комментариев в 19 файлах | Привязаны role configuration, проверка startup, shutdown и различие между временными и терминальными ошибками. [process-lifecycle](openspec/specs/process-lifecycle/spec.md) |
 | observability | 5 блоков комментариев в 5 файлах | Трассировка, logs и асинхронный экспорт привязаны к OBS. [observability](openspec/specs/observability/spec.md) |
 | procedure-runtime | 18 блоков комментариев в 16 файлах | Обновлены Go, тесты и YAML imports. Детали переменных и CLI без отдельного ID отмечены прямо. [procedure-runtime](openspec/specs/procedure-runtime/spec.md) |
+| migration | 4 блоков комментариев в 4 файлах | Привязаны takeover и rollback. Сохранено различие между F+1 и гарантией обработки payload из GAP-5. [migration](openspec/specs/migration/spec.md) |

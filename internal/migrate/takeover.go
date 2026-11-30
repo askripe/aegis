@@ -45,12 +45,9 @@ type TakeoverResult struct {
 	Created []TakeoverConsumer `json:"created"`
 }
 
-// Takeover implements MIG-6 as amended by P-44 (owner answer E-35, F-321
-// option (d)): with v1 stopped, it reads the ack floor F of every v1 durable
-// of the pairs, then creates each v2 process consumer create-only with
-// deliver policy by start sequence F + 1. Nothing is created when any v1
-// durable is missing or any v2 consumer already exists; each failure names
-// the consumer.
+// Takeover applies MIG-6 to transport position: it reads each stopped v1 durable's ack floor and
+// creates its mapped v2 durable at F + 1. This does not establish historical payload
+// compatibility.
 func Takeover(ctx context.Context, options TakeoverOptions) (TakeoverResult, error) {
 	var result TakeoverResult
 	if options.Stream == "" || options.Consumers == nil {

@@ -59,11 +59,8 @@ func runbookSection(t *testing.T, runbook, prefix string) string {
 	return body
 }
 
-// TestRunbookRollbackReplaysOnlyRollbackTools pins F-297: MIG-8 names
-// replay-hooks and replay-links as the rollback replay tools, and MIG-6 (with
-// amendment P-29: "replay-closure" is a cutover tool, not a rollback tool)
-// places replay-closure at cutover, because it republishes onto the v2 input
-// aegis.in.youtrack.state, which v1 does not read.
+// TestRunbookRollbackReplaysOnlyRollbackTools checks MIG-8 rollback replay tools and the distinct
+// MIG-6 closure replay path, whose v2 subject is not read by v1.
 func TestRunbookRollbackReplaysOnlyRollbackTools(t *testing.T) {
 	runbook := string(readParentFile(t, "docs/v2/runbook.md"))
 	rollback := runbookSection(t, runbook, "8. Rollback")

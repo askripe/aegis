@@ -1,6 +1,6 @@
 # Aegis v2 — журнал аудита OpenSpec
 
-**Состояние.** Префаза 3 принята. Идёт Y-4-1676, обработан reconciliation.
+**Состояние.** Префаза 3 принята. Идёт Y-4-1676, обработан aggregation.
 
 Срез для проверки — `243087a94bb497676a4d15c6a3b1da48c2d26ab0`. Справочная реализация и предыдущие тестовые срезы зафиксированы в [плане префаз](v2-prephase-plan.ru.md). Перечни ID ниже сняты из Git на базовом срезе. Ссылки на файлы ведут к текущей рабочей копии.
 
@@ -748,3 +748,4 @@ GAP-1–GAP-6 сохранены. Новые GAP-7–GAP-10 описывают �
 | reverse-channel | 4 блоков комментариев в 3 файлах | Старые тесты маршрута и durable помечены как legacy и связаны с IF/PRC и CLM-14. GAP-4 и GAP-8 остаются открытыми. [reverse-channel](openspec/specs/reverse-channel/spec.md) |
 | commands | 2 блоков комментариев в 2 файлах | Привязаны resume и условная публикация state-события по CMD-18. GAP-7 открыт. [commands](openspec/specs/commands/spec.md) |
 | reconciliation | 11 блоков комментариев в 9 файлах | Указатели RCN уточняют отчёт, бюджет, run gate и порядок восстановления. GAP-9 оставлен открытым. [reconciliation](openspec/specs/reconciliation/spec.md) |
+| aggregation | 4 блоков комментариев в 3 файлах | Уточнены ссылки на admission, измерение пакета и lifetime агрегатора. [aggregation](openspec/specs/aggregation/spec.md) |

@@ -199,11 +199,8 @@ func TestAGG2_KeyLengthsOnTheEngine(t *testing.T) {
 		requireBadArgs(t, r.add(r.item("yt_slices", "ITI-42", strings.Repeat("i", 129), "x")))
 	})
 	t.Run("aggregation key of 120 characters", func(t *testing.T) {
-		// The whole key is 130 characters, above the EFR-27 limit: the runtime
-		// refuses it before the aggregate transition runs, so no instance
-		// exists. F-1036 (answer (a) of blocker F-1035, D-235, owner E-67,
-		// P-131): the code is pinned to args_schema, the runtime's answer for a
-		// key failing the EFR-27 pattern.
+		// The 130-character key exceeds the EFR-27 limit. The runtime replies args_schema before
+		// creating an aggregate instance.
 		requireArgsSchema(t, r.add(r.item("yt_slices", strings.Repeat("k", 120), "slice:1", "x")))
 	})
 	t.Run("aggregation key of a wrong syntax", func(t *testing.T) {

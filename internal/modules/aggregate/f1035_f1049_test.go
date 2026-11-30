@@ -6,13 +6,8 @@ import (
 	"time"
 )
 
-// F-1035, owner answer E-67 (option (a), P-131): a key that fails the EFR-27
-// pattern (a character outside it, or longer than 128 characters) is refused
-// by the runtime with invalid/args_schema before the aggregator runs; a key
-// that matches it but whose aggregation key is empty or contains "=", or
-// whose prefix is not the family, finishes invalid/bad_args in the
-// definition. The definition's own length checks were unreachable and are
-// removed.
+// EFR-27 rejects a key outside its grammar with invalid/args_schema before aggregation. AGG-2
+// governs family and item validation after admission.
 func TestF1035AggregationKeyCodes(t *testing.T) {
 	suite := newAggregateSuite(t)
 	r := suite.rig(t)
@@ -52,10 +47,8 @@ func TestF1035AggregationKeyCodes(t *testing.T) {
 	})
 }
 
-// F-1049, owner answer E-66 (options (a)+(e), P-128): a family that composes
-// with agg_compose_prepared (yt_slices) measures an item and a batch with
-// md_prepared, as the helper composes it; a family with agg_compose_comment
-// (yt_repeat) keeps md_text.
+// AGG-2 limits the encoded item payload. The prepared family measures text using md_prepared
+// consistently at item admission and batch selection (AGG-2, AGG-3, GRL-28).
 func TestF1049AggregatorMeasuresWithTheComposeHelper(t *testing.T) {
 	suite := newAggregateSuite(t)
 	underscores := strings.Repeat("_", 10000)

@@ -101,11 +101,8 @@ func TestAGG9_LifetimeAndLimits(t *testing.T) {
 	})
 
 	t.Run("Append holder lives open with the 144 h idle backstop", func(t *testing.T) {
-		// AGG-9 and AGG-11 as amended by the owner's answer E-34 (F-534
-		// option (a), amendment P-42): the aggregator has lifetime open with
-		// idle_timeout 144h (EFR-21 for a keyed module), no 24 h lifetime and
-		// no 1000-transition bound; a holder of append_to survives a day and
-		// ends by the sys:idle backstop only after 6 quiet days.
+		// The aggregator uses the open keyed lifetime of AGG-9 and EFR-21. AGG-11 governs durable
+		// append properties.
 		r := suite.rig(t)
 		if def := r.def; !def.Lifetime.Open || def.Lifetime.IdleTimeout == nil || *def.Lifetime.IdleTimeout != 144*time.Hour {
 			t.Fatalf("aggregate lifetime: %+v", def.Lifetime)

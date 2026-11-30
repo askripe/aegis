@@ -120,12 +120,12 @@ A new issue description SHALL be `<externalURL>\n\n<status>  <alertname>  since 
 
 ### Requirement: YT-9 — Existing-ticket comment
 
-The comment text SHALL be `Alertmanager: <status>  <alertname>  since <startsAt>` with the specified spacing.
+Each Alertmanager repeat contribution SHALL use `Alertmanager: <status>  <alertname>  since <startsAt>` with the specified spacing. In the native v2 `ticket` process this text is the item payload. RV-18, TKM-7 and the aggregation capability define when and how YouTrack receives the resulting comment.
 
-#### Scenario: Unresolved ticket is updated
+#### Scenario: Repeat text is submitted for aggregation
 
-- **WHEN** polling says the attached ticket is unresolved
-- **THEN** ticketing SHALL add exactly the required comment text
+- **WHEN** a repeat qualifies for a comment under RV-18
+- **THEN** the aggregation item SHALL carry the required text exactly, using the selected alert's start timestamp
 
 ### Requirement: YT-10 — Branch-specific required fields
 
@@ -544,7 +544,7 @@ armed SHALL poll normally (TKM-7).
 ### Requirement: TKM-7 — Aggregated repeat comment
 
 A repeat comment SHALL be submitted only as a call to the keyed module `aggregate` (EFR-27, AGG-1) with AGG-2 args
-`{family: "yt_repeat", key: "<T>", item_key: "repeat:<T>:<S>", payload: <YT-9 text>, sink_args: {issue: "<T>"}}`,
+`{family: "yt_repeat", key: "yt_repeat:<T>", item_key: "repeat:<T>:<S>", payload: <YT-9 text>, sink_args: {issue: "<T>"}}`,
 in its own slot `comment.<n>`. The family `yt_repeat` (sink `youtrack.comment`, window 30 s) is defined by the
 aggregation family table (AGG-1); `ticket` SHALL NOT choose window, mode or marker. An armed item SHALL never be
 cancelled and re-armed to merge it, because the cancel races a write already in progress. A further unresolved repeat
@@ -556,7 +556,7 @@ call SHALL NOT count as a depth level (EFR-16, EFR-27).
 #### Scenario: Waiting then repeat
 - **GIVEN** item `repeat:SRE-12:812` is armed and received a waiting signal
 - **WHEN** repeat 813 polls unresolved
-- **THEN** item `repeat:SRE-12:813` SHALL be submitted to `yt_repeat` key `SRE-12`, the first item SHALL stay armed, and one TEV-5 SHALL follow each item's `ok`
+- **THEN** item `repeat:SRE-12:813` SHALL be submitted to key `yt_repeat:SRE-12`, the first item SHALL stay armed, and one TEV-5 SHALL follow each item's `ok`
 
 ### Requirement: TKM-8 — Waiting reaction
 

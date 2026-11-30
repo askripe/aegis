@@ -47,9 +47,8 @@ func seedRecord(e *env, alerts string) {
 	e.records.seed(keyA, []byte(recordValue(recA, alerts)))
 }
 
-// TestFiringAbsent verifies the complete absent-to-open linking transition.
-// See openspec/specs/linking/spec.md, LNK-2, LNK-3, LNK-4, LNK-5, LNK-7, LNK-8, LNK-9, LNK-10, LNK-11 and LNK-14.
-// See openspec/specs/storage/spec.md, LNK-16.
+// TestFiringAbsent checks the legacy ordered transition for a new alert identity and membership
+// (PRC-17). LNK-3 and LNK-4 describe the shared identity and key.
 func TestLinkerFirstFiring(t *testing.T) {
 	e := newEnv(t)
 	seedRecord(e, alertPlain("firing", N1))
@@ -125,8 +124,8 @@ func TestLinkerFirstFiring(t *testing.T) {
 	jsonEqual(t, "link value", callValue(t, e2.calls, "create", linkKey(N1)), []byte(`{"state":"open","episode":"42"}`))
 }
 
-// TestFiringOpen verifies membership updates without overwriting an open link.
-// See openspec/specs/linking/spec.md, LNK-3, LNK-6, LNK-8 and LNK-11.
+// TestFiringOpen checks membership on an existing legacy link in the PRC-17 ordered path. It
+// preserves link ownership (LNK-6, LNK-8).
 func TestLinkerOpenLinkReused(t *testing.T) {
 	runs := []struct {
 		status string
@@ -174,9 +173,8 @@ func TestLinkerOpenLinkReused(t *testing.T) {
 	}
 }
 
-// TestFiringClosed verifies reopening a closed link with a new episode.
-// See openspec/specs/linking/spec.md, LNK-6, LNK-7 and LNK-11.
-// See openspec/specs/storage/spec.md, LNK-16.
+// TestFiringClosed checks a new episode on a closed link in the legacy ordered path (PRC-17,
+// LNK-7, LNK-16).
 func TestLinkerClosedLinkReopened(t *testing.T) {
 	e := newEnv(t)
 	seedRecord(e, alertPlain("firing", N1))
@@ -208,8 +206,8 @@ func TestLinkerClosedLinkReopened(t *testing.T) {
 		[]byte(fmt.Sprintf(`{"link":%q,"record":%q,"alert":0}`, linkKey(N1), keyA)))
 }
 
-// TestResolvedWithoutOpenLink verifies the resolved-event no-op states.
-// See openspec/specs/linking/spec.md, LNK-11.
+// TestResolvedWithoutOpenLink checks legacy no-op branches on resolved input (PRC-11, PRC-20).
+// LNM-2 describes the native decision table.
 func TestLinkerNotLinked(t *testing.T) {
 	cases := []struct {
 		name   string
@@ -240,8 +238,8 @@ func TestLinkerNotLinked(t *testing.T) {
 	}
 }
 
-// TestLinkingFailures verifies membership, state, and persistence failure boundaries.
-// See openspec/specs/linking/spec.md, LNK-8, LNK-11 and LNK-12.
+// TestLinkingFailures exercises storage and publication errors of the legacy ordered procedure
+// (PRC-13, PRC-14, IF-11).
 func TestLinkerErrors(t *testing.T) {
 	errStore := errors.New("lt6 store error")
 	deadline := fmt.Errorf("lt6 deadline: %w", context.DeadlineExceeded)
@@ -631,9 +629,7 @@ func TestLinkerInProgress(t *testing.T) {
 	}
 }
 
-// TestLinkingStop verifies interruption and consumer lifecycle handling.
-// See openspec/specs/linking/spec.md, LNK-12.
-// See openspec/specs/process-lifecycle/spec.md, LNK-15.
+// TestLinkingStop checks interruption of the legacy ordered consumer under IF-21 and IF-24.
 func TestLinkerStop(t *testing.T) {
 	t.Run("blocked_get", func(t *testing.T) {
 		e := newEnv(t)

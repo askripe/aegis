@@ -237,10 +237,8 @@ func TestCoreLinking(t *testing.T) {
 	}
 }
 
-// TestCoreLinkingAuthClose verifies that terminal consumer failure stops the
-// core and records the failing loop.
-// See openspec/specs/process-lifecycle/spec.md, LNK-15 and IF-22.
-// See openspec/specs/event-bus/spec.md, IF-24.
+// TestCoreLinkingAuthClose checks the legacy consumer's terminal failure path under IF-22 and
+// IF-24.
 func TestCoreLinkingAuthClose(t *testing.T) {
 	s := testnats.Start(t)
 	lb := &logBuf{}

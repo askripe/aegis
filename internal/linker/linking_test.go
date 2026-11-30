@@ -234,9 +234,8 @@ func settled(t *testing.T, s *testnats.Server, lb *logBuf, seq uint64) {
 	})
 }
 
-// TestLinkingEndToEnd verifies linking, membership, link
-// ownership, event publication, and consumer settings.
-// See openspec/specs/linking/spec.md, LNK-1, LNK-4, LNK-6, LNK-7, LNK-8, LNK-9 and LNK-11.
+// TestLinkingEndToEnd covers the legacy ordered alert-to-link routine, including identity,
+// membership and publication (PRC-17, PRC-19, LNK-3, LNK-8).
 func TestLinkingEndToEnd(t *testing.T) {
 	c, s, lb := openLinker(t)
 	consumeLinker(t, c, lb, 0, 0) // configured defaults: ack wait 30 s, max deliver 20
@@ -472,8 +471,8 @@ func (s *failFirstCreate) Create(ctx context.Context, key string, value []byte) 
 	return rev, err
 }
 
-// TestLinkingAbandon verifies retry exhaustion and continued processing.
-// See openspec/specs/linking/spec.md, LNK-11 and LNK-12.
+// TestLinkingAbandon checks IF-11 and IF-12 retry exhaustion through the legacy ordered linking
+// consumer.
 func TestLinkingAbandon(t *testing.T) {
 	c, s, lb := openLinker(t)
 	consumeLinker(t, c, lb, shortAck, 3) // ack wait 1 s, MaxDeliver 3
@@ -517,10 +516,8 @@ func msgs(t *testing.T, s *testnats.Server, stream string) uint64 {
 	return si.State.Msgs
 }
 
-// TestLinkingProcessDeath verifies interruption and redelivery after restart.
-// See openspec/specs/linking/spec.md, LNK-13.
-// See openspec/specs/process-lifecycle/spec.md, LNK-15.
-// See openspec/specs/event-bus/spec.md, IF-24.
+// TestLinkingProcessDeath checks legacy ordered consumer interruption and redelivery after
+// restart under IF-11 and IF-24.
 func TestLinkingProcessDeath(t *testing.T) {
 	c, s, lb := openLinker(t)
 	// The data store is wrapped so the link Get blocks; while the handler

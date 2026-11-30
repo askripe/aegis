@@ -1,6 +1,6 @@
 # Aegis v2 — журнал аудита OpenSpec
 
-**Состояние.** Последний проверенный каталог `effect-runtime` (Y-1-1658). Следующий по плану — `effect-scheduler` (Y-1-1659).
+**Состояние.** Последний проверенный каталог `effect-scheduler` (Y-1-1659). Следующий по плану — `outbox` (Y-1-1660).
 
 Срез для проверки — `243087a94bb497676a4d15c6a3b1da48c2d26ab0`. Справочная реализация и предыдущие тестовые срезы зафиксированы в [плане префаз](v2-prephase-plan.ru.md). Перечни ID ниже сняты из Git на базовом срезе. Ссылки на файлы ведут к текущей рабочей копии.
 
@@ -280,14 +280,21 @@
 
 ## Y-1-1659 — effect-scheduler
 
-**Состояние.** Ожидает проверки.
+**Состояние.** Сверены 9 активных ID. Пробелы и границы доказательств указаны в таблице.
 
 **Область проверки из плана.** `internal/scheduler`. Lease, создание и отмена таймеров, повторное срабатывание, cron, advisory о MaxDeliver, потерянный advisory и восстановление после перезапуска.
 
 **Активные ID (9).** `SCH-1`, `SCH-2`, `SCH-3`, `SCH-4`, `SCH-5`, `SCH-6`, `SCH-7`, `SCH-8`, `SCH-9`. [Спецификация](openspec/specs/effect-scheduler/spec.md)
 
+**Штатный путь и границы.** Host scheduler использует KV timers/locks, runtime формирует durable timer events и advisory bridge восстанавливает outcomes. Прежние тесты — 932026b, внешние advisories тестируются в локальном стенде.
+
 | Условие или сценарий | Фактическое поведение | Код или YAML | Тест, срез и граница доказательства | ID и правило OpenSpec | Статус | Последствие и каталог-владелец |
 |---|---|---|---|---|---|---|
+| Arm, fire, cancel или повтор timer после публикации | Запись t.<id> с due/subject/msg_id/data. Владелец lease отправляет фиксированный MsgID и затем ревизионно удаляет timer. Старыми generation и законченными slots распоряжается runtime. | [internal/scheduler/timer.go](internal/scheduler/timer.go) · [internal/scheduler/scheduler.go](internal/scheduler/scheduler.go) · [internal/effectrt/slots.go](internal/effectrt/slots.go) | TestSCH_1_DurableTimers, TestSCH_3_Firing, TestSCH1CancelPendingToleratesCompetingDelete и TestWFSCH4/5. | `SCH-1`, `SCH-3`, `SCH-4`, `SCH-5` | Совпадает | Повтор publish после сбоя возможен, generation защищает переход. |
+| Смена лидера или потеря renewal | CAS lease, серверное время для takeover, локальный self-fence для остановки владельца. Потеря лидерства прекращает дальнейший fire. | [internal/scheduler/lease.go](internal/scheduler/lease.go) · [internal/scheduler/scheduler.go](internal/scheduler/scheduler.go) | TestSCH_2_LeaderLease моделирует renewal, handover и clock skew. | `SCH-2` | Совпадает | Время failover в реальном production не измерено. |
+| MAX_DELIVERIES одного command видят несколько hosts | Bridge ждёт AckWait, повторно читает done и publish его либо завершает при отсутствии sent. Для sent делает ограниченные hand-back с новым transport ID и исходным cmd_id, затем terminal outcome. | [internal/scheduler/bridge.go](internal/scheduler/bridge.go) | TestSCH_6_ExhaustedDeliveryBridge и TestSCH6HandBackStage покрывают done race и hand-back. | `SCH-6` | Совпадает | Проекты IF-12/EFC-5 должны ссылаться на эту ветку. Storage gap по префиксу bridge.* уже записан. |
+| Advisory потерян либо поддержка delayed headers недоступна | Caller deadline остаётся durable timer, поддержка message scheduling не нужна. Redelivery/limiter задержки используют consumer/NAK или KV timer. | [internal/scheduler/scheduler.go](internal/scheduler/scheduler.go) · [internal/scheduler/bridge.go](internal/scheduler/bridge.go) · [internal/effectrt/slots.go](internal/effectrt/slots.go) | TestSCH_7_MissedAdvisories и TestSCH_8_NoDelayedMessageDependency. | `SCH-7`, `SCH-8` | Совпадает | Отсутствие результата не оставляет caller в ожидании навсегда. |
+| Cron occurrence или восстановление после пропуска | Cron определён в UTC c bounded schedule; advances хранит KV, очередная публикация имеет стабильный ID от имени и due. | [internal/scheduler/cron.go](internal/scheduler/cron.go) · [internal/effectrt/definition.go](internal/effectrt/definition.go) | TestSCH_9_RecurringTimers и TestSCH9ScheduleEntryHasOnlyItsMembers. | `SCH-9` | Совпадает | Выполнение зависит от lease владельца, локальный стенд покрывает очередное событие. |
 
 ## Y-1-1660 — outbox
 

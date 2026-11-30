@@ -490,12 +490,8 @@ func TestRunbookDocumentsAdditionalDatasourceUIDChange(t *testing.T) {
 	}
 }
 
-// TestRunbookDocumentsEnrichGeneratorCheck pins the section 1 paragraph on
-// the enrich registrations after the owner answer E-80 to blocker F-1219
-// (option (a) of D-243, P-163): procedures/processes/enrich.yaml equals the
-// output of gen_definition.py byte for byte, the Go test checks it where
-// python3 is on PATH and is skipped without it, and the definition is changed
-// only through the generator.
+// TestRunbookDocumentsEnrichGeneratorCheck verifies that the runbook documents the source of the
+// shipped enrichment definition implementing ENR-6 and ENR-26.
 func TestRunbookDocumentsEnrichGeneratorCheck(t *testing.T) {
 	section := runbookSection(t, string(readParentFile(t, "docs/v2/runbook.md")), "1. Process roles and readiness")
 	paragraph := runbookParagraph(t, section, "The query templates of `enrich` are registered from its settings")

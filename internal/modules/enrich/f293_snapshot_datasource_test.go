@@ -6,13 +6,8 @@ import (
 	"github.com/askripe/aegis/internal/effectrt"
 )
 
-// TestF293ActiveAlertsSnapshotGetsImportedDatasource covers the owner's
-// answer E-35/E-36 for F-293 (variables module, direction P-47): the shipped
-// enrich definition imports the variables module grafana, every active_alerts
-// item passes imports.grafana.datasources.alerts as params.datasource, and the
-// chain enrich -> snapshot_active_alerts -> alerts_query reaches the effector
-// command alerts.snapshot with that datasource instead of failing the start
-// with invalid args_schema.
+// TestF293ActiveAlertsSnapshotGetsImportedDatasource checks the datasource passed to the GRL-12
+// snapshot call from the ENR-26 high-level item path.
 func TestF293ActiveAlertsSnapshotGetsImportedDatasource(t *testing.T) {
 	settings, _ := loadShippedEngineSettings(t)
 	r := newEnrichRig(t, settings)

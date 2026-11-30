@@ -130,9 +130,8 @@ type HostConfig struct {
 	MaxBytes          map[string]int64
 	OutboxOrphanAfter time.Duration
 	RegistryLoadGrace time.Duration
-	// GroupStepWait and GroupHaltAfter are runtime.group.step_wait (default
-	// 10 min, 1-60 min, EFR-28) and runtime.group.halt_after (default 3, 1-20,
-	// EFR-29) of the runtime group operation (owner Q-2951).
+	// GroupStepWait and GroupHaltAfter configure EFR-28 group waits and EFR-29 halt thresholds.
+	// Defaults are ten minutes and three failures.
 	GroupStepWait  time.Duration
 	GroupHaltAfter int
 	// AllowedStates and AllowedLinkTypes are the host copies of the YouTrack

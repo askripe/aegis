@@ -264,10 +264,8 @@ type definitionFile struct {
 	MaxTransitions    int              `yaml:"max_transitions"`
 }
 
-// ParseDefinition strictly decodes and compiles one process YAML document.
-// A process definition SHALL NOT declare use (PRC-3, amendment P-41): the
-// functions of its transitions are exactly those of PRC-23 and PRC-24, so a
-// document with the member fails to load naming it.
+// ParseDefinition strictly decodes and compiles process YAML. PRC-3 excludes the ordered use
+// member from process definitions. PRC-23 and PRC-24 define their closed transition environment.
 func ParseDefinition(raw []byte, source string) (*Definition, error) {
 	dec := yaml.NewDecoder(bytes.NewReader(raw))
 	dec.KnownFields(true)
@@ -1022,12 +1020,9 @@ func RecordKey(ref *RecordRef, key string) (string, error) {
 // registration entry; the full id is <process type>.<local id>.
 var registrationLocalIDPattern = regexp.MustCompile(`^[a-z0-9_.-]{1,64}$`)
 
-// validateRegistrations checks the registrations member of one process
-// document (EFC-15, owner answer E-50 to F-1009): a list of {target, entries}
-// for a type that declares settings, every target a target name declared
-// once, every entries a non-empty CEL expression. The expressions compile
-// with the definition and are evaluated by evaluateRegistrations once the
-// settings have loaded.
+// validateRegistrations checks EFC-15 registrations for a type with validated settings. Each
+// target is declared once and entries is a CEL expression evaluated in the registration
+// environment.
 func validateRegistrations(source string, registrations []Registration, settings *SettingsRef) error {
 	if len(registrations) == 0 {
 		return nil

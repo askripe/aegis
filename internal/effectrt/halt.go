@@ -183,11 +183,8 @@ func (s *HaltSet) WatchHalts(ctx context.Context, catalog store.Store) error {
 	}
 }
 
-// ForceValues are the commands settings values a force reconciliation run
-// writes (E-25 / F-166, amendment P-32): close_state, relink_state and
-// relink_link_type travel in the force request itself; the command takes them
-// from its own settings (CMD-15) and `aegis module resume` from
-// settings/commands.yaml. A force request without them is refused.
+// ForceValues holds the settings used for an EFR-29 resume reconciliation under RCN-8. Its values
+// travel in the force request.
 type ForceValues struct {
 	CloseState     string
 	RelinkState    string
@@ -211,9 +208,8 @@ func ResumeModule(ctx context.Context, catalog store.Store, publisher Publisher,
 	state := HaltRecord{Failures: 0, Halted: false, LastOp: "resume:" + requestID}
 	for attempt := 0; attempt <= MaxCASReevaluations; attempt++ {
 		entry, err := catalog.Get(ctx, key)
-		// E-23 / amendment P-15: resume resets failures and halted but keeps
-		// recent_ops, so a pending group step replayed after the resume is
-		// still recognised as a replay and does not count twice (F-108).
+		// Under EFR-29 resume resets failures and halted and preserves recent_ops, so replayed group
+		// operations do not count twice.
 		if err == nil {
 			var previous HaltRecord
 			if json.Unmarshal(entry.Value, &previous) == nil {

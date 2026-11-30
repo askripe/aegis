@@ -168,10 +168,8 @@ type RecordRef struct {
 	Mirror []string `yaml:"mirror,omitempty" json:"mirror,omitempty"`
 }
 
-// Registration is one EFC-15 registration declaration of a process
-// definition: the effector target and the CEL expression that derives its
-// entries (local id -> entry object) from the validated settings and, for a
-// type that declares import, the imports root (owner answer E-50, P-69).
+// Registration declares an effector target and the entries expression for EFC-15. Imported values
+// are available to the expression when the process declares imports.
 type Registration struct {
 	Target  string `yaml:"target" json:"target"`
 	Entries string `yaml:"entries" json:"entries"`
@@ -244,9 +242,8 @@ type Definition struct {
 	// Publishes lists the synthetic hook subjects this type may publish (D-27).
 	// It authorizes publication only; it never subscribes.
 	Publishes []string `yaml:"publishes,omitempty" json:"publishes,omitempty"`
-	// Imports lists the variables modules the type reads as imports.<module>
-	// (owner answer E-35/E-36, P-47); ImportValues holds their values after
-	// LoadDefinitions.
+	// Imports selects variables modules for the CEL environment in PRC-23. ImportValues holds the
+	// resolved module values.
 	Imports      []string       `yaml:"import,omitempty" json:"import,omitempty"`
 	ImportValues map[string]any `yaml:"-" json:"-"`
 	// Registrations are the EFC-15 startup registrations of a type with

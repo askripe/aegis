@@ -5,11 +5,8 @@ import (
 	"testing"
 )
 
-// TestF854KeyedNotAfterOnlyOnCommandEvents checks the owner answer E-50 to
-// F-854 with the review's addition (P-67): for a keyed module not_after is
-// the not_after of the command of a start or call event, and null on every
-// other event, so a result transition of the shared instance does not see
-// the deadline of its first caller.
+// TestF854KeyedNotAfterOnlyOnCommandEvents checks EFR-27 and PRC-23. The keyed module sees
+// not_after on command events and sees null on other events.
 func TestF854KeyedNotAfterOnlyOnCommandEvents(t *testing.T) {
 	transitions := `  start: '{"state":"working","data":{"start":string(not_after)},"calls":[{"slot":"r","target":"grafana.render_panel","args":{},"timeout":"1m"}]}'
   call: '{"state":"working","data":{"start":data.start,"call":string(not_after)}}'

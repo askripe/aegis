@@ -230,8 +230,8 @@ func buildV2Host(ctx context.Context, cfg config.V2Config, instance string, logg
 		// nats.member_ttl; natsx applies the actual per-key TTL, this documents
 		// the policy to the effect runtime.
 		MemberTTL: cfg.NATS.MemberTTL,
-		// runtime.group.step_wait and runtime.group.halt_after (EFR-28,
-		// EFR-29, owner Q-2951); zero values select the runtime defaults.
+		// EFR-28 and EFR-29 govern the runtime group wait and halt threshold. Zero settings select the
+		// runtime defaults.
 		Group: effectrt.GroupOptions{StepWait: cfg.Host.GroupStepWait, HaltAfter: cfg.Host.GroupHaltAfter},
 	})
 	if err != nil {

@@ -1,6 +1,6 @@
 # Aegis v2 — журнал аудита OpenSpec
 
-**Состояние.** Префаза 3 принята. Идёт Y-4-1676, обработан reconciliation.
+**Состояние.** Префаза 3 принята. Идёт Y-4-1676, обработан procedure-runtime.
 
 Срез для проверки — `243087a94bb497676a4d15c6a3b1da48c2d26ab0`. Справочная реализация и предыдущие тестовые срезы зафиксированы в [плане префаз](v2-prephase-plan.ru.md). Перечни ID ниже сняты из Git на базовом срезе. Ссылки на файлы ведут к текущей рабочей копии.
 
@@ -771,3 +771,4 @@ GAP-1–GAP-6 сохранены. Новые GAP-7–GAP-10 описывают �
 | process-lifecycle (вычитка) | 2 блоков комментариев в 1 файлах | Сверена конфигурация Grafana в host и effector. [process-lifecycle](openspec/specs/process-lifecycle/spec.md) |
 | effector-primitives (вычитка) | 3 блоков комментариев в 3 файлах | Проверены регистрация дополнительных alias и ограничение имён gate. [effector-primitives](openspec/specs/effector-primitives/spec.md) |
 | reconciliation (вычитка) | 6 блоков комментариев в 5 файлах | Сверены watchdog, partial report, force values и envelope. [reconciliation](openspec/specs/reconciliation/spec.md) |
+| procedure-runtime (вычитка) | 8 блоков комментариев в 6 файлах | Убраны оставшиеся ссылки на обсуждения и явно отделён CLI без собственного ID. [procedure-runtime](openspec/specs/procedure-runtime/spec.md) |

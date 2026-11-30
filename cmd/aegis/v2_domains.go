@@ -52,7 +52,8 @@ func registerEnrichDomainLinks(cfg config.V2Config) {
 		}
 	}
 	effectrt.RegisterSettingsValidator("enrich", effectrt.DomainSettingsValidator(grafanalib.EnrichSettingsValidator(opts)))
-	// E-40: every variables module is validated when it is loaded.
+	// Imported variables modules are validated before constructing the PRC-23 transition
+	// environment.
 	effectrt.RegisterVariablesValidator(func(module string, values map[string]any) error {
 		return variables.Validate(module, values, variables.Options{Datasources: base})
 	})

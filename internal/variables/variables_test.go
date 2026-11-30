@@ -57,9 +57,8 @@ func module(t *testing.T, text string) map[string]any {
 	return normalized
 }
 
-// TestE40VariablesValidatedAtLoad covers the load-time half of the owner's
-// answer E-40: a variables module is checked for validity when loaded, and
-// each error names the module and the entry.
+// TestE40VariablesValidatedAtLoad checks the diagnostics of the variables loader. No active
+// OpenSpec ID defines their exact format.
 func TestE40VariablesValidatedAtLoad(t *testing.T) {
 	opts := Options{Datasources: map[string]string{"vm": "victoria-metrics"}}
 	if err := Validate("cbridge_prod", module(t, exampleModule), opts); err != nil {

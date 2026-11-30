@@ -24,12 +24,8 @@ func importingProcess(importLine string) string {
 		"targets: [grafana.render_panel]", importLine+"\ntargets: [grafana.render_panel]", 1)
 }
 
-// TestVariablesModuleAndImport covers the variables module of the owner's
-// answer E-35/E-36 (F-293, F-295, direction P-47): a module holds names and
-// values only; a process connects it by import and reads it in transitions
-// as imports.<module>.<name>; a type without import does not see imports; a
-// changed module changes the importing type's def_rev; malformed modules and
-// imports fail the load naming the file or the module.
+// TestVariablesModuleAndImport checks that a declared import is visible to the PRC-23 transition
+// environment while an undeclared import is not.
 func TestVariablesModuleAndImport(t *testing.T) {
 	t.Run("import makes the module values visible in transitions", func(t *testing.T) {
 		root := t.TempDir()

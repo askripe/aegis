@@ -15,8 +15,8 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// variablesNameRE is the grammar of a variables module name and of every
-// top-level name in its values (the owner's answer E-35/E-36, P-47).
+// variablesNameRE validates names in the imported namespace used by PRC-23. No active OpenSpec ID
+// defines this exact variable name grammar.
 var variablesNameRE = regexp.MustCompile(`^[a-z][a-z0-9_]{0,30}$`)
 
 type variablesFile struct {
@@ -25,12 +25,8 @@ type variablesFile struct {
 	Values yaml.Node `yaml:"values"`
 }
 
-// LoadVariables reads procedures/variables/*.yaml: the variables modules of
-// the owner's answer E-35/E-36 (F-293, F-295, direction P-47). A module holds
-// names and values only (no CEL, checks or actions); a process definition
-// connects it by its import member and reads it as imports.<module>.<name>.
-// It returns the values of every module keyed by module name; a missing
-// directory yields no modules.
+// LoadVariables reads data-only modules before compiling importing processes under PRC-23. No
+// active OpenSpec ID defines the exact variables file schema.
 func LoadVariables(proceduresDir string) (map[string]map[string]any, error) {
 	dir := filepath.Join(proceduresDir, "variables")
 	entries, err := os.ReadDir(dir)

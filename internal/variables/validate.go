@@ -1,8 +1,6 @@
-// Package variables validates the variables modules of the owner's answers
-// E-35/E-36 (F-293, F-295) and E-40: a module is filled by an editor or written
-// by hand, and it is checked for validity when it is loaded (Validate) and for
-// live validity against Grafana, which answers something for every dashboard
-// panel and query, at worst an error text (Check).
+// Package variables validates data-only modules before loading imported values into the process
+// CEL environment (PRC-23). It also supports the read-only CLI probes; no active OpenSpec ID
+// defines that CLI.
 package variables
 
 import (
@@ -230,9 +228,8 @@ func intValue(value any) (int64, bool) {
 	return 0, false
 }
 
-// Additional returns the additional datasources the modules declare (owner
-// answer E-41): datasources.<alias> given as a map with a uid. A base alias
-// is given without a uid and is not returned.
+// Additional returns the imported alias-to-UID mappings used by template registration (EFC-15,
+// PRIM-24). It excludes base aliases configured on the effector.
 func Additional(modules map[string]map[string]any) map[string]string {
 	out := map[string]string{}
 	for _, values := range modules {

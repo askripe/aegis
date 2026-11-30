@@ -404,14 +404,9 @@ func TestRunbookYouTrackHostCopyLists(t *testing.T) {
 	}
 }
 
-// TestRunbookDocumentsVariablesCheck pins F-1083: section 10 keeps the prose
-// paragraph of `aegis variables check` and its sh command line, which
-// cmd/aegis.TestRunbookAegisCommandLinesParse parses but does not require. It
-// also pins the not-checked half of the paragraph (F-1131): the `not_checked`
-// count, the exit on a not checked entry and the `not checked: deadline` error
-// of the owner answer E-71 to blocker F-1057, option (a) of D-211, P-144, and
-// the per-request bounds taken from the effector call bounds (owner answer E-71
-// to F-1153, F-1154).
+// TestRunbookDocumentsVariablesCheck keeps the operator command and its result meanings
+// documented. PRIM-13 covers the mirrored call bounds. No active OpenSpec ID defines the CLI
+// result counts.
 func TestRunbookDocumentsVariablesCheck(t *testing.T) {
 	section := runbookSection(t, string(readParentFile(t, "docs/v2/runbook.md")), "10. Deployment inventory")
 	paragraph := runbookParagraph(t, section, "`aegis variables check <procedures dir>`")

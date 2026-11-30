@@ -589,27 +589,19 @@ func (s *Service) Stop(ctx context.Context) error {
 		}
 	}
 	s.control.Unlock()
-	// F-1069: the fetchers outside the driver (the core targets) stop
-	// fetching here too, before the drain, so their deliveries already
-	// fetched are counted by it and nothing is fetched while it runs.
+	// Core fetchers also stop fetching before HST-6 drains already-started work.
 	for _, fetcher := range s.opts.Fetchers {
 		fetcher.StopFetching(ctx)
 	}
 
-	// HST-6 as amended by P-117: fetching has stopped; the handlers of
-	// fetched deliveries finish on the work context, which is cancelled only
-	// when they are done or host.drain ends. A handler cancelled then leaves its
-	// delivery for redelivery after AckWait without a handler-failure record.
+	// Under HST-6 the work context survives fetch shutdown and ends after the drain. IF-24 leaves an
+	// unsettled delivery eligible for redelivery without a handler-failure record.
 	s.waitDeliveries(ctx)
 	if s.workCancel != nil {
 		s.workCancel(errDrainEnded)
 	}
-	// F-1128 (HST-6 as amended by P-156, owner answer E-73 (a) to blocker
-	// F-1127, D-228): the pending flush,
-	// the component stops (lease release) and the registry deletion run after
-	// the drain on one context that ignores the end of ctx and is bounded by
-	// postDrainGrace, so a handler that held the whole host.drain does not
-	// leave them on an expired deadline.
+	// HST-6 allows pending flush, component stop and registry deletion to proceed on their own
+	// bounded context after drain.
 	postCtx, cancelPost := context.WithTimeout(context.WithoutCancel(ctx), postDrainGrace)
 	defer cancelPost()
 	for _, pending := range s.opts.Pending {
@@ -637,10 +629,8 @@ func (s *Service) Stop(ctx context.Context) error {
 	return nil
 }
 
-// postDrainGrace bounds the host's stop steps after host.drain (pending
-// flush, component stops, registry deletion; HST-6). It is the bound the
-// scheduler and outbox already give their lease release (F-1128, P-156,
-// owner answer E-73 (a) to blocker F-1127, D-228). A test may shorten it.
+// postDrainGrace bounds the HST-6 post-drain steps: pending flush, lease release and registry
+// deletion.
 var postDrainGrace = 5 * time.Second
 
 // checkProcessRuntimeFloor enforces the effect runtime's NATS 2.10 floor
@@ -864,11 +854,8 @@ func (s *Service) registryLoop() {
 				// unknown (REG-8); only a halt stops an active type.
 				if !state.running && !state.admission.Blocked() {
 					if err := s.startType(state); err != nil {
-						// HST-6 as amended by P-62: a type that becomes
-						// eligible while the host runs and whose first pull
-						// is not held within 5 s is retried at the next
-						// registry update; the host stays ready. Any other
-						// start failure ends the host.
+						// HST-6 defers a previously blocked type when its first pull is not parked within five
+						// seconds. Other start errors fail the host under IF-22.
 						var deferred *FirstFetchError
 						if errors.As(err, &deferred) {
 							s.logger.Warn("process start deferred", "type", name, "consumer", state.spec.Name, "error", err.Error())

@@ -45,12 +45,8 @@ func (s *blockingGetStore) Get(ctx context.Context, key string) (store.Entry, er
 	return s.memStore.Get(ctx, key)
 }
 
-// TestHST6ProcessHandlerFinishesWithinDrain checks HST-6 as amended by P-117
-// (owner answer E-59, F-749 (c)) on real JetStream: the stop ends the fetching
-// but the handler of a fetched delivery runs on the work context, so it
-// finishes, commits and acknowledges; a handler still running when the work
-// context ends (host.drain over) leaves its delivery for redelivery after
-// AckWait and is not logged as a handler failure.
+// TestHST6ProcessHandlerFinishesWithinDrain checks HST-6 on JetStream. Stopping fetch leaves the
+// in-flight delivery's work context available to commit and acknowledge before drain ends.
 func TestHST6ProcessHandlerFinishesWithinDrain(t *testing.T) {
 	type rigRun struct {
 		r        *rig

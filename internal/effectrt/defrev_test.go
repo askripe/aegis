@@ -5,10 +5,8 @@ import (
 	"testing"
 )
 
-// TestHST4RecordDefinitionRevisions verifies the creating and last-committing
-// definition revisions remain distinct during a rolling definition update.
-// E-16 / amendment P-2: the process record stores def_rev as the object
-// {created, committed}, not as a string plus created_def_rev.
+// TestHST4RecordDefinitionRevisions checks HST-4: a rolling update retains distinct created and
+// committed definition revisions.
 func TestHST4RecordDefinitionRevisions(t *testing.T) {
 	r := newRig(t, rootYAML(`  start: '{"state":"working","data":{"n":1}}'
   signal: '{"state":"working","data":{"n":2}}'`))
@@ -49,10 +47,8 @@ func TestHST4RecordDefinitionRevisions(t *testing.T) {
 	}
 }
 
-// TestHST4DefRevLegacyStringReadsAsCommitted pins the migration of E-16: a
-// record written before the object form carried a plain def_rev string; it
-// reads back as committed with an empty created, and the first v2 commit fills
-// created (amendment P-2).
+// TestHST4DefRevLegacyStringReadsAsCommitted checks the older scalar representation behind HST-4.
+// It reads as committed and the first native commit fills created.
 func TestHST4DefRevLegacyStringReadsAsCommitted(t *testing.T) {
 	legacy := []byte(`{"type":"ticket","pid":"ticket:x","key":"x","status":"running","state":"working",` +
 		`"data":{"n":1},"start_at":"2026-01-01T00:00:00Z","def_rev":"revision-old"}`)

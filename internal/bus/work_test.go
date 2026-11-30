@@ -9,10 +9,8 @@ import (
 
 type workTestKey struct{}
 
-// TestHandlerContextFollowsWork checks the HST-6 (P-117) handler context: it
-// keeps the values of the fetch context, survives the fetch context's end,
-// and ends with the attached work context and its cause; without a work
-// context it is the fetch context itself.
+// TestHandlerContextFollowsWork checks HST-6: delivery work survives cancellation of fetch and
+// keeps the original fetch context values.
 func TestHandlerContextFollowsWork(t *testing.T) {
 	plain := context.WithValue(context.Background(), workTestKey{}, "v")
 	if got, cancel := HandlerContext(plain); got != plain {

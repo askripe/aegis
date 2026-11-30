@@ -12,11 +12,8 @@ import (
 	"github.com/askripe/aegis/internal/logcheck"
 )
 
-// TestHST6DeferredProcessStart checks HST-6 as amended by P-62 (owner answer
-// E-49, F-995 (b)): at startup a consumer whose first pull is not held fails
-// the start; for a type that becomes eligible while the host runs it is logged
-// WARN `process start deferred` (type, consumer, error), the host stays ready
-// and running, and the start is retried at the next registry update.
+// TestHST6DeferredProcessStart checks HST-6. Missing the first pull fails initial startup; a type
+// enabled after startup retries at the next registry update while the host stays ready.
 func TestHST6DeferredProcessStart(t *testing.T) {
 	t.Run("startup_fails", func(t *testing.T) {
 		fixture := newServiceFixture(t, nil)
@@ -107,11 +104,8 @@ func TestHST6DeferredProcessStart(t *testing.T) {
 	})
 }
 
-// TestHST6DrainLetsHandlersFinish checks the host side of HST-6 as amended by
-// P-117 (owner answer E-59, F-749 (c)): Stop ends the fetching first, the
-// handlers of fetched deliveries keep their work context until they are done
-// or host.drain ends, and only then are leases released; a handler still
-// running at the end of the drain sees its work context cancelled.
+// TestHST6DrainLetsHandlersFinish checks HST-6: fetch ends before the work context of in-flight
+// handlers.
 func TestHST6DrainLetsHandlersFinish(t *testing.T) {
 	start := func(t *testing.T, drain time.Duration, handler bus.Handler) (serviceFixture, *Service) {
 		t.Helper()

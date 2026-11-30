@@ -5,10 +5,9 @@ import "context"
 // workContextKey carries the context that bounds the handlers of a consumer.
 type workContextKey struct{}
 
-// ContextWithWork attaches work to a consumer's fetch context. A consumer
-// started on the returned context stops fetching when ctx ends, but the
-// handlers of deliveries it already fetched keep running until work ends
-// (HST-6 as amended by P-117: in-flight handlers finish within host.drain).
+// ContextWithWork attaches the work context to a consumer's fetch context. Under HST-6 the
+// consumer stops fetching first and already-fetched handlers can finish until the work context
+// ends.
 func ContextWithWork(ctx, work context.Context) context.Context {
 	return context.WithValue(ctx, workContextKey{}, work)
 }

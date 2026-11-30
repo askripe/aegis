@@ -313,10 +313,8 @@ func (s *coreTargetService) Wait(ctx context.Context) error {
 			s.Stop()
 			return err
 		}
-		// F-1069: the terminal error is reported at once, as before; the
-		// handlers already started run on the host work context and finish
-		// within the host drain this failure starts (P-117; P-154, owner
-		// answer E-73 (a) to blocker F-1111, D-219).
+		// HST-6 and IF-22 separate terminal error reporting from drain. Already-started core handlers
+		// finish on the host work context during the bounded drain.
 		s.cancelFetch()
 		return err
 	}

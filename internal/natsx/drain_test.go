@@ -9,12 +9,8 @@ import (
 	"github.com/askripe/aegis/internal/bus"
 )
 
-// TestHST6ProcedureHandlerFinishesWithinDrain checks HST-6 as amended by
-// P-117 (owner answer E-59, F-749 (c)) for a procedure consumer: with a work
-// context attached, the end of the consumer's own context stops the fetching
-// while the handler of the fetched delivery keeps its context and its
-// success is acknowledged; once the work context ends, a handler failure
-// caused by it is left for redelivery without a handler-failure record.
+// TestHST6ProcedureHandlerFinishesWithinDrain checks HST-6 and IF-24 for an ordered consumer.
+// Ending fetch leaves already-started handlers on the host work context until the drain ends.
 func TestHST6ProcedureHandlerFinishesWithinDrain(t *testing.T) {
 	run := func(t *testing.T, name string, endWork bool) {
 		c, _, lb := openV2Test(t, RoleHost, nil)

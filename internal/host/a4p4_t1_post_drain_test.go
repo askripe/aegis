@@ -63,12 +63,8 @@ func (r *probeRegistry) DeleteInstance(ctx context.Context) error {
 	return ctx.Err()
 }
 
-// TestF1128HostPostDrainStepsRunAfterAFullDrain checks HST-6 for a handler
-// that holds the whole host.drain (F-1128, P-156, owner answer E-73 to
-// blocker F-1127, D-228): the pending flush, the component stops (lease release) and
-// the registry deletion still run on a live context after the drain ended,
-// and together they are bounded by the post-drain grace (5 s, scaled down
-// here).
+// TestF1128HostPostDrainStepsRunAfterAFullDrain checks HST-6. A handler taking the full drain
+// time still leaves a separate budget for pending flush, component stop and registry removal.
 func TestF1128HostPostDrainStepsRunAfterAFullDrain(t *testing.T) {
 	start := func(t *testing.T, block bool) (*ctxProbe, *fakeFetcher, *Service) {
 		t.Helper()

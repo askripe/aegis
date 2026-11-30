@@ -1,6 +1,6 @@
 # Aegis v2 — журнал аудита OpenSpec
 
-**Состояние.** Префаза 3 принята. Идёт Y-4-1676, обработан registry.
+**Состояние.** Префаза 3 принята. Идёт Y-4-1676, обработан module-host.
 
 Срез для проверки — `243087a94bb497676a4d15c6a3b1da48c2d26ab0`. Справочная реализация и предыдущие тестовые срезы зафиксированы в [плане префаз](v2-prephase-plan.ru.md). Перечни ID ниже сняты из Git на базовом срезе. Ссылки на файлы ведут к текущей рабочей копии.
 
@@ -759,3 +759,4 @@ GAP-1–GAP-6 сохранены. Новые GAP-7–GAP-10 описывают �
 | grafana-library | 10 блоков комментариев в 7 файлах | Привязаны frozen deadline, render/item contract и границы комментария к GRL. [grafana-library](openspec/specs/grafana-library/spec.md) |
 | enrichment | 12 блоков комментариев в 11 файлах | Опциональный text-only, обработка входа, генератор и бюджет рендера привязаны к текущим требованиям. GAP-10 не закрыт. [enrichment](openspec/specs/enrichment/spec.md) |
 | registry | 6 блоков комментариев в 5 файлах | Описаны cursor, предел страницы, identity и выбор параметров registry. [registry](openspec/specs/registry/spec.md) |
+| module-host | 15 блоков комментариев в 9 файлах | Указатели охватывают initial fetch, остановку fetch до drain и отдельный post-drain. [module-host](openspec/specs/module-host/spec.md) |

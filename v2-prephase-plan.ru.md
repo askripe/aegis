@@ -1,6 +1,6 @@
 # Aegis v2 — план префаз
 
-**Статус. Префаза 2 принята. Y-3-1675 — проверен effector-contract.**
+**Статус. Префаза 2 принята. Y-3-1675 — проверен rate-limiting.**
 
 Рабочая ветка — `v2`. Во время работы делаем отдельные коммиты по каталогам. После приёмки результата сквашим рабочие изменения в один релизный коммит, единственный родитель которого — коммит тега `v1.0.0`. Тег `v2.0.0` укажет на этот коммит. Скваш и создание тега выполняются отдельной командой после проверок релизного дерева.
 
@@ -162,3 +162,4 @@ SHA и tree ID справочной реализации взяты из [фик
 | Y-3-1675 | effect-scheduler — SCH-1/2/3/5 и EFR-9/10 разделяют durable timer, lease и обработку generation. SCH-6 согласован с EFC-6/9/18 и IF-12: отдельный terminal producer, до двух hand-back для sent, повтор публикации только по правилам authoritative done. SCH-7 оставляет доменным deadlines роль fallback при потере advisory. | [Журнал аудита](v2-prephase-audit.ru.md). 9 ID, 14 сцен. | Продолжить Y-3-1675. |
 | Y-3-1675 | outbox — OBX-1/2/4/5/6/9 различают ordered KV outbox, native `pending` и существующий lease. Фиксированный MsgID и CAS delete согласованы с IF-7, STR-2 и EFR-8. Сценарий OBX-5 «published once» нужно читать с окном JetStream или с упреждением OBX-6: после окна гарантируется идемпотентность потребителя, а не единственность публикации. Контекст deferred publication согласован с OBS-5. | [Журнал аудита](v2-prephase-audit.ru.md). 9 ID, 12 сцен. | Продолжить Y-3-1675. |
 | Y-3-1675 | effector-contract — EFC-2/3/5/6/9/10/17/18/19 увязывают identity, remaining attempts и deadline с RLM, PRIM, REG и SCH. Повтор sent может продолжать reconciliation после `not_after` в пределах repeat budget; это не первая попытка просроченной команды. Одна авторитетная KV запись допускает повторную публикацию того же результата. `uncertain` остаётся входной защитной формой для ENR, native эффектор его не выдаёт. | [Журнал аудита](v2-prephase-audit.ru.md). 19 ID, 46 сцен. | Продолжить Y-3-1675. |
+| Y-3-1675 | rate-limiting — RLM-2/3/4/6/7/8/9 согласуются с STR-5, EFC-5/17 и EFR-25: CAS, server time, deferrals не счета попыток, общий Retry-After и durable waiting sequence. Per-delivery dedup очищается только для своей NumDelivered. Ожидание не продлевает `not_after` и не допускается после sent в своей delivery. | [Журнал аудита](v2-prephase-audit.ru.md). 12 ID, 27 сцен. | Продолжить Y-3-1675. |

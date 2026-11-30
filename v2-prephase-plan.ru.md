@@ -1,6 +1,6 @@
 # Aegis v2 — план префаз
 
-**Статус. Y-1-1657 (`aggregation`) завершён. Следующий по плану — Y-1-1658 (`effect-runtime`).**
+**Статус. Y-1-1658 (`effect-runtime`) завершён. Следующий по плану — Y-1-1659 (`effect-scheduler`).**
 
 Рабочая ветка — `v2`. Во время работы делаем отдельные коммиты по каталогам. После приёмки результата сквашим рабочие изменения в один релизный коммит, единственный родитель которого — коммит тега `v1.0.0`. Тег `v2.0.0` укажет на этот коммит. Скваш и создание тега выполняются отдельной командой после проверок релизного дерева.
 
@@ -52,7 +52,7 @@ SHA и tree ID справочной реализации взяты из [фик
 | ☑ | Y-1-1655 | `commands` | 20 | Сверены admission, девять глаголов, dispatch и group operations. Записаны границы старения, служебных отказов и подтверждённого времени записи. [Журнал аудита](v2-prephase-audit.ru.md) |
 | ☑ | Y-1-1656 | `reconciliation` | 17 | Сверены gate, категории, repair и budgets. Зафиксированы фактические поля частичного отчёта, повтор страниц и отказ sinks. [Журнал аудита](v2-prephase-audit.ru.md) |
 | ☑ | Y-1-1657 | `aggregation` | 12 | Сверены идентичность item, batch, waiting, append и границы. Записано поведение при отмене исходного caller с duplicate waiters. [Журнал аудита](v2-prephase-audit.ru.md) |
-| ☐ | Y-1-1658 | `effect-runtime` | 29 | `internal/effectrt`, `internal/celenv`. Входы и выходы переходов, CAS, атомарность pending, ID вызовов, дедлайны, слоты, устаревшие ответы, keyed calls, групповые операции и лимиты. |
+| ☑ | Y-1-1658 | `effect-runtime` | 29 | Сверены контракты runtime. Зафиксированы `postCommitError` и окно повторов halt journal, которые тесты описывают точнее спецификации. [Журнал аудита](v2-prephase-audit.ru.md) |
 | ☐ | Y-1-1659 | `effect-scheduler` | 9 | `internal/scheduler`. Lease, создание и отмена таймеров, повторное срабатывание, cron, advisory о MaxDeliver, потерянный advisory и восстановление после перезапуска. |
 | ☐ | Y-1-1660 | `outbox` | 9 | `internal/outbox`. Порядок commit/flush, guard, сироты, фиксированные ID, повтор после окна, чистка, отдельный outbox и pending в записи процесса. |
 | ☐ | Y-1-1661 | `effector-contract` | 19 | `internal/effector`, `cmd/aegis/v2_effector.go`. Command/result, размеры сообщений, consumers, sent/done, дедлайны, retry/DLQ, регистрация, остановка, конечный исход записи. |
@@ -100,3 +100,4 @@ SHA и tree ID справочной реализации взяты из [фик
 | Y-1-1655 | Сверены 20 ID `commands` на срезе `243087a`. Сверены admission, девять глаголов, dispatch и group operations. Записаны границы старения, служебных отказов и подтверждённого времени записи. | [Журнал аудита](v2-prephase-audit.ru.md). | Y-1-1656 (`reconciliation`). |
 | Y-1-1656 | Сверены 17 ID `reconciliation` на срезе `243087a`. Сверены gate, категории, repair и budgets. Зафиксированы фактические поля частичного отчёта, повтор страниц и отказ sinks. | [Журнал аудита](v2-prephase-audit.ru.md). | Y-1-1657 (`aggregation`). |
 | Y-1-1657 | Сверены 12 ID `aggregation` на срезе `243087a`. Сверены идентичность item, batch, waiting, append и границы. Записано поведение при отмене исходного caller с duplicate waiters. | [Журнал аудита](v2-prephase-audit.ru.md). | Y-1-1658 (`effect-runtime`). |
+| Y-1-1658 | Сверены 29 ID `effect-runtime` на срезе `243087a`. Сверены контракты runtime. Зафиксированы `postCommitError` и окно повторов halt journal, которые тесты описывают точнее спецификации. | [Журнал аудита](v2-prephase-audit.ru.md). | Y-1-1659 (`effect-scheduler`). |

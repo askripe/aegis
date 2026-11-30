@@ -186,7 +186,7 @@ A resolution for a record without a known link (a start, or a restart after expi
 CLM-3 with `close {ticket}` without an episode (LNM-8 matches by ticket) for every link in its `links`; a later
 `aegis.ticket` SHALL do the same with its episode for its link; the
 `aegis.timer.closure` `pending_expiry` event SHALL end the record terminal `skipped` with outcome
-`unknown_ticket`.
+`unknown_ticket`. When the index lookup returns a non-`ok` result and the resolution is still recorded, the process SHALL rearm the index call. An `ok` result with an unsupported outcome or a malformed found index SHALL end `skipped` with outcome `bad_index` and SHALL NOT request a link close. A found index SHALL accept `links` as a list of nonempty `link.` keys or, when `links` is absent, a single legacy `link` key.
 
 #### Scenario: Hook before ticket event
 - **GIVEN** the state hook for SRE-12 arrived before `aegis.ticket`

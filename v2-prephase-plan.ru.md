@@ -1,6 +1,6 @@
 # Aegis v2 — план префаз
 
-**Статус. Y-1-1662 (`rate-limiting`) завершён. Следующий по плану — Y-1-1663 (`effector-primitives`).**
+**Статус. Y-1-1663 (`effector-primitives`) завершён. Следующий по плану — Y-1-1664 (`youtrack-effector`).**
 
 Рабочая ветка — `v2`. Во время работы делаем отдельные коммиты по каталогам. После приёмки результата сквашим рабочие изменения в один релизный коммит, единственный родитель которого — коммит тега `v1.0.0`. Тег `v2.0.0` укажет на этот коммит. Скваш и создание тега выполняются отдельной командой после проверок релизного дерева.
 
@@ -57,7 +57,7 @@ SHA и tree ID справочной реализации взяты из [фик
 | ☑ | Y-1-1660 | `outbox` | 9 | Сверены guard, publish/удаление, lease, TTL и trace. Записано поведение при ошибочной записи в начале sweep. [Журнал аудита](v2-prephase-audit.ru.md) |
 | ☑ | Y-1-1661 | `effector-contract` | 19 | Сверены envelopes, попытки, settlement и регистрация. Открыты точные требования к первому pull, shutdown, ревизиям регистрации и bridge outcome. [Журнал аудита](v2-prephase-audit.ru.md) |
 | ☑ | Y-1-1662 | `rate-limiting` | 12 | Сверены ключи, CAS, deferral, pauses и waiting. Учтены cleanup per-delivery cache и его связь с durable sequence. [Журнал аудита](v2-prephase-audit.ru.md) |
-| ☐ | Y-1-1663 | `effector-primitives` | 22 | `internal/effectors/primitive`. Входы, результаты и ошибки каждой операции, бюджеты внешних вызовов, render, blobs, маркеры и восстановление записи после потери ответа. |
+| ☑ | Y-1-1663 | `effector-primitives` | 22 | Сверены операции, пределы, шаблоны, preflight и write recovery. Отмечены условия повторной регистрации и надёжности отрицательных ответов. [Журнал аудита](v2-prephase-audit.ru.md) |
 | ☐ | Y-1-1664 | `youtrack-effector` | 21 | `internal/effectors/youtrack`. Операции, Aegis ID, надёжный промах поиска, блокировки, create/comment/attach, set_state, доступ к проектам, итог записи. |
 | ☐ | Y-1-1665 | `grafana-library` | 29 | `internal/grafanalib` и модульные YAML. Профили, подстановки, datasources, схемы вызовов, ограничения окон и рендера, деградация в текст, проверки установки и внутреннего профиля. |
 | ☐ | Y-1-1666 | `enrichment` | 28 | `enrich.yaml` и настройки. Create/repeat/close, профиль, полное и частичное обогащение, интервалы и пределы, заморозка плана, таймауты и выключение функции. |
@@ -105,3 +105,4 @@ SHA и tree ID справочной реализации взяты из [фик
 | Y-1-1660 | Сверены 9 ID `outbox` на срезе `243087a`. Сверены guard, publish/удаление, lease, TTL и trace. Записано поведение при ошибочной записи в начале sweep. | [Журнал аудита](v2-prephase-audit.ru.md). | Y-1-1661 (`effector-contract`). |
 | Y-1-1661 | Сверены 19 ID `effector-contract` на срезе `243087a`. Сверены envelopes, попытки, settlement и регистрация. Открыты точные требования к первому pull, shutdown, ревизиям регистрации и bridge outcome. | [Журнал аудита](v2-prephase-audit.ru.md). | Y-1-1662 (`rate-limiting`). |
 | Y-1-1662 | Сверены 12 ID `rate-limiting` на срезе `243087a`. Сверены ключи, CAS, deferral, pauses и waiting. Учтены cleanup per-delivery cache и его связь с durable sequence. | [Журнал аудита](v2-prephase-audit.ru.md). | Y-1-1663 (`effector-primitives`). |
+| Y-1-1663 | Сверены 22 ID `effector-primitives` на срезе `243087a`. Сверены операции, пределы, шаблоны, preflight и write recovery. Отмечены условия повторной регистрации и надёжности отрицательных ответов. | [Журнал аудита](v2-prephase-audit.ru.md). | Y-1-1664 (`youtrack-effector`). |

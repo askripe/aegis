@@ -45,25 +45,17 @@ const (
 	resolvedMax = 4102444800000
 )
 
-// httpClient uses youtrack.base_url and sends YOUTRACK_TOKEN as a Bearer token
-// on each bounded request. Construction performs no request or URL validation;
-// configuration owns form validation, while authentication and reachability
-// errors surface when a procedure performs ticket work.
-// See openspec/specs/ticketing/spec.md, YT-12 and YT-18.
+// httpClient implements the legacy adapter used by PRC-15. It sends bounded requests with the
+// configured token; configuration owns URL validation and request failures surface at the ordered
+// step.
 type httpClient struct {
 	base  string
 	token string
 	hc    *http.Client
 }
 
-// NewClient returns a YouTrack client using the configured base URL and token.
-// The token never reaches logs or errors. Redirects are not followed, so a 3xx
-// response reaches do unchanged and is treated as an error response.
-// See openspec/specs/ticketing/spec.md, YT-18.
-// See openspec/specs/process-lifecycle/spec.md, IF-20.
-// It returns the unexported client on purpose: code outside the package
-// passes the result straight to Export (as the core does) and so only ever
-// holds the exported *YouTrack.
+// NewClient constructs the legacy PRC-15 YouTrack adapter. It keeps secrets out of errors (IF-20)
+// and does not follow redirects.
 func NewClient(baseURL, token string) client {
 	hc := &http.Client{
 		Timeout: requestTimeout,
@@ -185,11 +177,8 @@ func (c *httpClient) comment(ctx context.Context, issue, text string) error {
 	return c.do(ctx, method, path, body, nil)
 }
 
-// do appends the API path to the configured base URL without normalization,
-// sends the Bearer token, and decodes a 2xx response into out. A non-2xx
-// response is an error, and errors expose no token, request body, or response body.
-// See openspec/specs/ticketing/spec.md, YT-12 and YT-18.
-// See openspec/specs/process-lifecycle/spec.md, IF-20.
+// do appends the legacy API path and decodes a successful response for PRC-15. Its errors omit
+// token, request and response data under IF-20.
 func (c *httpClient) do(ctx context.Context, method, path string, body any, out any) error {
 	var rd io.Reader
 	if body != nil {

@@ -257,8 +257,7 @@ func TestYT_12_TicketingFailureBoundary(t *testing.T) {
 			}
 		})
 	}
-	// E-58 (F-676 (e)): a final failed create result of class transient or
-	// timeout is handled as expired: create_retry, then overdue.
+	// TKM-2 and YT-12 gate rearming and the overdue outcome for retryable create results.
 	for _, tc := range []struct {
 		name    string
 		status  string
@@ -266,8 +265,8 @@ func TestYT_12_TicketingFailureBoundary(t *testing.T) {
 	}{
 		{name: "Final transient failure retries", status: "failed", failure: &effectrt.Error{Class: "transient", Code: "rate_limited"}},
 		{name: "Final timeout failure retries", status: "failed", failure: &effectrt.Error{Class: "timeout", Code: "request_timeout"}},
-		// The ticket create policy tries create_retry for eligible exhausted results from SCH-6 and
-		// then records the overdue outcome (TKM-2, TKM-5).
+		// TKM-2 and YT-12 rearm eligible exhaustion outcomes from SCH-6 before marking creation
+		// overdue.
 		{name: "Bridge exhausted no_outcome retries", status: "exhausted", failure: &effectrt.Error{Class: "exhausted", Code: "no_outcome"}},
 		{name: "Bridge exhausted write_sent retries", status: "exhausted", failure: &effectrt.Error{Class: "exhausted", Code: "write_sent"}},
 	} {
@@ -306,8 +305,8 @@ func TestYT_12_TicketingFailureBoundary(t *testing.T) {
 			}
 		})
 	}
-	// The TKM-5 retry branch accepts exhausted results with class exhausted and codes
-	// delivery_exhausted, no_outcome or write_sent. SCH-6 owns the bridge outcomes.
+	// TKM-2 and YT-12 cover creation retry after delivery_exhausted, no_outcome or write_sent. SCH-6
+	// owns bridge exhaustion.
 	for _, tc := range []struct {
 		name     string
 		status   string

@@ -262,9 +262,8 @@ func testTargetRegistration(t *testing.T) {
 	})
 }
 
-// yt18ConnectionKeys are the YouTrack connection key fragments the removed
-// YT-18 owned: the connection moved to the YouTrack effector (YTE-1, YTE-6),
-// so no ticket-owned settings member may carry them.
+// yt18ConnectionKeys are the legacy YouTrack connection fields. IF-18 and YTE-1 keep connection
+// configuration with the effector in v2.
 var yt18ConnectionKeys = []string{"youtrack", "base_url", "token"}
 
 // collectTagMembers walks a type and appends the struct-tag name of every
@@ -312,9 +311,8 @@ func collectSchemaProperties(node any, names *[]string) {
 	}
 }
 
-// TestYT_18_RemovedYouTrackConnectionConfiguration pins the disposition of the
-// removed YT-18: the ticket process holds no YouTrack connection configuration;
-// youtrack.base_url and the token belong to the YouTrack effector (YTE-1).
+// This verifies IF-18 and YTE-1 ownership of the YouTrack endpoint and token. The native ticket
+// process does not load either setting.
 func TestYT_18_RemovedYouTrackConnectionConfiguration(t *testing.T) {
 	t.Run("Ticket settings declare no connection members", func(t *testing.T) {
 		var members []string

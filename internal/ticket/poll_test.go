@@ -138,9 +138,8 @@ func TestPollComment(t *testing.T) {
 	}
 }
 
-// TestPollResolvedLog verifies the synthetic closure outcome record.
-// See openspec/specs/ticketing/spec.md, RV-19.
-// See openspec/specs/reverse-channel/spec.md, RV-28.
+// TestPollResolvedLog verifies the legacy poll outcome record under PRC-15 and PRC-20. RV-19
+// specifies the native synthetic resolution.
 func TestPollPublish(t *testing.T) {
 	t.Run("resolved", func(t *testing.T) {
 		e := newEnv(t)

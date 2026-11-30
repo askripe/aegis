@@ -491,8 +491,8 @@ func TestTicketConsumer(t *testing.T) {
 	}
 }
 
-// TestTicketHTTPClient verifies real YouTrack requests, cache use, and failure mapping.
-// See openspec/specs/ticketing/spec.md, YT-9, YT-12, YT-16 and YT-18.
+// TestTicketHTTPClient verifies the legacy client implementation of PRC-15, including project
+// lookup reuse and request failure mapping.
 func TestTicketClient(t *testing.T) {
 	c, _, yt, lb := openTicket(t)
 	yt.Set(createPath(), answerJSON(200, fmt.Sprintf(`{"idReadable":%q}`, T1)))

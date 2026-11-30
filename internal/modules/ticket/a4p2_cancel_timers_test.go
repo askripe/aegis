@@ -7,8 +7,8 @@ import (
 	"github.com/askripe/aegis/internal/effectrt"
 )
 
-// TestF1060EveryEntryIntoOpenArmsStatePoll checks RV-19 and TKM-5: every entry into open arms
-// state_poll, so closing can cancel the timer it owns under SCH-5.
+// TestF1060EveryEntryIntoOpenArmsStatePoll checks TKM-19 and RV-19. On close the process cancels
+// its own timer under SCH-5.
 func TestF1060EveryEntryIntoOpenArmsStatePoll(t *testing.T) {
 	for _, test := range []struct {
 		name  string

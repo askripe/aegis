@@ -1007,9 +1007,7 @@ func TestTicketInProgress(t *testing.T) {
 	}
 }
 
-// TestTicketStop verifies interruption and ticket consumer lifecycle handling.
-// See openspec/specs/ticketing/spec.md, YT-12.
-// See openspec/specs/process-lifecycle/spec.md, YT-15.
+// TestTicketStop checks interruption of the legacy ordered ticket consumer under IF-21 and IF-24.
 func TestTicketStop(t *testing.T) {
 	t.Run("blocked_records_get", func(t *testing.T) {
 		e := newEnv(t)

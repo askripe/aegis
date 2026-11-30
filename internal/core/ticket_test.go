@@ -67,9 +67,8 @@ func TestCoreTicket(t *testing.T) {
 	yt.Set("/api/issues?fields=idReadable", testyt.Answer{Status: 200, Body: fmt.Sprintf(`{"idReadable":%q}`, ticketTestIssue)})
 	yt.Set("/api/issues/"+ticketTestIssue+"/comments", testyt.Answer{Status: 200, Body: `{}`})
 
-	// core.Run receives the fake server's HTTP base URL and token and owns the
-	// ticket consumer; the test injects no extra consumer.
-	// See openspec/specs/ticketing/spec.md, YT-1 and YT-18.
+	// The test exercises the legacy PRC-15 ticket procedure with a configured client and no injected
+	// consumer. Native effector configuration is described in IF-18.
 	cfg := testConfig(s, "127.0.0.1:0")
 	cfg.YouTrackBaseURL = yt.URL()
 	cfg.YouTrackToken = ticketTestToken

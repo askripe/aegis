@@ -13,6 +13,33 @@ This is an installation and acceptance profile. The shipped definitions and mani
 
 Existing v1 launch and migration helpers may remain in the source tree for v2.0. They are outside this installation profile. Removal is deferred to v2.1 after checking for v2 callers. In particular, ordered procedures and shared recovery code are not classified as legacy solely because v1 also used them.
 
+## Configure the roles
+
+Use the same candidate image and JetStream resource names for every role in the installation. Provide a role-specific configuration and an admin listener for each process. The [deployment bundle](../../deploy/kustomization.yaml) is a template for Kubernetes. Its NATS and upstream addresses, image, Secret names, datasource UIDs and monitoring resources need to match the installation. Keep credentials in mounted files or the configured environment source. Ensure the NATS account can access the required streams and buckets. The platform provides durable storage and the selected replica topology.
+
+| Role | Base workflow settings |
+|---|---|
+| `effector:youtrack` | Set the upstream URL, token file, allowed project and permitted operations. Use the same project in `settings/ticket.yaml`. Verify the `Aegis ID` field and search before enabling traffic. |
+| `host` | Use normal mode and point `procedures.dir` at the shipped tree. To run only the base alert-to-ticket lifecycle, set `host.enable` to `[aggregate, closure, link, ticket]`. The loader still validates shipped variables. Supply the `grafana.base_url` and the base aliases referenced by those variables (`vm`, `loki` in the shipped host template). A base workflow needs no Grafana token or running Grafana-family effector. |
+| `ingress` | Configure separate Alertmanager and YouTrack source credentials, body limits and an admin listener. Alertmanager posts to `/v1/alertmanager`. The YouTrack workflow posts state changes to `/v1/youtrack`, and optionally posts comments to `/v1/youtrack/comment` if the command workflow is enabled. Protect the hook listener and keep the admin listener private. |
+
+Use the host configuration to provision, then start the YouTrack effector, host and ingress in the order below. Supply each role its own configuration file. The example paths are locations you provide.
+
+```sh
+aegis --config /etc/aegis/host.yaml provision
+aegis --config /etc/aegis/youtrack.yaml --roles=effector:youtrack
+aegis --config /etc/aegis/host.yaml --roles=host
+aegis --config /etc/aegis/ingress.yaml --roles=ingress
+```
+
+Run each long-lived role in its own process or Deployment. Inspect `/readyz` on the admin listener and the host's `/v1/registry` before opening the hook routes. Keep optional modules disabled by the selected `host.enable` list until their dependencies are ready.
+
+## Enable enrichment
+
+Choose a profile in `settings/enrichment.yaml` and supply the variable and datasource mappings used by that profile. Use the same base alias-to-UID mappings in the host and in the relevant effectors. Start each required `effector:metrics`, `effector:logs`, `effector:alerts` or `effector:grafana` role with its own configuration, upstream URL and scoped credential. Select `enrich` and the modules it calls in `host.enable`. The deployment bundle's wildcard enables every shipped module and therefore needs the full target set. Review the [runbook's deployment settings](runbook.md#10-deployment-inventory-and-configuration-rollout) and the [profile acceptance probes](../../openspec/specs/grafana-library/spec.md#requirement-grl-24--acceptance-probes-before-enabling-a-profile) for the selected renderer and queries.
+
+Before enabling traffic for the profile, check that the registry shows the required operations live and that the linked process types are fetching. Verify query registrations, then send an alert that matches the profile and check the resulting YouTrack comment or attachment. Keep the base workflow independent of optional targets by enabling only the base module list when testing it.
+
 ## Bootstrap sequence
 
 | Order | Action | Evidence before proceeding |

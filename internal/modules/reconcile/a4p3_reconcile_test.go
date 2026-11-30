@@ -86,11 +86,8 @@ func TestF1093ReadFailureBeforeDoneScanEndListsNoSentNoDone(t *testing.T) {
 	}
 }
 
-// TestF1094BudgetRefusedRetryNamesTheStop pins F-1094: an expired page whose
-// one retry is refused only because the work budget is spent ends the
-// collection with stopped {at: <state>, reason: collection_budget}; an expired
-// page that was already retried is a read failure, named by the owner's answer
-// E-68 to F-1067 (option (a')) as stopped {at: <state>, reason: read_failed}.
+// TestF1094BudgetRefusedRetryNamesTheStop checks RCN-6 and RCN-10: budget rejection stops
+// collection with its phase and reason, distinct from an unrecovered read failure.
 func TestF1094BudgetRefusedRetryNamesTheStop(t *testing.T) {
 	oldSent := map[string]any{"target": "youtrack", "op": "comment", "issue": "SRE-1",
 		"sent_at": testBaseTime.Add(-2 * time.Hour).UnixMilli()}

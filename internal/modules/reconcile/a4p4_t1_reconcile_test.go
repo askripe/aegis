@@ -53,15 +53,8 @@ func f1132Cases() []f1132Case {
 	}
 }
 
-// TestF1132BudgetRefusedRetryInEveryReadState extends the F-1094 check to
-// every collection read state (F-1132): an expired read that is the 400th
-// read of the run (the work budget) is not retried and ends the collection
-// with stopped {at: <state>, reason: collection_budget}; an expired read
-// after max_run ends it with reason max_run; an expired read that was already
-// retried is a read failure: stopped {at: <state>, reason: read_failed} (owner's
-// answer E-68 to F-1067, option (a')). The search state guards
-// its retry with the caller generation and the issues state with the yt_calls
-// gate, so they are tested here and not taken as copies of scan_done.
+// TestF1132BudgetRefusedRetryInEveryReadState checks RCN-6 and RCN-10 when the work budget ends
+// in each collection phase.
 func TestF1132BudgetRefusedRetryInEveryReadState(t *testing.T) {
 	for _, test := range f1132Cases() {
 		t.Run(test.state+" expired at the work budget", func(t *testing.T) {

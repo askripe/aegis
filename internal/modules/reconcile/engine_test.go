@@ -613,8 +613,7 @@ func testMarker(hash, episode string) string {
 func testRun(mode string) map[string]any {
 	run := map[string]any{"run": "all:req-1", "scope": "all", "mode": mode, "by": "test", "trigger": "req-1"}
 	if mode == "force" {
-		// E-25 / F-166 (P-32): a force run carries close_state, relink_state
-		// and relink_link_type; the values here are the CMD-15 defaults.
+		// The RCN-8 force run carries the write values; this test uses the CMD-15 defaults.
 		run["close_state"] = "Done"
 		run["relink_state"] = "Duplicate"
 		run["relink_link_type"] = "duplicates"

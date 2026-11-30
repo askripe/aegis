@@ -370,8 +370,8 @@ func TestEFR29ResumeReconciles(t *testing.T) {
 	if runBody["scope"] != "all" || runBody["mode"] != "force" || runBody["by"] != "resume:closure" {
 		t.Fatalf("run body = %#v", runBody)
 	}
-	// E-25 / F-166 (P-32): the resume force request carries the commands
-	// values, and the gate forwards them into the run.
+	// EFR-29 and RCN-8 carry the force-operation values from module resume through the gate into the
+	// run.
 	if runBody["close_state"] != "Done" || runBody["relink_state"] != "Duplicate" || runBody["relink_link_type"] != "duplicates" {
 		t.Fatalf("run force values = %#v", runBody)
 	}
@@ -438,8 +438,8 @@ func TestEFR29ResumeReconciles(t *testing.T) {
 	if err := json.Unmarshal(resolutions[0].Data, &envelope); err != nil {
 		t.Fatal(err)
 	}
-	// D-31: the origin of a reconciliation resolution lives inside the body
-	// (body.source, body.by); the ING-3 envelope stays closed.
+	// ING-3 has a closed envelope. The reconciliation origin and actor are in the synthetic
+	// resolution body (ING-10, RCN-9).
 	if envelope.Kind != "hook" || envelope.Source != "youtrack" || envelope.Type != "state" ||
 		envelope.Principal != "aegis" || envelope.Ingress != "reconcile" {
 		t.Fatalf("synthetic resolution envelope = %+v", envelope)

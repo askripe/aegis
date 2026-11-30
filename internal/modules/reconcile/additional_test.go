@@ -56,9 +56,8 @@ func testRCN2RunWatch(t *testing.T) {
 		if err := rig.start("aegis.reconcile.request", "req:done", map[string]any{"scope": "all", "mode": "report", "by": "cli"}); err != nil {
 			t.Fatal(err)
 		}
-		// E-23 / F-19: the finished transition cancels run_watch, so the stale
-		// delivery this subtest simulates is a redelivery of an already
-		// cancelled timer message (at-least-once semantics), not an armed one.
+		// RCN-2 and SCH-5 cancel run_watch when the run finishes. This case redelivers the
+		// already-cancelled timer.
 		rig.mu.Lock()
 		var stale effectrt.Timer
 		for _, timer := range rig.timers {

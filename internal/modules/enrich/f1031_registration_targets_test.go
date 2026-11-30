@@ -8,11 +8,8 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// F-1031, owner answer E-66 (option (b), P-126): the generated enrich
-// definition always declares the registration targets metrics and logs,
-// whatever query kinds the shipped enrichment.yaml uses; a target whose
-// entries evaluate to an empty map is neither written nor waited for by the
-// host (internal/host.TestWFEFC15StartupRegistrationGate).
+// ENR-23 and EFC-15 require the generated definition to declare metrics and logs registrations.
+// An empty entries map does not add a readiness dependency.
 func TestF1031EnrichDeclaresMetricsAndLogs(t *testing.T) {
 	var definition struct {
 		Registrations []struct {

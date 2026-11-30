@@ -5,13 +5,8 @@ import (
 	"testing"
 )
 
-// TestD241ContentFlagPostsLinksAndAnsweredQueries pins the owner answer E-80
-// to blocker F-1215 (option (a) of D-241, F-1216, P-162): enrich's own
-// content flag counts a
-// link or Explore item and an answered query or active-alerts item with no
-// text and no attachment, so a plan of only link items, or of one query that
-// answered only «no data», calls ticket_note and posts its comment. P-124
-// reads «content» as text or attachment for ticket_note's cut only.
+// TestD241ContentFlagPostsLinksAndAnsweredQueries checks ENR-17 and ENR-24: link-only and
+// answered non-render items can supply useful content without an image.
 func TestD241ContentFlagPostsLinksAndAnsweredQueries(t *testing.T) {
 	t.Run("a links-only plan posts its links", func(t *testing.T) {
 		r := newEnrichRig(t, linkOnlySettings(t))

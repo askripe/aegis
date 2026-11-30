@@ -5,9 +5,8 @@ import (
 	"testing"
 )
 
-// Owner answer E-66 to blocker F-1065, option (a) of D-215, P-129: a
-// successfully rendered panel item is handed to ticket_note with its attachment
-// and its dashboard link, like a failed item (the link is kept on every item).
+// The ENR-17 item path passes dashboard links to the GRL-28 comment composer alongside successful
+// attachments or text fallbacks.
 func TestD215SuccessfulItemKeepsLink(t *testing.T) {
 	r := newEnrichRig(t, twoItemSettings(t))
 	commands := startFullPlan(t, r, "SRE-D215")

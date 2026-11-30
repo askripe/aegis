@@ -366,11 +366,8 @@ func TestENR05EnvironmentScopePerEvent(t *testing.T) {
 	runENR05AdversarialScenarios(t)
 }
 
-// TestF1007NonTimestampStringIsIllTyped checks the owner answer E-53 to F-1007
-// (P-88): a starts_at or created_at that is a string but not an RFC 3339
-// timestamp is an ill-typed field (ENR-2): decision rejected, reason
-// bad_event, no call, plans unchanged, and the root stays alive for the next
-// event of the ticket.
+// TestF1007NonTimestampStringIsIllTyped checks ENR-2. An invalid starts_at or created_at string
+// is rejected before planning or calling targets.
 func TestF1007NonTimestampStringIsIllTyped(t *testing.T) {
 	at := mustTime(t, "2026-11-22T10:00:00Z")
 	for _, field := range []string{"starts_at", "created_at"} {

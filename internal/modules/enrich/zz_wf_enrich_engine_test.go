@@ -361,8 +361,8 @@ func TestWFQuotedMatcherReachesEffectorEscaped(t *testing.T) {
 	}
 	// The production template registry of the metrics effector escapes it.
 	templates := primitive.NewTemplateRegistry(map[string]string{"vm": "vm-uid-1"})
-	// The registration entries the shipped enrich definition's CEL derives
-	// from these settings (EFC-15, owner answer E-50).
+	// These are the EFC-15 entries derived by the shipped enrichment definition from the test
+	// settings (ENR-23).
 	registered, err := effectrt.LoadDefinitions("../../../procedures", effectrt.LoadOptions{})
 	if err != nil {
 		t.Fatal(err)

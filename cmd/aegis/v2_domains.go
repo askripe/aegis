@@ -1,12 +1,8 @@
 package main
 
-// The domain modules below register their settings validators with the shared
-// definition loader in init (TKM-12, RCN-*). Linking them into the binary is
-// what makes every host role validate those settings at startup. The enrich
-// domain links need the configured Grafana datasource aliases and base URL, so
-// they are installed by registerEnrichDomainLinks from the host composition
-// root before the definitions load (ENR-23). The EFC-15 registration entries
-// are CEL expressions of the enrich definition itself (owner answer E-50).
+// The domain modules register settings validators for the host loader (TKM-12, RCN-13, ENR-23).
+// Before loading definitions, the host supplies the Grafana base URL and datasource aliases
+// needed by enrichment. The definition supplies its EFC-15 expressions.
 import (
 	// The aggregate package is also imported by name in v2_migration.go, so
 	// this blank import is redundant; it is kept to list every domain module

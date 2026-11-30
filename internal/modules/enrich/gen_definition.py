@@ -338,11 +338,9 @@ def build_plan_transition(p, seq, source, raw_items, variant, cap=False, dynamic
         active_href = f'(dashboard==""?"":{dashboard_link("dashboard", "vars_map", "item_from", "item_to")})'
         pure_text = '""'
         render_slot = '(has(i.panel)||has(i.compare)&&params.items.exists(r,has(r.panel)))'
-        # ENR-17 as amended by P-162 (owner answer E-80 to blocker F-1215,
-        # option (a) of D-241): an item that needs no call (an explore or link
-        # item, or a panel or compare item built as a text item with a link
-        # under render.mode disabled (ENR-5) or past the render budget
-        # (ENR-15)) produced content, so a links-only plan posts its comment.
+        # ENR-17 counts useful non-render item outputs when deciding whether to post. ENR-5 covers
+        # render-disabled text fallbacks; ENR-26 keeps the calls at the high-level module
+        # boundary.
         initial = obj({"outcome": '"complete"', "class": '(remaining==0&&render_slot?"limit":"")',
                        "code": '(remaining==0&&render_slot?"budget_exceeded":"")',
                        "text": "md_prepared(pure_text,text_cap)", "attachment": '""', "attachments": "[]",

@@ -162,11 +162,8 @@ func TestGRL22CommentHeaderThroughRealTicketNote(t *testing.T) {
 	})
 }
 
-// TestF1004SmallCommentLimitStillPosts drives the enrich note command of an
-// ordinary full plan with limits.max_comment_bytes at its minimum 1024
-// through the real ticket_note (owner answer E-53 to F-1003, P-86): the
-// comment is still composed within the bound, with the header first and
-// every item title kept.
+// TestF1004SmallCommentLimitStillPosts exercises ENR-16 and GRL-28 at the GRL-29 minimum comment
+// budget.
 func TestF1004SmallCommentLimitStillPosts(t *testing.T) {
 	settings := cloneSettings(t, testSettings())
 	limits := settings["defaults"].(map[string]any)["limits"].(map[string]any)

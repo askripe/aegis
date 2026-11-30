@@ -8,13 +8,8 @@ import (
 	"testing"
 )
 
-// TestEnrichDefinitionMatchesGenerator pins the owner answer E-80 to blocker
-// F-1219 (option (a) of D-243, F-1220, P-163): procedures/processes/enrich.yaml is exactly
-// what gen_definition.py writes. The test copies the generator into a
-// temporary tree with the layout internal/modules/enrich/ and
-// procedures/processes/, runs it with python3 -I and compares the written
-// definition with the shipped one byte for byte. It writes nothing into the
-// repository. Without python3 on PATH the check is skipped.
+// TestEnrichDefinitionMatchesGenerator checks that the shipped enrichment definition implementing
+// ENR-6, ENR-17 and ENR-26 matches the generator byte for byte.
 func TestEnrichDefinitionMatchesGenerator(t *testing.T) {
 	python, err := exec.LookPath("python3")
 	if err != nil {

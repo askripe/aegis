@@ -23,11 +23,8 @@ func repeatReferenceSettings(t *testing.T) map[string]any {
 	return settings
 }
 
-// TestF1001RepeatReferencesResolveToFullList checks the owner answer E-53 to
-// F-1001 (P-85): an explore.from or compare.items reference of a repeat.items
-// entry resolves to the plan's own list first and then to the profile's full
-// item list; a referenced query without its label still omits the item with
-// note missing_label.
+// TestF1001RepeatReferencesResolveToFullList checks the reference resolution of ENR-29 and GRL-17
+// for repeat items that refer to a full-plan item.
 func TestF1001RepeatReferencesResolveToFullList(t *testing.T) {
 	t.Run("explore and compare of full-list items run in a slice", func(t *testing.T) {
 		r := newEnrichRig(t, repeatReferenceSettings(t))

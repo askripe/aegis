@@ -345,9 +345,8 @@ func TestENR15AttachmentNames(t *testing.T) {
 			t.Fatalf("slice panel degraded although no render was issued: %#v", record.Data["pending"])
 		}
 	})
-	// F-1099 (owner answer E-66 to blocker F-1029, option (a) of D-194, P-125):
-	// a render slot cancelled by the waiting skip keeps its reservation in
-	// data.renders, through the other item's result and the note.
+	// This ENR-19 case checks that a reserved render remains counted when a waiting branch cancels
+	// its slot (EFR-18).
 	t.Run("slot cancelled by the waiting skip keeps its reservation", func(t *testing.T) {
 		r := newEnrichRig(t, twoItemSettings(t))
 		commands := startFullPlan(t, r, "SRE-F1099W")
@@ -380,9 +379,8 @@ func TestENR15AttachmentNames(t *testing.T) {
 			t.Fatalf("render count after the note = %d, want 1", got)
 		}
 	})
-	// F-1099 (owner answer E-66 to blocker F-1029, option (a) of D-194, P-125):
-	// a render slot cancelled by close (repeat.on_closed abandon) keeps its
-	// reservation.
+	// The ENR-12 abandon-on-close branch cancels the render slot under EFR-18 but keeps its budget
+	// reservation (GRL-7).
 	t.Run("slot cancelled by close keeps its reservation", func(t *testing.T) {
 		settings := twoItemSettings(t)
 		settings["defaults"].(map[string]any)["repeat"].(map[string]any)["on_closed"] = "abandon"

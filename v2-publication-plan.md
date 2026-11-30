@@ -6,7 +6,7 @@ Prepare Aegis v2.0 for a clean installation. Retain the imported implementation 
 
 Prepare a separate GitHub history with exactly two commits: an audited v1 snapshot for historical reference, followed by the audited v2 snapshot. Keep the detailed working history locally.
 
-**Status: Phase 1 in progress. Y-1-1441 is complete. The first unchecked step is Y-1-1427.**
+**Status: Phase 1 checklist complete. The first unchecked item is owner acceptance at Gate V2-1.**
 
 The local [v1 production plan](production-update-plan.md) is the model for checkpoints, explicit gates, and evidence. Its deployment procedures and production permissions do not carry over to this plan.
 
@@ -80,7 +80,9 @@ Use the existing OpenSpec and runbook as the basis for the clean profile. Preser
   - Y-2-1446 verifies the complete flow from empty stores, including issue creation and reuse, actual aggregated writes and stale callback isolation across two episodes. The strict timestamp contract remains in Y-2-1445.
 - [x] **Y-1-1441 — Review storage and lifecycle release blockers.** `IF-15` and `ING-9` separate provisioning from native host consumer creation and require the durables and active fetchers before connecting sources. `STR-8` specifies TTL support when the platform creates the fresh data bucket. The clean profile retains the shipped compaction default (`false`). Comprehensive reconciliation of inherited requirements remains deferred.
   - Docker tests passed for provision on existing empty stores, compatible store checks, replication and compaction (`TestV2ProvisionFromStoresWithoutConsumers`, `TestIF14StoreCompatibilityAtStartup`, `TestSTR4ReplicationProfile`, `TestSTR9MembershipCompactionOfClosedEpisodes`). The provision test uses `proc-writer`. Y-2-1506 must exercise the shipped types and record their durable creation and active fetch state before the first hook. Y-2-1446 checks retention with compaction disabled.
-- [ ] **Y-1-1427 — Set v2 specification and publication boundaries.** Identify the maintained OpenSpec, the applicable clean profile and the historical proposals. Check links and record which remaining issues must be resolved before v2.0.
+- [x] **Y-1-1427 — Set v2 specification and publication boundaries.** The [OpenSpec index](openspec/project.md) identifies the maintained specifications, the clean profile, both already-applied proposals and the historical `v1.0.0` checkout. Checked 134 relative link targets across the handoff documents and verified 25 capabilities, 471 unchanged requirement IDs and 899 scenarios.
+  - Phase 2 release checks: rehearse the shipped durables on empty stores (Y-2-1506), implement and verify `changed_at` (Y-2-1445), align `AGG-2` with the verified 16 KiB JSON-encoded item limit and its separate family limits (Y-2-1507), and verify actual readiness, integrations and the full lifecycle (Y-2-1430, Y-2-1446, Y-2-1431). The [traceability record](docs/v2/traceability.md#open-clean-release-discrepancies) records runtime and specification gaps. The imported evidence still omits 40 inherited IDs from the delta-based traceability table.
+  - Phase 3 audits the two standalone snapshots. Historical proposals and local plans can contain working context and must be covered by the disclosure review. No publication history has been assembled.
 
 ### Gate V2-1 — clean v2 contract accepted
 
@@ -166,3 +168,4 @@ Use Git-tracked summaries for decisions and reproducible checks. Raw logs, rende
 | 2026-11-30 | Y-1-1505 | Aligned the stream and ingress duplicate-window rules and the expired-command scenarios. Checked five requirement blocks, ran four focused Go tests in Docker with exit code 0, and left application code unchanged. | Stop before Y-1-1440. |
 | 2026-11-30 | Y-1-1440 | Scoped YT-9 to repeat item text, aligned the TKM-7 key with AGG-2 and the shipped process, and reviewed the first firing, repeat, closure and reopen acceptance criteria. Eight focused Docker tests passed. | Review clean storage and lifecycle under Y-1-1441. |
 | 2026-11-30 | Y-1-1441 | Aligned IF-15, ING-9 and STR-8 with the clean profile. Documented the durable readiness boundary, platform-owned settings and membership retention with compaction disabled. Four focused Docker tests passed. | Define specification and publication boundaries under Y-1-1427. |
+| 2026-11-30 | Y-1-1427 | Indexed the maintained v2 contract, marked the already-applied proposals historical, and identified the v1 checkout and the open clean-release checks. Validated 134 relative link targets and the structure of 25 capabilities, 471 requirement IDs and 899 scenarios. | Await explicit owner acceptance of Gate V2-1. Phase 2 has not started. |

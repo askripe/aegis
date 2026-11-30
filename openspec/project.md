@@ -1,56 +1,19 @@
-# aegis OpenSpec project
+# Aegis OpenSpec project
 
 ## Purpose
 
-aegis is a proof-of-concept event-processing core for Alertmanager and YouTrack integration. It persists incoming Alertmanager webhooks, emits alert events, groups alerts into episodes, creates or updates YouTrack tickets and closes links from the reverse YouTrack channel.
-
-This OpenSpec tree is the normative v1 description of the behaviour implemented by the checked-out repository. It is maintained manually; the migration does not install or execute OpenSpec tooling.
-
-## Product boundary
-
-The v1 product boundary includes:
-
-- the `aegis` process and its HTTP endpoints;
-- NATS JetStream and KV behaviour exposed through the core interfaces;
-- the procedure and module language implemented by the loader, CEL environment and runner;
-- the four active procedures and two active modules under `procedures/now/`;
-- the YouTrack HTTP client used by the ticketing procedure;
-- observable startup, shutdown, retry, logging and error behaviour.
-
-The boundary does not include:
-
-- Alertmanager itself;
-- NATS server implementation or administration beyond the stores, stream and consumers required by aegis;
-- the external YouTrack workflow that sends the reverse callback;
-- ingress-controller implementation;
-- deferred procedures under `procedures/later/`;
-- historical development plans, decisions and review records.
+Aegis processes Alertmanager webhooks through NATS JetStream. Native v2 hosts record alerts and group them into episodes, coordinate ticket creation and closure, and route requests to effectors. YouTrack and optional Grafana enrichment are configured as integrations.
 
 ## Authority
 
-1. `openspec/specs/*/spec.md` defines required v1 behaviour.
-2. Production Go and `procedures/now/` are the actual implementation.
-3. Adjacent `design.md` files explain that implementation and are non-normative.
-4. `docs/v1/` explains and operationalizes v1 without adding requirements.
-5. Pre-v1 development history is archived outside the current repository and is never required to interpret v1.
+1. The capability specifications below define the maintained v2 contract. The [v2.0 clean installation profile](../docs/v2/clean-install.md) selects the requirements needed for a fresh deployment. The [runbook](../docs/v2/runbook.md) describes operations.
+2. The [production Go code](../cmd/aegis/) and [shipped definitions](../procedures/processes/) implement the contract. Adjacent design notes explain implementation choices and may describe earlier versions. The [v2 traceability record](../docs/v2/traceability.md) maps the imported requirements to available evidence and records open discrepancies. A test reference alone does not establish end-to-end coverage.
+3. The [enrichment proposal](changes/add-alert-enrichment/proposal.md) and [architecture proposal](changes/add-aegis-v2/proposal.md) are historical inputs already consolidated into the maintained specifications. Their deltas have already been applied.
+4. For v1, read the [v1 guide](../docs/v1/README.md) and its relative specification links in the `v1.0.0` checkout. The same relative paths in a v2 checkout lead to v2 specifications.
 
-A disagreement is recorded as a `GAP-*` entry in `docs/v1/traceability.md`; neither code nor prose silently overrides a requirement.
+The migration capability applies to installations migrating v1 data. The v2.0 clean path starts with isolated, empty resources. The ordered workflow runtime and compatibility code remain available for v2.0. Legacy removal is planned for v2.1.
 
-## Glossary
-
-| Term | Meaning |
-|---|---|
-| record | Immutable persisted representation of one accepted Alertmanager webhook |
-| alert event | `aegis.alert` event selecting one alert inside a record |
-| alert identity | Lowercase SHA-256 of the alert's `alertname` |
-| link | Mutable state for one alert identity, keyed by `link.<hash>` |
-| episode | Decimal event sequence that identifies one open interval of a link |
-| membership | Immutable record that associates one record alert with an episode |
-| ticket index | Mapping from a readable YouTrack issue id to its link key |
-| procedure | YAML-defined bus-triggered or HTTP-triggered ordered workflow |
-| module | YAML-defined reusable named checks and actions used by procedures |
-| current procedure | A procedure or module under `procedures/now/` |
-| reverse channel | YouTrack callback and synthetic-resolution path that closes an open ticketed link |
+Specifications are maintained as Markdown and can be reviewed without installing OpenSpec tooling.
 
 ## Specification conventions
 
@@ -64,35 +27,32 @@ A disagreement is recorded as a `GAP-*` entry in `docs/v1/traceability.md`; neit
 
 ## Identifier policy
 
-The following existing families retain their established meaning where current:
-
-- `MOD-1`…`MOD-22`
-- `IF-1`…`IF-24`
-- `LNK-1`…`LNK-18`
-- `YT-1`…`YT-19`
-- `RV-1`…`RV-28`
-
-The current procedure-runtime requirements use `PRC-1`…`PRC-20`.
-
-The following identifiers are retired or rejected and MUST NOT be reused:
-
-- `LNK-17`
-- `YT-17`
-- `RV-24`
-- provisional `PRC-21`
-- provisional `PRC-22`
-
-Verification identifiers such as `BC-*`, `LT-*`, `BT-*`, `RB-*` and `CB-*` identify evidence, not requirements.
+Keep existing requirement IDs stable. The retired `LNK-17`, `YT-17` and `RV-24` and the rejected `PRC-21` and `PRC-22` MUST NOT be reused. Additional removals from the consolidation are recorded in the [ID ledger](../docs/v2/spec-id-ledger.md). Verification identifiers identify evidence.
 
 ## Capabilities
 
-| Capability | Responsibility |
-|---|---|
-| [ingestion](specs/ingestion/spec.md) | Alertmanager request, record and alert-event contract |
-| [storage](specs/storage/spec.md) | Persistent record/data store guarantees |
-| [event-bus](specs/event-bus/spec.md) | Event publication and durable delivery lifecycle |
-| [procedure-runtime](specs/procedure-runtime/spec.md) | Procedure/module format, CEL and execution semantics |
-| [linking](specs/linking/spec.md) | Alert identity, episode, membership and link event |
-| [ticketing](specs/ticketing/spec.md) | YouTrack creation, comment, index and poll behaviour |
-| [reverse-channel](specs/reverse-channel/spec.md) | Reverse callback and link closure |
-| [process-lifecycle](specs/process-lifecycle/spec.md) | Configuration, composition, readiness, logging and termination |
+- [aggregation](specs/aggregation/spec.md)
+- [commands](specs/commands/spec.md)
+- [effect-runtime](specs/effect-runtime/spec.md)
+- [effect-scheduler](specs/effect-scheduler/spec.md)
+- [effector-contract](specs/effector-contract/spec.md)
+- [effector-primitives](specs/effector-primitives/spec.md)
+- [enrichment](specs/enrichment/spec.md)
+- [event-bus](specs/event-bus/spec.md)
+- [grafana-library](specs/grafana-library/spec.md)
+- [ingestion](specs/ingestion/spec.md)
+- [ingress](specs/ingress/spec.md)
+- [linking](specs/linking/spec.md)
+- [migration](specs/migration/spec.md)
+- [module-host](specs/module-host/spec.md)
+- [observability](specs/observability/spec.md)
+- [outbox](specs/outbox/spec.md)
+- [procedure-runtime](specs/procedure-runtime/spec.md)
+- [process-lifecycle](specs/process-lifecycle/spec.md)
+- [rate-limiting](specs/rate-limiting/spec.md)
+- [reconciliation](specs/reconciliation/spec.md)
+- [registry](specs/registry/spec.md)
+- [reverse-channel](specs/reverse-channel/spec.md)
+- [storage](specs/storage/spec.md)
+- [ticketing](specs/ticketing/spec.md)
+- [youtrack-effector](specs/youtrack-effector/spec.md)

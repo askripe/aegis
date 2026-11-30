@@ -2,6 +2,15 @@
 
 Each effective ADDED, MODIFIED, and REMOVED requirement of `add-alert-enrichment` and `add-aegis-v2` has exactly one row. Where both changes use an ID, the row follows `add-aegis-v2`. Test names use the `<package>.<TestName>` form and contain scenario subtests asserting the requirement's THEN clauses. Rollout and live probes are outside this implementation package.
 
+## Open clean-release discrepancies
+
+| Gap | Current evidence | Release check |
+|---|---|---|
+| GAP-STATE-TIMESTAMP | The [approved ingress contract](../../openspec/specs/ingress/spec.md#requirement-ing-4--hook-deduplication-keys) requires valid `changed_at` for YouTrack state hooks. The implementation still includes the old missing-timestamp path. | Verify HTTP 400 and zero publication for invalid input and stale-event isolation at closure. |
+| GAP-AGG-2 | [AGG-2](../../openspec/specs/aggregation/spec.md#requirement-agg-2--item-call-and-aggregation-key) states an 8 KiB limit. The [shipped process](../../procedures/processes/aggregate.yaml) checks 16 KiB of JSON-encoded payload, and [the boundary test](../../internal/modules/aggregate/w4_a4_test.go) asserts that limit. Per-family composed text has a separate size check. | Align the stated limit and its scenario with the verified runtime boundary before release. |
+
+## Imported evidence
+
 The 9.1 suite's three 3-node tests are `internal/e2e.TestTask91ThreeNodeJetStream`, `internal/natsx.TestSTR4ReplicationProfile`, and `internal/host.TestHST7ScaleFromTwoToFourHosts`; single-node capability tests run alongside them (owner answer to blocker F-687 (D-145), P-120). The R3 CAS race in the first two is repeated on a fresh key, at most 5 rounds, until a round has a winner; a won round requires exactly one winner and `ErrRevision` for the others (owner E-60, option (c) of D-167).
 
 | ID | Capability | Implementation | Tests | Note |

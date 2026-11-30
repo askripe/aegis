@@ -1,5 +1,7 @@
 # Change: add-aegis-v2 — process roles, domain modules, effectors and rate limiting
 
+> Historical proposal. Its delta is already part of the [maintained v2 specifications](../../project.md).
+
 ## Why
 
 Aegis v1 runs as one process that takes webhooks, links alerts, creates tickets and closes them, all in one place. The

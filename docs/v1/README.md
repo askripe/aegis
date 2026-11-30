@@ -1,6 +1,8 @@
 # aegis v1 documentation
 
 > This is the primary English version. Russian translation: [README.ru.md](README.ru.md).
+>
+> Historical v1 guide. Read it in the `v1.0.0` checkout for the v1 code and normative specifications. In a v2 checkout, use the [v2 specification index](../../openspec/project.md).
 
 This directory describes the current state of aegis: what the product does, how the implementation is structured, and how its behaviour relates to the normative specification. The v1 documents are self-contained and do not require the development history.
 

@@ -1,5 +1,7 @@
 # Change: add-alert-enrichment
 
+> Historical proposal. Its delta was applied before the architecture delta in the [maintained v2 specifications](../../project.md).
+
 ## Why
 
 The owner asked for a module "который сможет можно вызывать из других cel-задач передавая параметры чтобы он вставит в тикет картинки/графики/текущее состояние алертов/графики за прошлое и повторное срабатываение", reminded that "мы собираемс переходить на схему работы с очередью и эффеекторами - возможно это разные модули", and fixed the layering:

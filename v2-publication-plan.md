@@ -6,7 +6,7 @@ Prepare Aegis v2.0 for a clean installation. Retain the imported implementation 
 
 Prepare a separate GitHub history with exactly two commits: an audited v1 snapshot for historical reference, followed by the audited v2 snapshot. Keep the detailed working history locally.
 
-**Status: Phase 2 checklist complete. The first unchecked item is owner acceptance at Gate V2-2.**
+**Status: Gate V2-2 accepted. Y-3-1447 is complete. The first unchecked step is Y-3-1448.**
 
 The local [v1 production plan](production-update-plan.md) is the model for checkpoints, explicit gates, and evidence. Its deployment procedures and production permissions do not carry over to this plan.
 
@@ -117,7 +117,7 @@ Local evidence directory: `/tmp/aegis-v2-acceptance.834EXb`. The initial root lo
 
 ### Gate V2-2 — implementation accepted
 
-- [ ] **Owner acceptance.** Review the full Go run and manifest renders after the last code change. Confirm isolated readiness and the first alert → issue → enrichment → repeat → closure → stale callback → new episode workflow. Review resend on another ingress, replica interruption, and a lost external write response. Verify effect counts and state in JetStream and test YouTrack. Record any accepted limits.
+- [x] **Owner acceptance.** On 2026-11-30 the owner accepted the local Phase 2 evidence and authorized Y-3-1447. The evidence covers Docker, local doubles and local rendering. Kubernetes admission and live upstream probes remain installation-specific.
 
 ## 6. Phase 3 — prepare two audited GitHub commits
 
@@ -125,7 +125,7 @@ Prepare the publication snapshots from the tagged v1 and the accepted v2 candida
 
 ### v1 historical snapshot
 
-- [ ] **Y-3-1447 — Inventory disclosure risks.** Review tracked production plans, records and `verification/deployment/`, plus `procedures/later/`, test fixtures and the Docker verification README. Record paths, disclosure category and proposed disposition without copying sensitive values. Audit the remaining tree for internal domains, namespaces, registry and storage names, identities, credentials and raw evidence.
+- [x] **Y-3-1447 — Inventory disclosure risks.** Reviewed all 170 tracked files at `v1.0.0` and recorded private operations material, prototype dispositions, coupled fixtures, metadata and publication checks in [Appendix A](#appendix-a-v1-disclosure-inventory). No publication snapshot was assembled at this step.
 - [ ] **Y-3-1448 — Remove internal operations material from the public tree.** Exclude the production plans, detailed records and environment-bound deployment scripts. Keep the reusable verification harness and a neutral historical summary. Verify the exact file list, links and any remaining references.
 - [ ] **Y-3-1449 — Sanitize examples and test fixtures.** Replace internal values with neutral fixtures. Review prototypes individually for inclusion. Verify the diff stays within sanitization scope and rerun affected checks, then the full suite.
 - [ ] **Y-3-1432 — Seal public v1.** Add a historical README and verify licensing, ownership metadata, test results and the complete clean tree. Assemble the audited v1 root commit locally.
@@ -194,3 +194,43 @@ Use Git-tracked summaries for decisions and reproducible checks. Raw logs, rende
 | 2026-11-30 | Y-2-1446 | Owner approved keeping the exact internal ledger comparison in CI and validating the installation's own catalog at runtime. | Verify the loader and the full portable enrichment workflow. |
 | 2026-11-30 | Y-2-1446 | Implemented the approved GRL-21 scope. Grafana library and deploy suites passed. The native integrated scenario passed in Docker with a local catalog, two episodes and exact issue, comment, record and stream counts. | Run full local acceptance under Y-2-1431. |
 | 2026-11-30 | Y-2-1431 | Corrected two test expectations found by the initial full run. The uncached full root rerun, celcheck, resilience tests, and both local renders passed. Recorded evidence and scope above. | Await explicit owner acceptance of Gate V2-2. Phase 3 has not started. |
+| 2026-11-30 | Gate V2-2 | Owner accepted the Phase 2 evidence and authorized the v1 audit under Y-3-1447. | Read the immutable v1.0.0 tree and classify disclosure findings. |
+| 2026-11-30 | Y-3-1447 | Audited all 170 files at the v1 tag and recorded dispositions in Appendix A. Confirmed that the v1 tag resolves to a single root commit. | Await the command for Y-3-1448. |
+
+## Appendix A. v1 disclosure inventory
+
+Audited commit `7200f3da92cd3155a7818b3d0b34ab2cd5ab4724`, tree `c6bc5a9576b2e6777e307d0d26758ee8b793a8fc`. Read the tracked blobs directly from Git. The tree has 170 regular files, including nine executable scripts, and no tracked binary or archive, symlink, submodule, evidence directory, dotenv file or private-key file. Searched file contents for infrastructure and business identifiers, endpoints, local paths, issue and identity patterns, credential literals, notification destinations, private operations references and evidence names. Reviewed candidates in their file context and compared the retained Markdown link paths with the tagged tree. The scan found fixture credentials and environment-variable references. It found no signatures for the scanned provider tokens, private-key blocks or credential-bearing URLs. This inventory applies to the tagged tree. The assembled public tree and its Git metadata still require a separate review.
+
+| Tagged material | Disclosure category | Proposed disposition and reason |
+|---|---|---|
+| `production-update-plan.md` and `production-update-record.md` | Release workflow, production topology, registry and cluster targets, operator paths, issue and episode references, timings, image and evidence details | Exclude both. Use a short historical release summary in the public README drawn from reviewed outcomes. |
+| `verification/deployment/` (10 tracked files, including `.gitignore`) | Production preflight, publish, rollout, rollback, health and equivalence scripts bind to a private environment. They name local evidence paths and secret or auth sources. | Exclude the entire directory from the historical snapshot. Retain the generic procedures in the public operations guide where they can be expressed using operator-provided parameters. |
+| `verification/docker/README.md` | Personal filesystem paths, local provenance and project-specific issue examples | Keep after replacing home paths with repository-relative instructions and using neutral fixture examples. |
+| Remaining six `verification/docker/` files | Local Compose topology, disposable fixture values, injected credentials and a YouTrack double with project-specific example IDs. | Keep the harness and ignore rules. Align the double and its tests with the neutral project default. Preserve secret injection, a clearly fake example env file and local-only service endpoints. |
+| `procedures/now/ticket.yaml`, `internal/procedure/{dump,load}_test.go`, `internal/ticket/{fakes,pollwiring,procedure_helpers}_test.go`, `cmd/aegis/main_test.go`, `internal/core/{closure,ticket}_test.go`, `internal/runner/{difference,helpers,steps,texts,youtrack}_test.go` | The active ticket procedure hard-codes a project key. Test ticket IDs, snapshots and expected payloads use project-like identifiers. | Neutralize the sample default, mocks, assertions and corresponding documentation together in Y-3-1449. Preserve field grammar, transition behavior, event subjects, and the ticket and episode assertions. |
+| `internal/config/config_test.go`, `internal/core/reverse_log_test.go`, `internal/testnats/testnats.go` and the HTTP fixtures under `cmd/aegis/`, `internal/core/`, `internal/runner/` and `internal/ticket/` | Synthetic endpoints, auth inputs and negative tests. Some fixtures use non-reserved hostnames or secret-shaped values. | Keep the checks. Replace arbitrary hostnames where necessary with reserved or local names, and keep unmistakably synthetic credentials. Preserve the tests for missing, incorrect and redacted values. |
+| `docs/v1/` and `openspec/` | Remaining operational runbook prose, fixture names, references to archived procedures, and local development or verification context | Keep generic install, configuration, runbook and normative content. Review links and descriptive references in the English and Russian backlog and roadmap, `docs/v1/operations/{configuration,deployment,install,verification}.md`, `openspec/AGENTS.md` and `openspec/project.md` when exclusions are applied. Keep normatively defined NATS subjects, key shapes and public configuration defaults. |
+| `go.mod`, dependent Go imports and Git commit headers | Project ownership and repository identity. The existing tag carries an author and committer name and email. | Confirm the public module path and commit author metadata before sealing public v1. If the chosen module path differs, update imports as one change and rerun the tests. Preserve the Apache 2.0 license text. |
+| `procedures/templates/{bus-procedure,http-procedure}.yaml` and `procedures/templates/modules/module.yaml` | Reusable DSL examples | Keep after example review. The future runbook template has a separate disposition below. |
+
+### Prototype disposition
+
+The v1 Docker verification harness mounts `procedures/now/`. The binary loads the directory specified by `procedures.dir`. No Go source or test references a specific file in `procedures/later/`. Keep the conceptual roadmap public using neutral descriptions. If a later publication step retains any prototype, it needs a portable fixture and a clear experimental label.
+
+| Tagged prototype | Disclosure category | Proposed disposition and reason |
+|---|---|---|
+| `procedures/later/client-context-cmdb.yaml` | CMDB and client-routing sketch | Exclude. Describing the future integration in the roadmap preserves the design intent. |
+| `procedures/later/escalation-timer.yaml` | Escalation model and project-like issue example | Exclude the environment-shaped example. Retain escalation as a neutral roadmap item. |
+| `procedures/later/modules/checks.yaml` | Prototype checks | Exclude with the prototype workflows that use it. |
+| `procedures/later/modules/episode.yaml` | Prototype episode helpers | Exclude. The shipped linking procedure and its specification cover the v1 lifecycle. |
+| `procedures/later/modules/global-checks.yaml` | Shared prototype check rules | Exclude with the prototype workflow set. |
+| `procedures/later/modules/grafana.yaml` | Query and Grafana payload shapes | Exclude with the unfinished integration. Keep the feature on the roadmap. |
+| `procedures/later/modules/runbook.yaml` | Notification and runbook routing shapes | Exclude with the unfinished runbook flows. |
+| `procedures/later/modules/youtrack-attach.yaml` | Prototype attachment helper | Exclude with the enrichment examples that use it. |
+| `procedures/later/recurring-problem-ticket.yaml` | Prototype recurrent-ticket policy | Exclude. Keep a neutral roadmap description if needed. |
+| `procedures/later/runbook-infra-redis-02.yaml` | Workload and metric names, Grafana endpoint and runbook or notification details | Exclude the whole example. A public example would need an independent synthetic workload and query. |
+| `procedures/later/ticket-from-annotations.yaml` | Experimental ticket routing from alert annotations | Exclude with the later procedures. The current ticket contract remains in OpenSpec. |
+| `procedures/later/ticket-grafana-enrich.yaml` | Grafana endpoint and environment-specific query and dashboard inputs | Exclude the whole example. Keep Grafana enrichment as a roadmap item. |
+| `procedures/templates/runbook-procedure.later.yaml` | Deferred runbook example with environment-shaped names and metric inputs | Exclude with the prototypes. A future generic template needs synthetic inputs. |
+
+For the public root commit review, verify the file allowlist and all relative references after applying exclusions. Re-scan the exact tree for sensitive strings and fixture values, inspect author and committer metadata, and check the tag and parent boundary. Run the v1 Go and Compose verification against the sanitized settings in Docker. Keep this working plan and internal audit out of the public trees.

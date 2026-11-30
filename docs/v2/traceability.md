@@ -2,13 +2,11 @@
 
 Each effective ADDED, MODIFIED, and REMOVED requirement of `add-alert-enrichment` and `add-aegis-v2` has exactly one row. Where both changes use an ID, the row follows `add-aegis-v2`. Test names use the `<package>.<TestName>` form and contain scenario subtests asserting the requirement's THEN clauses. Rollout and live probes are outside this implementation package.
 
-## Open clean-release discrepancies
-
-| Gap | Current evidence | Release check |
-|---|---|---|
-| GAP-AGG-2 | [AGG-2](../../openspec/specs/aggregation/spec.md#requirement-agg-2--item-call-and-aggregation-key) states an 8 KiB limit. The [shipped process](../../procedures/processes/aggregate.yaml) checks 16 KiB of JSON-encoded payload, and [the boundary test](../../internal/modules/aggregate/w4_a4_test.go) asserts that limit. Per-family composed text has a separate size check. | Align the stated limit and its scenario with the verified runtime boundary before release. |
+## Clean-release contract checks
 
 The `ING-4`, `RV-3`, `RV-8` and `CLM-12` timestamp rules are covered by `internal/ingress.TestING_4_HookDeduplicationKeys`, `internal/modules/closure.TestRV8_ClosurePayloadGate` and `internal/modules/closure.TestCLM12_ResolutionOrder`. These cover HTTP 400 without publication, deduplication across ingress instances, invalid direct bus input and exact integer ordering. Installations still need to verify that their YouTrack workflow sends the timestamp.
+
+[AGG-2](../../openspec/specs/aggregation/spec.md#requirement-agg-2--item-call-and-aggregation-key) matches the shipped 16 KiB JSON-encoded payload check in `internal/modules/aggregate.TestAGG2_PayloadLimitIs16KiB`. The separate limit after composition is exercised by `internal/modules/aggregate.TestF1049AggregatorMeasuresWithTheComposeHelper`.
 
 ## Imported evidence
 

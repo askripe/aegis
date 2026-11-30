@@ -43,7 +43,7 @@ No family SHALL have a sink that carries a YouTrack command reply; command repli
 
 ### Requirement: AGG-2 — Item call and aggregation key
 
-A contributor SHALL submit an item by calling `aggregate` with `args` `{family, key, item_key, payload, sink_args}`: `key` the module-call key of EFR-27, which the caller SHALL form as `<family>:<aggregation key>` (for example `yt_slices:ITI-42` or `yt_repeat:ITI-42`), so that two families never share an aggregator for one aggregation key; the aggregation key SHALL match `^[A-Za-z0-9._:-]+$` and be at most 128 − len(family) − 1 characters long, so that the whole `key` stays within the EFR-27 limit of 128 (`invalid` `bad_args` otherwise), and the `family` member of `args` SHALL equal the prefix of `key` (`invalid` `bad_args` otherwise), `item_key` unique per contributing event (`^[A-Za-z0-9._:-]{1,128}$`), `payload` the item's composable content (at most 8 KiB), and `sink_args` the fixed sink arguments (the issue) that SHALL be equal for all items of one key. The aggregator instance SHALL be the keyed module instance whose pid EFR-5 derives from (`aggregate`, `key`); this capability defines no pid format of its own. The first item SHALL start it by create-only and later items SHALL reach it as signals to the same pid carrying the caller's slot identity, each answered by one `replies` entry per caller `cmd_id` (EFR-27, EFR-16). An `aggregate` call SHALL NOT count as a depth level: the sink call it makes is counted at the depth of the contributing caller plus one (EFR-27, EFR-16). An item whose `item_key` the record already holds SHALL be answered with the earlier answer and SHALL NOT be added again. An item whose `sink_args` differ from the key's SHALL finish `failed` `invalid` `sink_args_mismatch`.
+A contributor SHALL submit an item by calling `aggregate` with `args` `{family, key, item_key, payload, sink_args}`: `key` the module-call key of EFR-27, which the caller SHALL form as `<family>:<aggregation key>` (for example `yt_slices:ITI-42` or `yt_repeat:ITI-42`), so that two families never share an aggregator for one aggregation key; the aggregation key SHALL match `^[A-Za-z0-9._:-]+$` and be at most 128 − len(family) − 1 characters long, so that the whole `key` stays within the EFR-27 limit of 128 (`invalid` `bad_args` otherwise), and the `family` member of `args` SHALL equal the prefix of `key` (`invalid` `bad_args` otherwise), `item_key` unique per contributing event (`^[A-Za-z0-9._:-]{1,128}$`), `payload` the item's composable content (at most 16 KiB of JSON-encoded payload, with a separate composed-size limit per family under AGG-6), and `sink_args` the fixed sink arguments (the issue) that SHALL be equal for all items of one key. The aggregator instance SHALL be the keyed module instance whose pid EFR-5 derives from (`aggregate`, `key`); this capability defines no pid format of its own. The first item SHALL start it by create-only and later items SHALL reach it as signals to the same pid carrying the caller's slot identity, each answered by one `replies` entry per caller `cmd_id` (EFR-27, EFR-16). An `aggregate` call SHALL NOT count as a depth level: the sink call it makes is counted at the depth of the contributing caller plus one (EFR-27, EFR-16). An item whose `item_key` the record already holds SHALL be answered with the earlier answer and SHALL NOT be added again. An item whose `sink_args` differ from the key's SHALL finish `failed` `invalid` `sink_args_mismatch`.
 
 #### Scenario: Two slices for one ticket
 
@@ -56,6 +56,12 @@ A contributor SHALL submit an item by calling `aggregate` with `args` `{family, 
 - **GIVEN** item `slice:ITI-42:3` was added to batch 2
 - **WHEN** the same item is submitted again by a re-armed contributor
 - **THEN** it SHALL NOT be added again and SHALL receive the answer of batch 2
+
+#### Scenario: Item payload size boundary
+
+- **GIVEN** otherwise valid new items whose composed text fits the family limit
+- **WHEN** one item's JSON-encoded payload is exactly 16384 bytes and another's is 16385 bytes
+- **THEN** the first SHALL be admitted and the second SHALL finish `failed` `invalid` `bad_args`
 
 ### Requirement: AGG-3 — When a batch is flushed
 

@@ -1,0 +1,125 @@
+# Aegis v2 implementation and GitHub publication plan
+
+## 1. Objective and status
+
+Prepare Aegis v2 for a clean installation. Bring the implementation and both OpenSpec changes from the source repository into a local `v2` branch, consolidate the normative specification, remove the compatibility paths needed only for v1, and verify the resulting release locally.
+
+Prepare a separate GitHub history with exactly two commits: an audited v1 snapshot for historical reference, followed by the audited v2 snapshot. Keep the detailed working history locally.
+
+**Status: Phase 0 in progress. The local `v2` branch and plan checkpoint are in place. Import awaits an explicit execution command.**
+
+The local [v1 production plan](production-update-plan.md) is the model for checkpoints, explicit gates, and evidence. Its deployment procedures and production permissions do not carry over to this plan.
+
+## 2. Inputs, decisions, and scope
+
+| Item | Decision or value |
+|---|---|
+| Target repository | `/Users/akulikov/aegis` |
+| Target working branch | `v2`, starting from local tag `v1.0.0` at `7200f3d` |
+| Input repository | `/Users/akulikov/cbridge.alerts/aegis/aegis.new`, immutable input |
+| Import range | `5617672..886bd6c`, as recorded during the earlier read-only review. `886bd6c` includes `772d56b` and `54556fd`. Reconfirm at import time. |
+| Installation model | Fresh v2 streams, buckets, and consumers. No imported v1 data, shared v1/v2 state, or v1 consumer takeover. |
+| Integrations | Alertmanager, YouTrack, and Grafana remain in scope for v2. Confirm their public contract and test settings during Phases 1–2. |
+| Verification | Go and Python run in Docker. Test external services with local doubles or separately approved isolated test systems. Use a clean, disposable JetStream and an isolated Kubernetes target if needed. |
+| Documentation | English primary, with Russian companion material where useful. The v2 specification and public installation guide stand on their own. |
+| Publication | Two reviewed commits, public-safe v1 then v2. Destination, branch, and author metadata pending. The owner performs push as a separate action. |
+
+### Execution controls
+
+- Perform all writes in the target repository or approved disposable test resources. The source repository is read-only: no checkout, update, generated files, tests that can write to it, or commits. Read Git objects directly during import.
+- Preserve local `main`, `v1.0.0`, and `backup/v1.0.0-pre-squash`. The owner explicitly approves each gate and names the next execution scope. Read-only preparation may continue while a gate is pending.
+- Make one checkpoint commit per checked substep. Include the checklist and progress-log update in that commit. Record commands, actual outcomes, and the evidence location before committing. At phase gates, rerun the broader checks listed below.
+- Stop on a contract decision, an unexplained import mismatch, or a failed required check. Record the failure and report it. A passing targeted test does not waive an integration gate.
+- Production reads, changes, deploys, image publication, and GitHub push are outside this plan's execution scope. Use synthetic fixtures. Keep raw evidence and credentials outside the publication trees.
+- Withhold public history construction until both trees are checked. Sanitizing a later commit would leave earlier content accessible in Git history.
+
+## 3. Phase 0 — branch, import, and baseline
+
+- [x] **Y-0-1420 — Create the working branch and checkpoint the plan.** Confirmed that the plan was the only untracked file and that `v2` was available. Created local `v2` from `v1.0.0` at `7200f3da92cd3155a7818b3d0b34ab2cd5ab4724` and checkpointed this plan. Local `main` remains on that same base, and `backup/v1.0.0-pre-squash` remains at `28a570a9124d21d86550fcd91e70a47a117a3197`.
+- [ ] **Y-0-1421 — Import a single checked change set.** Reconfirm the donor range and ancestry. Apply its complete delta to the target working branch. Preserve the target's newer v1 production plan and record. Compare the imported file list and byte-level changes against the donor range. List any intentional difference with its reason. Commit the import with its source range.
+- [ ] **Y-0-1437 — Reproduce the imported baseline.** Run the full Go suite in Docker and render the base and shadow Kubernetes manifests locally. Record Go and NATS versions, rendered object inventory, failures and known limitations. The earlier successful donor test run is a reference point. This gate uses results from the imported branch. Commit the evidence summary and checklist.
+
+### Gate V2-0 — import accepted
+
+**Pending.** The import is complete, reviewed, and reproducible. The target's v1 records are preserved, the donor is untouched, and an owner decision covers any unexplained discrepancy before Phase 1.
+
+## 4. Phase 1 — normative specification for clean v2
+
+Use adjacent specifications and tests as evidence. Preserve stable IDs. A withdrawn or retired ID remains reserved. Keep a concise disposition table with ID, baseline, enrichment delta, architecture delta, final fate, and compatibility impact. Mark intentional changes from the imported implementation so Phase 2 has concrete acceptance criteria.
+
+| Substep | Deliverable | Check before the checkpoint commit |
+|---|---|---|
+| Y-1-1422 · Inventory | Build the ID ledger. Reconcile the earlier count of 128 v1 IDs, 88 touched and 40 untouched. Capture removals, capability moves, and overlaps. | Every baseline ID has a disposition row. All delta sections parse, and mismatches are listed before normative text changes. |
+| Y-1-1423 · Enrichment | Apply `add-alert-enrichment` to the normative tree first. | Compare the resulting IDs, requirement text and scenarios to the delta. Check uniqueness and resolve references. |
+| Y-1-1424 · Architecture | Apply `add-aegis-v2` over the enrichment result. Record where it supersedes an earlier requirement. | Account for each added, modified, and removed ID. Verify capability moves and cross-references. Match requirements with their scenarios. |
+| Y-1-1438 · Ingress and bus | Reconcile inherited webhook, response, envelope, deduplication and delivery rules. Pin the public routes, auth boundary, meaning of HTTP `200` and `changed_at`. Decide the fate of legacy callbacks. | Trace the HTTP and event contracts end to end. Match every changed outcome with a scenario, including duplicate and rejected input. |
+| Y-1-1439 · Runtime and roles | Reconcile ordered procedures, CEL, role startup and shutdown, process transitions, effects, scheduler and outbox. Decide which ordered primitives remain in actual v2 use. Review `PRC-15` and related rules. | Verify requirement references against real v2 entry points. List callers and tests for any proposed retirement. |
+| Y-1-1440 · Linking and ticketing | Reconcile v2 link, episode, membership, index, ticket and closure contracts. Resolve `YT-9` against `TKM-7` and identify any fields retained solely for v1. | Walk first firing, repeat, attach, relink, closure and stale callback against the revised contracts. Give each intentional format change a test expectation. |
+| Y-1-1441 · Storage and lifecycle | Reconcile remaining inherited storage, retry, readiness, configuration and operational rules. Distinguish v2 data retention from one-time v1 cleanup. | Validate key ownership, TTL, replicas, failure handling and role prerequisites against the normative resource inventory. All 40 unchanged-by-delta IDs now have an approved or pending disposition. |
+| Y-1-1426 · Clean-install contract | Replace mandatory migration, takeover, shared-state rollback and differential replay with standalone installation, first boot, local v2 acceptance and recovery. | Trace install from empty storage to ready roles. Every prerequisite can be satisfied without v1 data or consumers. Preserve duplicate, stale and recovery scenarios as v2 requirements. |
+| Y-1-1427 · Consolidation | Make `openspec/specs/` the only active normative tree. Retain proposal history in the local working history as needed. Update traceability and prepare the exact Phase 2 removal and retention list. | Check ID uniqueness, retired-ID reservation, broken links and unresolved conflicts. Each live requirement maps to code and a test or a named Phase 2 item. Record tooling used. |
+
+### Gate V2-1 — clean v2 contract accepted
+
+**Pending.** The owner accepts the consolidated contract and approves the list of compatibility paths to remove, including any changes observable to integrators or operators. Phase 2 begins after that decision and an explicit execution command.
+
+## 5. Phase 2 — implementation and operation of clean v2
+
+Each row is a separate checkpoint. Keep runtime recovery and the test harness separate from migration code. If a candidate removal still has a v2 caller, report the caller and resolve its contract before removal.
+
+| Substep | Deliverable | Check before the checkpoint commit |
+|---|---|---|
+| Y-2-1442 · CLI baseline | Lock down the v2 role and admin command surface in tests. Classify legacy default launch and migration commands separately from v2 provision, validation and diagnostics. | Run the CLI tests in Docker. The classification agrees with the Gate V2-1 disposition list. |
+| Y-2-1428 · Entry point and takeover | Remove approved legacy launch paths and commands used only for v1 takeover, shared-state migration or v1 cleanup. Adjust associated tests. | Build the binary. Exercise supported CLI entry points, startup errors and provisioning. Search for orphaned commands and references. |
+| Y-2-1443 · Durable consumers | Remove v1 consumer-seeding and ack-floor dependencies. Keep provisioning and any native v2 restart or recovery paths. | Start against empty JetStream. Verify first creation, repeat provision, compatible reuse after restart, and consumer delivery on more than one host. |
+| Y-2-1429 · Ticket index | Apply the approved v2 index schema. Remove the read fallback and compatibility-only fields identified at Gate V2-1. | Run focused attach, multi-link relink, duplicate delivery and stale-callback tests. |
+| Y-2-1444 · Links and membership | Apply the agreed native v2 formats and remove obsolete v1 readers. Preserve v2 retention, compaction and consistency guarantees. | Run schema, TTL, reopen, stale event, CAS and redelivery tests. Check store snapshots for the agreed fields and key families. |
+| Y-2-1445 · Hook integrations | Implement the approved Alertmanager and YouTrack contracts. Fix or remove any transitional hook parser as agreed. Validate credentials via safe fixtures. | Run HTTP and security-boundary tests for auth, method and route handling, deduplication, callback ordering and invalid input. |
+| Y-2-1430 · Install and enrichment | Provide portable deployment manifests, non-secret examples and install instructions. Make enrichment activation explicit. Document role startup, Grafana datasources and required external-service settings. | Render the complete install bundle. Check config validity and start all applicable roles against empty local resources with test services. |
+| Y-2-1446 · Native v2 acceptance suite | Replace the required v1/v2 replay comparator with assertions over a v2-only corpus. Keep replay or diagnostics only where the approved v2 contract needs them. | Assert exact outcomes for duplicates, failures, final states and recorded effects. Show that the suite starts from empty NATS and does not require a v1 binary. |
+| Y-2-1431 · Full local acceptance | Run the gates below on the final candidate. Commit the evidence summary and update the plan. | Full Go suite in Docker, manifest render, clean installation, integrated workflow and replica-failure exercise. |
+
+### Gate V2-2 — implementation accepted
+
+**Pending.** Run the full Go suite in Docker after the last code change. Render the production-shaped and local test manifests. In an isolated installation, verify ingress, hosts and effectors reach readiness. Run first alert → issue → enrichment → repeat → closure → stale callback → new episode. Resend a hook to another ingress and interrupt one replica during processing. Verify terminal state and effect counts from JetStream and the test YouTrack, with logs as supporting evidence. Exercise an uncertain external write without creating unintended duplicates. Record any coverage limitation for the owner to decide.
+
+## 6. Phase 3 — prepare two audited GitHub commits
+
+Prepare the publication snapshots from the tagged v1 and the accepted v2 candidate. Keep the working branch and internal plans available locally. Use public fixtures and verify every file reachable from the two publication commits.
+
+### v1 historical snapshot
+
+- [ ] **Y-3-1447 — Inventory disclosure risks.** Review tracked production plans, records and `verification/deployment/`, plus `procedures/later/`, test fixtures and the Docker verification README. Record paths, disclosure category and proposed disposition without copying sensitive values. Audit the remaining tree for internal domains, namespaces, registry and storage names, identities, credentials and raw evidence.
+- [ ] **Y-3-1448 — Remove internal operations material from the public tree.** Exclude the production plans, detailed records and environment-bound deployment scripts. Keep the reusable verification harness and a neutral historical summary. Verify the exact file list, links and any remaining references.
+- [ ] **Y-3-1449 — Sanitize examples and test fixtures.** Replace internal values with neutral fixtures. Review prototypes individually for inclusion. Verify the diff stays within sanitization scope and rerun affected checks, then the full suite.
+- [ ] **Y-3-1432 — Seal public v1.** Add a historical README and verify licensing, ownership metadata, test results and the complete clean tree. Assemble the audited v1 root commit locally.
+
+### v2 release snapshot and history
+
+- [ ] **Y-3-1450 — Audit v2 additions.** Review YAML, scripts, tests, docs and normative specifications for internal production names, paths, ticket and owner-dialogue references, internal queries and endpoints, secrets and locally collected artifacts. Classify examples as neutralizable or local-only. Review the plan and progress log for exclusion from the public tree.
+- [ ] **Y-3-1451 — Prepare the public-facing v2 tree.** Clean the approved items. Include the README, fresh-install guide, reproducible test entry points, normative specs and licensing. Recheck links, render the deploy bundle and rerun tests after sanitizing config or fixtures.
+- [ ] **Y-3-1433 — Assemble the two-commit history.** Create the public v2 commit with only the audited public v1 commit as parent. Verify both commit trees, author metadata and public diff. Check that the history has exactly two commits and contains no path to the private working history.
+- [ ] **Y-3-1434 — Hand off for publication review.** Show the exact candidate hashes, `v1 → v2` diff, exclusions by category, checks and remaining limits. Confirm destination and branch with the owner at this point. If the destination has an existing history, resolve how it should be published before preparing any push command.
+
+### Gate V2-3 — publication candidate accepted
+
+**Pending.** The owner reviews and accepts both audited trees, the public diff and the two-commit history. Completion of this plan means the local publication candidate is ready. The owner authorizes publication separately.
+
+## 7. Checkpoint and recovery rules
+
+- Record the working commit and the last passed gate before each stage. Use local checkpoints to isolate failures and compare the precise before/after change set. Keep backups and the existing v1 tag intact.
+- Reproduce a failing check before amending its acceptance criteria. Separate harness fixes from implementation changes. Rerun the affected tests after the fix and broad checks at the next gate.
+- Stop publication preparation on an unresolved disclosure. Fix the earliest public tree that contains the material, regenerate both public commit IDs as needed, and repeat the audit.
+
+## 8. Execution evidence
+
+For each completed substep, retain the substep ID, source and target refs where relevant, command or test name, environment and toolchain, result, evidence path, known limits, and owner decision where applicable. Record the checkpoint commit in the next progress entry or gate summary. This avoids embedding a commit's own hash in the contents used to compute it.
+
+Use Git-tracked summaries for decisions and reproducible checks. Raw logs, renders and external responses stay in the approved local evidence location. The public snapshots carry only reviewed artifacts.
+
+## 9. Progress log
+
+| Date | Step | Result | Next action |
+|---|---|---|---|
+| 2026-11-30 | Planning | Drafted the four phases and per-substep checks. First-pass v1 disclosure inventory identified production operations files and internal strings in fixtures, prototypes and a verification README. The earlier donor Docker Go suite passed and will be repeated after import. No execution gate has been passed. | Await the Phase 0 execution command. |
+| 2026-11-30 | Y-0-1420 | Created local `v2` from `v1.0.0` and recorded the unchanged target refs. The checkpoint contains this plan only. | Await the explicit command for Y-0-1421, the import substep. |

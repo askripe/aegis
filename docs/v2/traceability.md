@@ -16,6 +16,8 @@ The `ING-4`, `RV-3`, `RV-8` and `CLM-12` timestamp rules are covered by `interna
 | GAP-2 | MOD-6, STR-2 | The shipped stage uses Create-only persistence. The internal records adapter rejects Delete but permits Put and Update on allowed keys. Whether the adapter must enforce immutability remains open. |
 | GAP-3 | LNK-12, EFR-14 | An invalid alert for an existing link produces the bad_payload outcome and preserves the previous state. The specification refers to transition error handling. Which outcome is normative remains open. |
 | GAP-4 | RV-3, RV-8, CLM-12 | HTTP currently accepts an empty string for issue; the closure process rejects it. The contract still needs a decision on whether the rejection occurs at HTTP ingress or after publication. This does not change validation of changed_at. |
+| GAP-5 | MIG-6 | The cutover test verifies the F+1 delivery position with a native v2 alert. Native linking validates schema_version 2; consuming from F+1 does not establish that a historical v1 alert is processed. Legacy payload compatibility remains open for cutover. |
+| GAP-6 | MIG-5, MIG-9 | This audit has local clean-install evidence. It does not confirm the v1/v2 corpus comparison with three ingress replicas or the production run after cutover. These are migration evidence gaps. |
 
 ## Imported evidence
 

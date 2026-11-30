@@ -1,0 +1,28 @@
+module: links
+checks:
+  open_episode:
+    params: [link]
+    all:
+      - that: 'has(params.link.episode) && type(params.link.episode) == string'
+        error: '"open link has no string episode"'
+  open_ticket:
+    params: [link]
+    all:
+      - that: '!has(params.link.ticket) || type(params.link.ticket) == string'
+        error: '"open link has a ticket that is not a string"'
+actions:
+  decode:
+    params: [raw]
+    steps:
+      - name: link
+        do: compute
+        value: 'json_decode(params.raw)'
+        error: '"link value: " + cause'
+      - do: assert
+        checks:
+          - that: 'link == null || type(link) == map'
+            error: '"link value: json: cannot unmarshal " + json_kind(link) + " into Go value of type map[string]json.RawMessage"'
+          - that: 'link != null && has(link.state) && type(link.state) == string'
+            error: '"link value has no string state"'
+      - do: return
+        value: 'link'

@@ -1,0 +1,26 @@
+name: <runbook procedure name, for example runbook-infra-redis-02>
+listen:
+  subject: aegis.ticket
+use: [runbook]
+when: '<CEL bool: the rule name and, for a cBridge/LP rule, the production environment> && input.data.created'
+steps:
+  - name: confirm
+    do: metrics_query
+    source: <configured metrics source, for example vm-prod>
+    query: '"<Section 6 Confirm the alert query of the runbook>"'
+  - name: active
+    do: metrics_query
+    source: <configured metrics source>
+    query: '"<Section 6 active-alerts query of the runbook set>"'
+  - do: comment
+    issue: 'input.data.ticket'
+    text: '"<Section 7 Step 1 result text built from confirm and active>"'
+  - do: if
+    that: '<CEL bool: a Section 8 immediate-escalation condition>'
+    then:
+      - do: call
+        action: runbook.escalate
+        with:
+          ticket: 'input.data.ticket'
+          comment: '"<YouTrack mention of the runbook owner, then the Section 8 escalation message fields>"'
+          message: '"<escalation message of Section 8>"'

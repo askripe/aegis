@@ -1,0 +1,12 @@
+nats:
+  url: nats://nats:4222
+  user: aegis
+  stream: AEGIS
+  kv_bucket: aegis
+  records_bucket: aegis_records
+http:
+  listen: 0.0.0.0:8080
+youtrack:
+  base_url: http://youtrack:8081
+procedures:
+  dir: /etc/aegis/procedures

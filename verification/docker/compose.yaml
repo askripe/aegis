@@ -1,0 +1,62 @@
+services:
+  nats:
+    image: ${NATS_IMAGE:?set NATS_IMAGE to an approved immutable image reference}
+    command: ["-c", "/etc/nats/nats.conf"]
+    env_file:
+      - secrets.env
+    volumes:
+      - ./nats.conf:/etc/nats/nats.conf:ro
+      - nats-data:/data
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "-", "http://127.0.0.1:8222/healthz"]
+      interval: 2s
+      timeout: 2s
+      retries: 20
+
+  youtrack:
+    image: ${PYTHON_IMAGE:?set PYTHON_IMAGE to an approved immutable image reference}
+    command: ["python", "/opt/aegis-verification/youtrack-double.py"]
+    env_file:
+      - secrets.env
+    volumes:
+      - ./youtrack-double.py:/opt/aegis-verification/youtrack-double.py:ro
+    ports:
+      - 127.0.0.1:18081:8081
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8081/__control/health', timeout=1).read()"]
+      interval: 2s
+      timeout: 2s
+      retries: 20
+
+  aegis:
+    image: aegis-local:v0.5.1
+    platform: linux/amd64
+    command: ["-config", "/etc/aegis/aegis.yaml"]
+    env_file:
+      - secrets.env
+    volumes:
+      - ./aegis.yaml:/etc/aegis/aegis.yaml:ro
+      - ../../procedures/now:/etc/aegis/procedures:ro
+    ports:
+      - 127.0.0.1:18080:8080
+    depends_on:
+      nats:
+        condition: service_healthy
+      youtrack:
+        condition: service_healthy
+
+  natsbox:
+    image: ${NATSBOX_IMAGE:?set NATSBOX_IMAGE to an approved immutable image reference}
+    profiles: ["tools"]
+    env_file:
+      - secrets.env
+    environment:
+      NATS_URL: nats://nats:4222
+      NATS_USER: aegis
+    entrypoint: ["nats"]
+    depends_on:
+      nats:
+        condition: service_healthy
+
+volumes:
+  nats-data:

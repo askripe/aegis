@@ -1,0 +1,38 @@
+name: escalation-timer
+listen:
+  timer:
+    after_subject: aegis.ticket
+    delay: 15m
+use: [runbook]
+when: 'input.data.created && input.data.severity == "critical"'
+steps:
+  - name: link
+    do: store_get
+    store: data
+    key: 'input.data.link'
+    decode: json
+  - do: stop
+    when: '!(link != null && link.state == "open" && has(link.ticket) && link.ticket == input.data.ticket)'
+    message: escalation skipped
+    fields: '{"ticket": input.data.ticket, "state": "link not open with this ticket"}'
+  - name: state
+    do: get_ticket
+    issue: 'input.data.ticket'
+  - do: stop
+    when: 'state.resolved'
+    message: escalation skipped
+    fields: '{"ticket": input.data.ticket, "state": "resolved"}'
+  - name: ack
+    do: ticket_get_fields
+    issue: 'input.data.ticket'
+    fields: '["Assignee", "State"]'
+  - do: stop
+    when: 'ack.Assignee != null'
+    message: escalation skipped
+    fields: '{"ticket": input.data.ticket, "state": "assigned"}'
+  - do: call
+    action: runbook.escalate
+    with:
+      ticket: 'input.data.ticket'
+      comment: '"@akulikov Critical alert not acknowledged within 15 min (runbook Section 5, Critical, estimate, ITI-144)"'
+      message: '"Critical ticket " + input.data.ticket + " not acknowledged within 15 min"'

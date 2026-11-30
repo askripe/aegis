@@ -1,0 +1,57 @@
+name: ticket
+listen:
+  subject: aegis.link
+use: [records, links]
+steps:
+  - name: link_raw
+    do: store_get
+    store: data
+    key: 'input.data.link'
+  - name: rec
+    do: call
+    action: records.read
+    with: {record: 'input.data.record', alert: 'input.data.alert'}
+  - name: link
+    do: call
+    action: links.decode
+    with: {raw: 'link_raw'}
+  - do: stop
+    when: 'link.state != "open"'
+    message: ticket skipped
+    fields: '{"link": input.data.link, "state": link.state}'
+  - name: ticket_id
+    do: compute
+    value: 'has(link.ticket) ? link.ticket : ""'
+  - do: if
+    that: 'ticket_id == ""'
+    then:
+      - name: new_ticket
+        do: create_ticket
+        project: SRE
+        summary: '"AEGIS " + rec.alert.labels.alertname + (has(rec.alert.labels.pod) ? " " + rec.alert.labels.pod : "")'
+        description: >-
+          (has(rec.alert.annotations.summary) ? rec.alert.annotations.summary + "\n\n" : "")
+          + (has(rec.alert.annotations.description) ? rec.alert.annotations.description + "\n\n" : "")
+          + (has(rec.alert.annotations.runbook_url) ? "Runbook: " + rec.alert.annotations.runbook_url + "\n" : "Runbook: none\n")
+          + "Severity: " + (has(rec.alert.labels.severity) ? rec.alert.labels.severity : "unknown")
+          + "\nSince: " + rec.alert.startsAt
+        fields: >-
+          {"Priority": has(rec.alert.labels.severity) && rec.alert.labels.severity == "critical" ? "Critical" : "Normal",
+           "Due Date": now + duration(has(rec.alert.labels.severity) && rec.alert.labels.severity == "critical" ? "4h" : "48h")}
+      - do: log
+        message: ticket created
+        fields: '{"link": input.data.link, "episode": link.episode, "ticket": new_ticket}'
+      - do: store_put
+        store: data
+        mode: create_or_keep
+        key: '"ticket." + new_ticket'
+        value: '{"link": input.data.link}'
+      - do: store_put
+        store: data
+        mode: overwrite
+        key: 'input.data.link'
+        value: '{"state": "open", "ticket": new_ticket, "episode": link.episode}'
+      - name: published
+        do: publish_event
+        subject: aegis.ticket
+        data: '{"ticket": new_ticket, "link": input.data.link, "alertname": rec.alert.labels.alertname, "severity": has(rec.alert.labels.severity) ? rec.alert.labels.severity : "", "namespace": has(rec.alert.labels.namespace) ? rec.alert.labels.namespace : "", "kubernetes_cluster_name": has(rec.alert.labels.kubernetes_cluster_name) ? rec.alert.labels.kubernetes_cluster_name : "", "created": true}'

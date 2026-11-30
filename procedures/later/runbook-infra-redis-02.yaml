@@ -1,0 +1,62 @@
+name: runbook-infra-redis-02
+listen:
+  subject: aegis.ticket
+use: [runbook]
+when: 'input.data.alertname == "cBridgeRedisDown" && input.data.created'
+steps:
+  - name: up
+    do: metrics_query
+    source: vm-prod
+    query: '"redis_up{kubernetes_cluster_name=\"gk8seu52\"}"'
+  - name: role
+    do: metrics_query
+    source: vm-prod
+    query: '"redis_instance_info{kubernetes_cluster_name=\"gk8seu52\"}"'
+  - name: state
+    do: metrics_query
+    source: vm-prod
+    query: '"redis_cluster_state{kubernetes_cluster_name=\"gk8seu52\"}"'
+  - name: logs
+    do: logs_query
+    source: loki-prod
+    query: '"{namespace=\"redis-cluster-prod\"} |~ \"(?i)out of memory|oom|redis is starting|ready to accept connections|background saving|fork\""'
+    since: 'duration("1h")'
+    limit: '3'
+  - name: down
+    do: compute
+    value: 'up.series.filter(s, s.value == 0.0).map(s, s.labels.pod)'
+  - name: masters_down
+    do: compute
+    value: 'role.series.filter(s, s.labels.role == "master" && s.labels.pod in down).map(s, s.labels.pod)'
+  - name: role_unread
+    do: compute
+    value: 'down.filter(p, !role.series.exists(s, s.labels.pod == p))'
+  - name: cluster_fail
+    do: compute
+    value: 'state.series.exists(s, s.value == 0.0)'
+  - do: comment
+    issue: 'input.data.ticket'
+    text: >-
+      "Runbook INFRA-REDIS-02 https://yt.ctrader.com/articles/ITI-A-437, Steps 1 and 2 by aegis: pods with redis_up 0: "
+      + (size(down) == 0 ? "none" : down.join(", "))
+      + "; masters among them: " + (size(masters_down) == 0 ? "none" : masters_down.join(", "))
+      + "; down pods whose role cannot be read: " + (size(role_unread) == 0 ? "none" : role_unread.join(", "))
+      + "; redis_cluster_state 0 on any pod: " + string(cluster_fail)
+      + "\nRedis failure log lines, last 1 h (unverified evidence): "
+      + (size(logs.lines) == 0 ? "none" : logs.lines.map(l, string(l.time) + " " + l.line).join("\n"))
+  - do: if
+    that: 'size(masters_down) > 0 || size(role_unread) > 0 || size(down) >= 2 || cluster_fail'
+    then:
+      - do: call
+        action: runbook.escalate
+        with:
+          ticket: 'input.data.ticket'
+          comment: >-
+            "@akulikov escalation (INFRA-REDIS-02 Section 8, an immediate condition holds): alert cBridgeRedisDown,"
+            + " environment Production (cluster gk8seu52); affected clients: all clients (Redis is shared by all tenants); ticket " + input.data.ticket + "; down pods with their role: "
+            + (size(down) == 0 ? "none" : down.map(p, p + " ("
+               + (role.series.exists(s, s.labels.pod == p) ? role.series.filter(s, s.labels.pod == p)[0].labels.role : "role cannot be read")
+               + ")").join(", "))
+            + "; redis_cluster_state 0 on any pod: " + string(cluster_fail)
+            + "; the Section 7 steps taken and their results are in the comment above"
+          message: '"cBridgeRedisDown on gk8seu52: an immediate escalation condition of INFRA-REDIS-02 Section 8 holds, ticket " + input.data.ticket'

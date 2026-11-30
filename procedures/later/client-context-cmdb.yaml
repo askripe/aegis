@@ -1,0 +1,44 @@
+name: client-context
+listen:
+  subject: aegis.ticket
+use: [episode]
+when: 'input.data.created'
+steps:
+  - name: alert
+    do: call
+    action: episode.first_alert
+    with: {link: 'input.data.link'}
+  - do: stop
+    when: 'alert == null'
+    message: client context skipped
+    fields: '{"ticket": input.data.ticket, "state": "no member"}'
+  - name: client_key
+    do: compute
+    value: >-
+      has(alert.labels.client_id) ? "client:" + alert.labels.client_id
+      : has(alert.labels.lp_id) ? "lp:" + alert.labels.lp_id
+      : has(alert.labels.tenant_id) ? "tenant:" + alert.labels.tenant_id
+      : ""
+  - name: client
+    do: integration_get
+    when: 'client_key != ""'
+    integration: cmdb
+    path: '"/api/items/" + client_key'
+  - name: broker
+    do: integration_get
+    when: 'client != null'
+    integration: cmdb
+    path: '"/api/items/" + client_key + "/topology"'
+  - name: maintenance
+    do: integration_get
+    integration: cmdb
+    path: '"/api/maintenance/active?at=" + string(now)'
+  - do: comment
+    issue: 'input.data.ticket'
+    text: >-
+      "Client context by aegis: "
+      + (client_key == "" ? "the alert carries no client label (shared component)"
+         : client == null ? client_key + " not found in cmdb"
+         : client.name + ", importance " + client.importance
+           + (broker == null ? "" : ", hub " + broker.hub + ", plant " + broker.plant + ", broker " + broker.broker))
+      + (maintenance != null && size(maintenance.items) > 0 ? "\nPlanned maintenance active now: " + maintenance.items.map(i, i.title).join(", ") : "")

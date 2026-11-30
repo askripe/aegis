@@ -1,0 +1,83 @@
+name: ticket-grafana-enrich
+listen:
+  subject: aegis.ticket
+use: [checks, episode, grafana, youtrack-attach]
+error_prefix: enrich
+require:
+  - check: checks.string_field
+    with: {obj: 'input.data', field: '"ticket"', what: '"payload"'}
+  - check: checks.string_field
+    with: {obj: 'input.data', field: '"link"', what: '"payload"'}
+  - check: checks.string_field
+    with: {obj: 'input.data', field: '"alertname"', what: '"payload"'}
+  - check: checks.string_field
+    with: {obj: 'input.data', field: '"namespace"', what: '"payload"'}
+  - that: 'has(input.data.created) && type(input.data.created) == bool'
+    error: '"payload created is not a bool"'
+steps:
+  - do: stop
+    when: '!input.data.created'
+    message: enrich skipped
+    fields: '{"state": "not created"}'
+  - name: alert
+    do: call
+    action: episode.first_alert
+    with: {link: 'input.data.link'}
+  - do: stop
+    when: 'alert == null'
+    message: enrich skipped
+    fields: '{"state": "no member"}'
+  - name: window
+    do: compute
+    value: >-
+      {"from": timestamp(alert.startsAt) - duration("1h"),
+       "to": now > timestamp(alert.startsAt) + duration("15m") ? now : timestamp(alert.startsAt) + duration("15m")}
+  - name: panels
+    do: call
+    action: grafana.panels_of_alert
+    with:
+      alertname: 'input.data.alertname'
+      annotations: 'has(alert.annotations) ? alert.annotations : {}'
+  - do: if
+    that: 'size(panels) == 0'
+    then:
+      - do: comment
+        issue: 'input.data.ticket'
+        text: '"No Grafana dashboard found for " + input.data.alertname + "."'
+      - do: stop
+        message: enrich skipped
+        fields: '{"state": "no dashboard"}'
+  - name: images
+    do: call
+    for_each: 'size(panels) > 6 ? panels.slice(0, 6) : panels'
+    on_error: skip
+    action: grafana.render_panel
+    with:
+      panel: 'item'
+      from: 'window.from'
+      to: 'window.to'
+      vars: 'input.data.namespace != "" ? {"namespace": input.data.namespace} : {}'
+  - name: rule
+    do: integration_get
+    integration: cmdb
+    path: '"/api/alert-rules/" + url_encode(input.data.alertname)'
+  - name: explore
+    do: call
+    when: 'rule != null && has(rule.expr) && rule.expr != ""'
+    action: grafana.explore_link
+    with:
+      base: '"https://grafana.pl.spotwa.re"'
+      expr: 'rule.expr'
+      from: 'window.from'
+      to: 'window.to'
+  - name: attached
+    do: call
+    action: youtrack-attach.images_comment
+    with:
+      issue: 'input.data.ticket'
+      heading: '"Grafana, " + string(window.from) + " - " + string(window.to) + " (UTC)"'
+      images: 'images.filter(i, i != null)'
+      footer: 'explore != null ? "[Open in Explore](" + explore + ")" : ""'
+  - do: log
+    message: ticket enriched
+    fields: '{"ticket": input.data.ticket, "panels": size(panels), "attached": size(attached), "failed": size(images.filter(i, i == null))}'

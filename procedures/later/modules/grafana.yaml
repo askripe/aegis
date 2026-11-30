@@ -1,0 +1,71 @@
+module: grafana
+actions:
+  panels_of_alert:
+    params: [alertname, annotations]
+    steps:
+      - do: assert
+        checks:
+          - that: 'type(params.alertname) == string'
+            error: '"grafana: alertname is not a string"'
+      - do: if
+        that: 'has(params.annotations.grafana_dashboard_uid)'
+        then:
+          - name: by_uid
+            do: integration_get
+            integration: grafana
+            path: '"/api/dashboards/uid/" + params.annotations.grafana_dashboard_uid'
+        else:
+          - name: found
+            do: integration_get
+            integration: grafana
+            path: '"/api/search?type=dash-db&tag=" + url_encode(params.alertname)'
+          - do: return
+            when: 'found == null || size(found) == 0'
+            value: '[]'
+          - name: by_tag
+            do: integration_get
+            integration: grafana
+            path: '"/api/dashboards/uid/" + found[0].uid'
+      - name: board
+        do: compute
+        value: 'by_uid != null ? by_uid : by_tag'
+      - do: return
+        when: 'board == null'
+        value: '[]'
+      - do: assert
+        checks:
+          - that: 'has(board.dashboard) && has(board.dashboard.panels)'
+            error: '"grafana: dashboard has no panels"'
+      - name: wanted
+        do: compute
+        value: >-
+          has(params.annotations.grafana_panel_ids)
+          ? params.annotations.grafana_panel_ids.split(",").map(p, int(p.trim()))
+          : board.dashboard.panels.filter(p, p.type == "timeseries" || p.type == "graph").map(p, p.id)
+      - do: return
+        value: >-
+          board.dashboard.panels.filter(p, p.id in wanted).map(p,
+          {"uid": board.dashboard.uid, "id": p.id,
+           "title": has(p.title) && p.title != "" ? p.title : "panel " + string(p.id)})
+  render_panel:
+    params: [panel, from, to, vars]
+    steps:
+      - name: png
+        do: grafana_render
+        grafana: grafana
+        dashboard: 'params.panel.uid'
+        panel: 'params.panel.id'
+        from: 'params.from'
+        to: 'params.to'
+        vars: 'params.vars'
+      - do: return
+        value: '{"id": params.panel.id, "title": params.panel.title, "bytes": png}'
+  explore_link:
+    params: [base, expr, from, to]
+    steps:
+      - do: return
+        value: >-
+          params.base + "/explore?left=" + url_encode(json_encode(
+          {"datasource": "VictoriaMetrics",
+           "queries": [{"expr": params.expr, "refId": "A"}],
+           "range": {"from": string(int(params.from) * 1000), "to": string(int(params.to) * 1000)}}))

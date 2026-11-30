@@ -1,0 +1,12 @@
+name: <procedure name, [a-z0-9_-]+>
+listen:
+  http: <versioned path /v1/..., compared with the escaped request path (r.URL.EscapedPath(), S-1020), unique among the HTTP triggers>
+steps:
+  - name: event
+    do: publish_event
+    subject: <aegis.* subject>
+    raw: 'input.raw'
+    error: '<CEL string with cause: the error text when the publish fails>'
+  - do: log
+    message: <done line text>
+    fields: '{"status": 200, "event": event}'

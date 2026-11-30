@@ -1,0 +1,7 @@
+module: checks
+checks:
+  string_field:
+    params: [obj, field, what]
+    all:
+      - that: 'params.field in params.obj && type(params.obj[params.field]) == string'
+        error: 'params.what + " " + params.field + " is not a string"'

@@ -1,0 +1,99 @@
+name: linking
+listen:
+  subject: aegis.alert
+use: [records, links]
+error_prefix: linker
+payload_error: '"payload: " + cause'
+require:
+  - check: records.payload_object
+    with: {data: 'input.data'}
+  - check: records.payload_record
+    with: {data: 'input.data'}
+  - check: records.payload_has_alert
+    with: {data: 'input.data'}
+  - that: 'size(input.data) == 2'
+    error: '"payload is not a MOD-15 object"'
+  - check: records.alert_index
+    with: {alert: 'input.data.alert', text: 'json_member_text(input.raw, "alert")'}
+steps:
+  - name: rec
+    do: call
+    action: records.read
+    with: {record: 'input.data.record', alert: 'input.data.alert'}
+  - do: assert
+    checks:
+      - that: 'rec.alert == null || type(rec.alert) == map'
+        error: '"alert " + string(input.data.alert) + " is not an object"'
+      - check: records.alert_labels
+        with: {alert: 'rec.alert', what: '"alert " + string(input.data.alert)'}
+  - name: ident
+    do: compute
+    value: 'sha256(rec.alert.labels.alertname)'
+  - name: key
+    do: compute
+    value: '"link." + ident'
+  - name: link_raw
+    do: store_get
+    store: data
+    key: 'key'
+    in_progress: '"in progress before the link read: " + cause'
+    error: '"read " + key + ": " + cause'
+  - name: link
+    do: call
+    when: 'link_raw != null'
+    action: links.decode
+    with: {raw: 'link_raw'}
+  - do: assert
+    when: 'link != null && link.state == "open"'
+    checks:
+      - check: links.open_episode
+        with: {link: 'link'}
+  - do: stop
+    when: >-
+      (link != null && link.state != "open" && link.state != "closed")
+      || (rec.alert.status != "firing" && (link == null || link.state != "open"))
+    message: alert not linked
+    fields: '{"link": key, "state": link == null ? "absent" : link.state}'
+  - name: opens
+    do: compute
+    value: 'link == null || link.state == "closed"'
+  - name: episode
+    do: compute
+    value: 'opens ? input.id : link.episode'
+  - do: if
+    that: 'link == null'
+    then:
+      - do: store_put
+        store: data
+        mode: create
+        key: 'key'
+        value: '{"state": "open", "episode": episode}'
+        in_progress: '"in progress before the link write: " + cause'
+        error: '"create " + key + ": " + cause'
+    else:
+      - do: store_put
+        when: 'opens'
+        store: data
+        mode: overwrite
+        key: 'key'
+        value: '{"state": "open", "episode": episode}'
+        in_progress: '"in progress before the link write: " + cause'
+        error: '"put " + key + ": " + cause'
+  - name: member
+    do: compute
+    value: '"member." + ident + "." + episode + "." + input.data.record + "." + string(input.data.alert)'
+  - do: store_put
+    store: data
+    mode: create_or_keep
+    key: 'member'
+    value: '{"link": key, "episode": episode, "record": input.data.record, "alert": input.data.alert}'
+    in_progress: '"in progress before the member write: " + cause'
+    error: '"create " + member + ": " + cause'
+  - do: publish_event
+    subject: aegis.link
+    data: '{"link": key, "record": input.data.record, "alert": input.data.alert}'
+    in_progress: '"in progress before the publish: " + cause'
+    error: '"publish on aegis.link: " + cause'
+  - do: log
+    message: alert linked
+    fields: '{"link": key, "episode": episode, "opened": opens}'

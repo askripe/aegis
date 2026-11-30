@@ -1,0 +1,29 @@
+module: episode
+actions:
+  first_alert:
+    params: [link]
+    steps:
+      - name: value
+        do: store_get
+        store: data
+        key: 'params.link'
+        decode: json
+      - do: return
+        when: 'value == null || !has(value.episode)'
+        value: 'null'
+      - name: members
+        do: store_list
+        store: data
+        prefix: '"member." + params.link.substring(5) + "." + value.episode + "."'
+        limit: '1'
+        decode: json
+      - do: return
+        when: 'size(members) == 0'
+        value: 'null'
+      - name: rec
+        do: store_get
+        store: records
+        key: 'members[0].value.record'
+        decode: json
+      - do: return
+        value: 'rec == null ? null : rec.body.alerts[int(members[0].value.alert)]'

@@ -1,0 +1,11 @@
+module: global-checks
+checks:
+  json_object:
+    params: [value, what]
+    all:
+      - that: 'type(params.value) == map'
+        error: 'params.what + " is not a JSON object"'
+global:
+  bus:
+    - check: global-checks.json_object
+      with: {value: 'input.data', what: '"payload"'}

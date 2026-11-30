@@ -1,0 +1,26 @@
+module: youtrack-attach
+actions:
+  images_comment:
+    params: [issue, heading, images, footer]
+    steps:
+      - do: assert
+        checks:
+          - that: 'type(params.issue) == string'
+            error: '"youtrack-attach: issue is not a string"'
+      - do: return
+        when: 'size(params.images) == 0'
+        value: '[]'
+      - name: attached
+        do: ticket_attach
+        for_each: 'params.images'
+        issue: 'params.issue'
+        filename: '"aegis-panel-" + string(item.id) + ".png"'
+        content: 'item.bytes'
+      - do: comment
+        issue: 'params.issue'
+        text: >-
+          params.heading + "\n\n"
+          + params.images.map(i, "**" + i.title + "**\n![](aegis-panel-" + string(i.id) + ".png)").join("\n\n")
+          + (params.footer != "" ? "\n\n" + params.footer : "")
+      - do: return
+        value: 'attached'

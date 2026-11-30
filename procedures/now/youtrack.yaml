@@ -1,0 +1,12 @@
+name: youtrack
+listen:
+  http: /v1/youtrack
+steps:
+  - name: event
+    do: publish_event
+    subject: aegis.youtrack
+    raw: 'input.raw'
+    error: '"publish: " + cause'
+  - do: log
+    message: youtrack webhook published
+    fields: '{"status": 200, "event": event}'

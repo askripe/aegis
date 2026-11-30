@@ -1,0 +1,28 @@
+module: <module name, [a-z0-9_-]+, unique among the module files>
+checks:
+  <check name>:
+    params: [<parameter>]
+    all:
+      - that: '<CEL bool over params: what must hold>'
+        error: '<CEL string over params: the error text of this check, written after the error prefix of the calling procedure>'
+actions:
+  <action name>:
+    params: [<parameter>]
+    steps:
+      - name: <name of the read value>
+        do: store_get
+        store: <records or data>
+        key: '<CEL string over params>'
+        absent: <null or error>
+        in_progress: '<CEL string with cause>'
+        error: '<CEL string with cause>'
+      - name: <name of the decoded value>
+        do: compute
+        value: 'json_decode(<name of the read value>)'
+        error: '<CEL string with cause>'
+      - do: assert
+        checks:
+          - that: '<CEL bool: a check of the decoded value>'
+            error: '<CEL string: the error text of this check>'
+      - do: return
+        value: '<CEL expression: the result of the action>'

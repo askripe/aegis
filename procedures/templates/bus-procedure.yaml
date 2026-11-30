@@ -1,0 +1,54 @@
+name: <procedure name, [a-z0-9_-]+, also the durable consumer name>
+listen:
+  subject: <aegis.* subject>
+use: [<module name>]
+error_prefix: <prefix of every error text of this procedure, for example the package name of the hard-coded handler it replaces>
+payload_error: '<CEL string with cause: the error text of a payload the core cannot parse (not exactly one JSON value, or a number outside the float range, section 4)>'
+require:
+  - that: '<CEL bool: the payload is the shape this procedure accepts: exactly the fields it reads, with their types, for a payload aegis builds (MOD-15, LNK-9); only a JSON object for a foreign body such as the YouTrack webhook (RV-8); a field read in one branch only is checked by an assert step of that branch>'
+    error: '<CEL string: the error text of this check>'
+  - check: <module name>.<check name>
+    with: {<parameter>: '<CEL expression>'}
+steps:
+  - name: <name of the read value>
+    do: store_get
+    store: <records or data>
+    key: '<CEL string>'
+    absent: <null or error>
+    in_progress: '<CEL string with cause: the error text when InProgress fails before the read>'
+    error: '<CEL string with cause: the error text when the read fails>'
+  - do: stop
+    when: '<CEL bool: the input is skipped>'
+    message: <skip line text>
+    fields: '<CEL map of string to scalar>'
+  - name: <name of the decoded value>
+    do: compute
+    value: 'json_decode(<name of the read value>)'
+    error: '<CEL string with cause: the error text when json_decode fails on the stored value (section 4)>'
+  - do: assert
+    checks:
+      - that: '<CEL bool: a check of the decoded value>'
+        error: '<CEL string: the error text of this check>'
+  - name: <name of the result of the action>
+    do: call
+    action: <module name>.<action name>
+    with: {<parameter>: '<CEL expression>'}
+  - do: if
+    that: '<CEL bool: which of two branches runs>'
+    then:
+      - do: store_put
+        store: <records or data>
+        mode: <overwrite, create or create_or_keep>
+        key: '<CEL string>'
+        value: '<CEL expression>'
+        in_progress: '<CEL string with cause>'
+        error: '<CEL string with cause>'
+    else:
+      - do: publish_event
+        subject: <aegis.* subject>
+        data: '<CEL expression>'
+        in_progress: '<CEL string with cause>'
+        error: '<CEL string with cause>'
+  - do: log
+    message: <done line text>
+    fields: '<CEL map of string to scalar>'

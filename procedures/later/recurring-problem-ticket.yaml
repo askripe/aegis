@@ -1,0 +1,52 @@
+name: recurring-problem
+listen:
+  subject: aegis.ticket
+when: 'input.data.created'
+steps:
+  - name: tickets
+    do: store_list
+    store: data
+    prefix: '"ticket."'
+    limit: '10000'
+    order: newest
+    decode: json
+  - name: recent
+    do: compute
+    value: 'tickets.filter(t, t.value.link == input.data.link && now - t.created < duration("24h"))'
+  - name: repeated
+    do: compute
+    value: 'size(recent) > 3'
+  - do: stop
+    when: '!repeated'
+    message: recurring skipped
+    fields: '{"ticket": input.data.ticket, "tickets": size(recent)}'
+  - do: comment
+    issue: 'input.data.ticket'
+    text: >-
+      "aegis: " + input.data.alertname + " opened " + string(size(recent))
+      + " tickets in the last 24 h; runbook Section 9 Recurring alerts: more than 3 firings in 24 hours"
+      + " (proposed value, not agreed) means a problem ticket instead of closing each occurrence"
+  - name: problem_key
+    do: compute
+    value: '"problem." + input.data.link.substring(5)'
+  - name: first
+    do: store_get
+    store: data
+    key: 'problem_key'
+    decode: json
+  - name: fresh
+    do: compute
+    value: 'first != null && now - timestamp(first.at) < duration("24h")'
+  - do: if
+    that: '!fresh'
+    then:
+      - name: problem
+        do: create_ticket
+        project: SRE
+        summary: '"Problem: " + input.data.alertname + " fired more than 3 times in 24 h"'
+        description: '"Tickets of the last 24 h: " + recent.map(t, t.key.substring(7)).join(", ")'
+      - do: store_put
+        store: data
+        mode: overwrite
+        key: 'problem_key'
+        value: '{"ticket": problem, "at": string(now)}'

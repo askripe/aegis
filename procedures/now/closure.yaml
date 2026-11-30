@@ -1,0 +1,89 @@
+name: closure
+listen:
+  subject: aegis.youtrack
+use: [links]
+error_prefix: closure
+payload_error: '"payload is not a JSON object"'
+require:
+  - that: 'type(input.data) == map'
+    error: '"payload is not a JSON object"'
+steps:
+  - do: stop
+    when: '!(has(input.data.resolved) && type(input.data.resolved) == bool && input.data.resolved)'
+    message: closure skipped
+    fields: '{"state": "not resolved"}'
+  - do: assert
+    checks:
+      - that: 'has(input.data.issue) && type(input.data.issue) == string'
+        error: '"payload issue is not a string"'
+  - name: index_raw
+    do: store_get
+    store: data
+    key: '"ticket." + input.data.issue'
+    in_progress: '"in progress before the index read: " + cause'
+    error: '"read the index: " + cause'
+  - do: stop
+    when: 'index_raw == null'
+    message: closure skipped
+    fields: '{"state": "no index"}'
+  - name: ticket_index
+    do: compute
+    value: 'json_decode(index_raw)'
+    error: '"index value is not a JSON object"'
+  - do: assert
+    checks:
+      - that: 'type(ticket_index) == map'
+        error: '"index value is not a JSON object"'
+      - that: 'has(ticket_index.link) && type(ticket_index.link) == string'
+        error: '"index value has no string link"'
+  - name: link_raw
+    do: store_get
+    store: data
+    key: 'ticket_index.link'
+    in_progress: '"in progress before the link read: " + cause'
+    error: '"read the link: " + cause'
+  - do: stop
+    when: 'link_raw == null'
+    message: closure skipped
+    fields: '{"state": "no link"}'
+  - name: link
+    do: compute
+    value: 'json_decode(link_raw)'
+    error: '"link value is not a JSON object"'
+  - do: assert
+    checks:
+      - that: 'type(link) == map'
+        error: '"link value is not a JSON object"'
+      - that: 'has(link.state) && type(link.state) == string'
+        error: '"link value has no string state"'
+  - do: stop
+    when: 'link.state != "open"'
+    message: closure skipped
+    fields: '{"state": link.state}'
+  - do: assert
+    checks:
+      - check: links.open_episode
+        with: {link: 'link'}
+      - check: links.open_ticket
+        with: {link: 'link'}
+  - name: tid
+    do: compute
+    value: 'has(link.ticket) ? link.ticket : ""'
+  - do: stop
+    when: 'tid == ""'
+    message: closure skipped
+    fields: '{"state": "no ticket"}'
+  - do: stop
+    when: 'tid != input.data.issue'
+    message: closure skipped
+    fields: '{"state": "other ticket"}'
+  - do: store_put
+    store: data
+    mode: overwrite
+    key: 'ticket_index.link'
+    value: '{"state": "closed", "ticket": tid, "episode": link.episode}'
+    in_progress: '"in progress before the link write: " + cause'
+    error: '"put the closed link: " + cause'
+  - do: log
+    message: link closed
+    fields: '{"issue": input.data.issue, "link": ticket_index.link, "episode": link.episode, "ticket": tid}'

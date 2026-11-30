@@ -1,0 +1,15 @@
+module: runbook
+actions:
+  escalate:
+    params: [ticket, comment, message]
+    steps:
+      - do: assert
+        checks:
+          - that: 'type(params.ticket) == string && type(params.comment) == string && type(params.message) == string'
+            error: '"runbook: escalate takes three strings"'
+      - do: comment
+        issue: 'params.ticket'
+        text: 'params.comment'
+      - do: notify
+        channel: sre-escalation
+        text: 'params.message'

@@ -1,0 +1,73 @@
+module: records
+checks:
+  payload_object:
+    params: [data]
+    all:
+      - that: 'params.data == null || type(params.data) == map'
+        error: '"payload: json: cannot unmarshal " + json_kind(params.data) + " into Go value of type map[string]json.RawMessage"'
+  payload_record:
+    params: [data]
+    all:
+      - that: 'params.data != null && has(params.data.record) && type(params.data.record) == string'
+        error: '"payload record is not a string"'
+  payload_has_alert:
+    params: [data]
+    all:
+      - that: 'has(params.data.alert)'
+        error: '"payload has no alert"'
+  alert_index:
+    params: [alert, text]
+    all:
+      - that: 'params.alert == null || json_kind(params.alert) == "number"'
+        error: '"payload alert is not a number"'
+      - that: 'type(params.alert) == int'
+        error: '"payload alert " + (params.alert == null ? "" : params.text) + " is not an integer"'
+      - that: 'params.alert >= 0'
+        error: '"payload alert " + string(params.alert) + " is negative"'
+  alert_labels:
+    params: [alert, what]
+    all:
+      - that: 'params.alert != null && has(params.alert.status) && type(params.alert.status) == string'
+        error: 'params.what + " has no string status"'
+      - that: 'has(params.alert.labels)'
+        error: 'params.what + " has no labels"'
+      - that: 'params.alert.labels == null || type(params.alert.labels) == map'
+        error: 'params.what + " labels is not an object"'
+      - that: 'params.alert.labels != null && has(params.alert.labels.alertname) && type(params.alert.labels.alertname) == string'
+        error: 'params.what + " has no string alertname"'
+  alert_starts_at:
+    params: [alert]
+    all:
+      - that: 'has(params.alert.startsAt) && type(params.alert.startsAt) == string'
+        error: '"alert has no string startsAt"'
+actions:
+  read:
+    params: [record, alert]
+    steps:
+      - name: raw
+        do: store_get
+        store: records
+        key: 'params.record'
+        absent: error
+        in_progress: '"in progress before the record read: " + cause'
+        error: '"read " + params.record + ": " + cause'
+      - name: rec
+        do: compute
+        value: 'json_decode(raw)'
+        error: '"record value: " + cause'
+      - do: assert
+        checks:
+          - that: 'rec == null || type(rec) == map'
+            error: '"record value: json: cannot unmarshal " + json_kind(rec) + " into Go value of type map[string]json.RawMessage"'
+          - that: 'rec != null && has(rec.body)'
+            error: '"record value has no body"'
+          - that: 'rec.body == null || type(rec.body) == map'
+            error: '"record body is not an object"'
+          - that: 'rec.body != null && has(rec.body.alerts)'
+            error: '"record body has no alerts"'
+          - that: 'rec.body.alerts == null || json_kind(rec.body.alerts) == "array"'
+            error: '"record alerts is not an array"'
+          - that: 'rec.body.alerts != null && params.alert < size(rec.body.alerts)'
+            error: '"record has no alert " + string(params.alert)'
+      - do: return
+        value: '{"body": rec.body, "alert": rec.body.alerts[params.alert]}'

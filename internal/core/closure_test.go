@@ -39,10 +39,8 @@ func bucketKeySet(t *testing.T, s *testnats.Server, bucket string) map[string]bo
 	return keys
 }
 
-// TestCoreClosure verifies closure readiness, reverse-event processing, link
-// closure, graceful stop, and outcome records.
-// See openspec/specs/process-lifecycle/spec.md, RV-7, RV-27, IF-21 and RV-25.
-// See openspec/specs/reverse-channel/spec.md, RV-3, RV-10 and RV-28.
+// TestCoreClosure exercises the legacy ordered closure path retained under CLM-14. PRC-17 and
+// PRC-20 cover ordered delivery and outcomes; IF-21 covers shutdown.
 func TestCoreClosure(t *testing.T) {
 	s := testnats.Start(t)
 	yt := testyt.Start(t)

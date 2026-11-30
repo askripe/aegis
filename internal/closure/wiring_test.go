@@ -122,8 +122,8 @@ func linkValue(t *testing.T, c *natsx.Conn) []byte {
 	return e.Value
 }
 
-// TestClosureReadiness verifies closure consumer composition and startup order.
-// See openspec/specs/process-lifecycle/spec.md, RV-7 and RV-27.
+// TestClosureReadiness verifies startup of the legacy ordered closure consumer. CLM-14 scopes
+// legacy coexistence to a migration installation; PRC-19 specifies ordered consumer derivation.
 func TestClosureConsumer(t *testing.T) {
 	c, s, lb := openEmbedded(t)
 	consumeClosure(t, c, c.Data(), lb, 0, 0)
@@ -243,9 +243,8 @@ func (s *blockIndex) Get(ctx context.Context, key string) (store.Entry, error) {
 	return s.Store.Get(ctx, key)
 }
 
-// TestClosureStop verifies closure consumer interruption and loop lifecycle.
-// See openspec/specs/process-lifecycle/spec.md, RV-14.
-// See openspec/specs/event-bus/spec.md, IF-24.
+// TestClosureStop verifies interruption and settlement of the legacy ordered closure consumer
+// (IF-21, IF-24).
 func TestClosureStop(t *testing.T) {
 	t.Run("fake_cancel", func(t *testing.T) {
 		e := newEnv(t)

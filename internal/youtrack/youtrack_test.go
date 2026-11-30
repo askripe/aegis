@@ -216,10 +216,8 @@ func waitFor(t *testing.T, d time.Duration, what string, cond func() bool) {
 	}
 }
 
-// TestWebhookCancellation verifies route handling and detached publication during shutdown.
-// See openspec/specs/reverse-channel/spec.md, RV-1, RV-2, RV-3 and RV-28.
-// See openspec/specs/process-lifecycle/spec.md, RV-6.
-// See openspec/specs/ingestion/spec.md, IF-23.
+// TestWebhookCancellation covers detached publication and graceful stop on the legacy HTTP route
+// (IF-21, IF-23, PRC-18). Native v2 routing is described in RV-3.
 func TestYouTrackDetached(t *testing.T) {
 	const body = `{"issue":"T1","resolved":true}`
 	t.Run("client_hangs_up", func(t *testing.T) {

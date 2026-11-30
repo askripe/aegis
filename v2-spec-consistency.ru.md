@@ -14,3 +14,20 @@
 | Восемь зарезервированных ID | Пять общеисторических `LNK-17`, `YT-17`, `RV-24`, `PRC-21`, `PRC-22` и три зарезервированных внутри capability `PRIM-21`, `PRIM-23`, `ENR-10`. Активных заголовков с этими ID нет. Три inline-упоминания в `Purpose` фиксируют резерв. [Примитивы](openspec/specs/effector-primitives/spec.md) · [Enrichment](openspec/specs/enrichment/spec.md) |
 | Источник текущего контракта | [Индекс OpenSpec](openspec/project.md) указывает на нормативные `spec.md`, профиль чистой установки и runbook. Соседние `design.md` поясняют реализацию и могут описывать v1. [Обе дельты](openspec/changes/) помечены историческими и уже применёнными. |
 | Предпосылки новой установки | [Профиль](docs/v2/clean-install.md) описывает пустые изолированные ресурсы и проверку readiness. Migration capability остаётся условной. Исторические упоминания и ссылки на решения не должны подменять действующие предусловия при проверке сквозного контракта. |
+
+## Y-1-1592. Сквозные контракты
+
+### Блокер на стыке ingestion и linking
+
+В чистой установке `stage-ingest` выпускает `aegis.alert` по `ING-9`, которое явно включает `MOD-15`. Этот ID сохранился из v1 без изменений. Он разрешает ровно два поля, `record` и `alert`. Архитектурная дельта изменила `LNK-2`: нативный link принимает `schema_version: 2` и берёт поля алерта из события. `LNK-12` отклоняет событие без `alertname`, включая корректное по `MOD-15`. [ING-9](openspec/specs/ingress/spec.md#requirement-ing-9--alertmanager-fan-out-stage) · [MOD-15](openspec/specs/ingestion/spec.md#requirement-mod-15--alert-event-payload) · [LNK-2](openspec/specs/linking/spec.md#requirement-lnk-2--linking-input) · [LNK-12](openspec/specs/linking/spec.md#requirement-lnk-12--linking-failure-boundary)
+
+| Сценарий | Наблюдаемый результат по требованиям |
+|---|---|
+| Первый корректный `firing` для `AegisRoute`, link отсутствует. Stage публикует `{"record":"record.example","alert":0}`. | Публикация соответствует `MOD-15`. Linking отклоняет событие как `declined:bad_payload`, link не создаётся. |
+| Тот же `firing`, stage публикует событие v2 с `alertname`, `status` и остальными доступными полями. | Публикация нарушает ограничение `MOD-15` на точный состав. Linking получает данные по `LNK-2`, а `LNM-2` требует открыть эпизод. [LNM-2](openspec/specs/linking/spec.md#requirement-lnm-2--decision-table) |
+
+Локальный stage уже формирует событие v2. Тест сравнивает полный JSON, включая `schema_version: 2`, поля алерта и `externalURL` уведомления. Это статическая сверка кода и теста. [Формирование события](internal/ingest/alert_event.go#L37) · [Ожидания теста](internal/ingest/alert_event_test.go#L28)
+
+Рекомендуемый контракт для чистой v2.0: сохранить ID `MOD-15` и закрепить за ним производимую stage схему v2, согласованную с `LNK-2` и `LNK-12`. Двухполевую схему считать исторической схемой v1. Обязанность `MIG-6` обработать старое сообщение при cutover проверяется отдельно от чистой установки в Y-1-1593. [MIG-6](openspec/specs/migration/spec.md#requirement-mig-6--consumer-cutover)
+
+Y-1-1592 приостановлен до выбора контракта. Остальные пересечения требуют дальнейшей проверки.

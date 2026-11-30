@@ -8,6 +8,12 @@ The `ING-4`, `RV-3`, `RV-8` and `CLM-12` timestamp rules are covered by `interna
 
 [AGG-2](../../openspec/specs/aggregation/spec.md#requirement-agg-2--item-call-and-aggregation-key) matches the shipped 16 KiB JSON-encoded payload check in `internal/modules/aggregate.TestAGG2_PayloadLimitIs16KiB`. The separate limit after composition is exercised by `internal/modules/aggregate.TestF1049AggregatorMeasuresWithTheComposeHelper`.
 
+## Open contract gaps
+
+| ID | Requirements | Open question and observed behavior |
+|---|---|---|
+| GAP-1 | ING-9, IF-7, LNK-13 | JetStream suppresses a repeated message ID within the configured window. After expiry the same record/index may publish with a new sequence, which the open-link transition can accept as a new alert. End-to-end replay after expiry remains unverified. The guarantee beyond the window is open. |
+
 ## Imported evidence
 
 The 9.1 suite's three 3-node tests are `internal/e2e.TestTask91ThreeNodeJetStream`, `internal/natsx.TestSTR4ReplicationProfile`, and `internal/host.TestHST7ScaleFromTwoToFourHosts`; single-node capability tests run alongside them (owner answer to blocker F-687 (D-145), P-120). The R3 CAS race in the first two is repeated on a fresh key, at most 5 rounds, until a round has a winner; a won round requires exactly one winner and `ErrRevision` for the others (owner E-60, option (c) of D-167).

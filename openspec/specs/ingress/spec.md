@@ -2,17 +2,17 @@
 
 ## Purpose
 
-Define the ingress role: stateless replicas that accept hooks from Alertmanager, YouTrack (state and comments), authenticate them per source, normalise each into one hook message on a per-source subject with a source-specific deduplication key, and publish it to the bus with W3C trace context in the message headers. Telegram hooks are out of this change (TODO: Telegram rights, ticket binding, exposure and delivery). Ingress makes no outbound calls and holds no state, so replicas can be added and killed without losing or duplicating hooks.
+Define the ingress role: stateless replicas that accept hooks from Alertmanager, YouTrack (state and comments), authenticate them per source, normalise each into one hook message on a per-source subject with a source-specific deduplication key, and publish it to the bus with W3C trace context in the message headers. Telegram hooks are out of this change (TODO: Telegram rights, ticket binding, exposure and delivery). Ingress keeps no durable state of its own. JetStream acknowledges accepted hooks and suppresses retries within its configured duplicate window.
 
 ## Requirements
 
 ### Requirement: ING-1 — Ingress role boundary
 
-An ingress instance SHALL accept HTTP hooks, publish hook messages to the stream named by `nats.stream` and answer the HTTP request. It SHALL NOT read or write any KV bucket or Object Store, SHALL NOT run procedures, processes, effectors, the scheduler, the outbox relay or the advisory bridge, and SHALL NOT make any network call other than to NATS. Its only persistent effect SHALL be acknowledged stream publications. Any number of ingress instances MAY run behind one Kubernetes Service and Ingress; the supported production deployment SHALL be three ingress replicas, together with at least two host instances (`HST-7`) and at least one instance per effector target (`EFR-24`). Per-issue serialisation of YouTrack writes across effector instances is not provided by ingress or hosts; it is owned by the effector locks of `YTE-12`.
+An ingress instance SHALL accept HTTP hooks, publish hook messages to the stream named by `nats.stream` and answer the HTTP request. It SHALL NOT read or write any KV bucket or Object Store, SHALL NOT run procedures, processes, effectors, the scheduler, the outbox relay or the advisory bridge, and SHALL use NATS for hook publication and dependency checks. If OTLP is enabled, it MAY also send traces to the configured collector under `OBS-1` and `OBS-2`. Its only persistent application state changes SHALL be acknowledged stream publications. Any number of ingress instances MAY run behind one Kubernetes Service and Ingress; the supported production deployment SHALL be three ingress replicas, together with at least two host instances (`HST-7`) and at least one instance per effector target (`EFR-24`). Per-issue serialisation of YouTrack writes across effector instances is not provided by ingress or hosts; it is owned by the effector locks of `YTE-12`.
 
 #### Scenario: Ingress has no outbound path
 
-- **GIVEN** an ingress instance with YouTrack and Grafana unreachable
+- **GIVEN** an ingress instance with OTLP export disabled and with YouTrack and Grafana unreachable
 - **WHEN** it receives valid hooks of every source
 - **THEN** every hook SHALL be published and answered `200`, and the instance SHALL have opened no connection other than NATS
 
@@ -48,13 +48,13 @@ A disabled source SHALL answer `404`. No Telegram route SHALL exist in this chan
 
 ### Requirement: ING-3 — Hook message envelope
 
-Every hook message SHALL be one JSON object `{"v":1,"kind":"hook","source","type","dedup_key","received_at","ingress","principal","body"}` where `source` is `alertmanager` or `youtrack`, `type` is `notification`, `state` or `comment`, `dedup_key` is the key of `ING-4`, `received_at` is the RFC 3339 UTC receive time with milliseconds taken by the instance, `ingress` is the instance id (`REG-2`), `principal` is the configured name of the credential that authenticated the request (or `none`), and `body` is the request body as the same JSON value (`MOD-8` preservation rules). The message id SHALL be `in:<dedup_key>`. Ingress SHALL NOT copy headers, credentials, client address or the secret into the message body; the only NATS headers it sets besides the message id are the trace context headers of `ING-13`. A body whose message would exceed the server's maximum payload SHALL be answered `413` and SHALL NOT be published.
+Every hook message SHALL be one JSON object `{"v":1,"kind":"hook","source","type","dedup_key","received_at","ingress","principal","body"}` where `source` is `alertmanager` or `youtrack`, `type` is `notification`, `state` or `comment`, `dedup_key` is the key of `ING-4`, `received_at` is the RFC 3339 UTC receive time with milliseconds taken by the instance, `ingress` is the instance id (`REG-2`), `principal` is the configured name of the credential that authenticated the request (or `none`), and `body` is the request body as the same JSON value (`MOD-8` preservation rules). The message id SHALL be `in:<dedup_key>`. Ingress SHALL NOT copy headers, credentials, client address or the secret into the message body; besides the message id and the trace context headers of `ING-13`, it SHALL set `Aegis-Hook-At` to the receive time in epoch milliseconds and `Aegis-Hook-Source` to the source name (`OBS-9`). A body whose message would exceed the server's maximum payload SHALL be answered `413` and SHALL NOT be published.
 
 #### Scenario: Envelope of an Alertmanager hook
 
 - **GIVEN** a valid Alertmanager body B received at 10:00:00.123Z by instance `aegis-ingress-7f9c-x2`
 - **WHEN** ingress publishes it
-- **THEN** the message SHALL carry `source: "alertmanager"`, `type: "notification"`, `received_at: "…T10:00:00.123Z"`, `ingress: "aegis-ingress-7f9c-x2"`, `body` equal to B and message id `in:<dedup_key>`
+- **THEN** the message SHALL carry `source: "alertmanager"`, `type: "notification"`, `received_at: "…T10:00:00.123Z"`, `ingress: "aegis-ingress-7f9c-x2"`, `body` equal to B message id `in:<dedup_key>`, `Aegis-Hook-At` with the receive time in epoch milliseconds, and `Aegis-Hook-Source: alertmanager`
 
 ### Requirement: ING-4 — Hook deduplication keys
 
@@ -66,7 +66,7 @@ The `dedup_key` SHALL be computed by every instance identically from the request
 | YouTrack state, payload with string `issue`, boolean `resolved` and integer `changed_at` (epoch ms of the issue change) | `yts:<h40>` of `<issue>\n<resolved>\n<changed_at>` | the change, not the request |
 | YouTrack comment, payload with string `issue` and string `comment_id` | `ytc:<h40>` of `<comment_id>` | one comment, one hook |
 
-An authenticated state or comment hook whose body is not a JSON object or whose key fields are missing or invalid SHALL receive HTTP `400` and SHALL NOT be published. For a state callback, `changed_at` SHALL be a JSON integer representing the epoch millisecond time of the issue change. An absent field, a non-integer value or an alternative field such as `updated_ms` SHALL NOT qualify. Every producer of `aegis.in.youtrack.state`, including synthetic resolutions under `ING-10`, SHALL carry `changed_at`. The ingress deduplication keys SHALL NOT depend on the instance, receive time or request id. `ING-2` and this table own the ingress subjects and keys.
+An authenticated state or comment hook whose body is not a JSON object or whose key fields are missing or invalid SHALL receive HTTP `400` and SHALL NOT be published. For a state callback, `changed_at` SHALL be a JSON integer literal in signed 64-bit range representing the epoch millisecond time of the issue change. Decimal and exponent notation SHALL be rejected. An absent field, a non-integer value or an alternative field such as `updated_ms` SHALL NOT qualify. Every producer of `aegis.in.youtrack.state`, including synthetic resolutions under `ING-10`, SHALL carry `changed_at`. The ingress deduplication keys SHALL NOT depend on the instance, receive time or request id. `ING-2` and this table own the ingress subjects and keys.
 
 #### Scenario: Same comment through two replicas
 
@@ -94,7 +94,7 @@ An authenticated state or comment hook whose body is not a JSON object or whose 
 
 ### Requirement: ING-5 — Publication, deduplication window and answer
 
-Ingress SHALL answer `200` with JSON `{"accepted":"in:<dedup_key>","duplicate":<bool>}` only after JetStream acknowledged the publication (`IF-6`), where `duplicate` is the acknowledgement's duplicate flag. Hook deduplication SHALL use the actual JetStream duplicate window (`IF-7`). `ingress.dedup_window` (default 10 min, range 2–60 min, subject to `ING-12`) SHALL equal that window. Ingress SHALL refuse startup on a mismatch under `IF-14`. A publication failure or timeout SHALL be answered `503` with the status text only; the hook MAY have been stored and a retry SHALL be deduplicated within the window. The stream named by `nats.stream` uses discard policy `new` with `max_age` 30 d and `max_bytes` 6 GiB (`IF-14`): a full stream SHALL reject the publication, ingress SHALL answer `503` and the sender retries, so no hook is dropped silently; the alert at 70 % of `max_bytes` is owned by `IF-14`. After the body is read, publication SHALL continue independently of client cancellation within its own deadline (`IF-23`).
+Ingress SHALL answer `200` with JSON `{"accepted":"in:<dedup_key>","duplicate":<bool>}` only after JetStream acknowledged the publication (`IF-6`), where `duplicate` is the acknowledgement's duplicate flag. Hook deduplication SHALL use the actual JetStream duplicate window (`IF-7`). `ingress.dedup_window` (default 10 min, range 2–60 min, subject to `ING-12`) SHALL equal that window. Ingress SHALL refuse startup on a mismatch under `IF-14`. A publication failure or timeout SHALL be answered `503` with the status text only; the hook MAY have been stored and a retry SHALL be deduplicated within the window. The stream named by `nats.stream` uses discard policy `new` with `max_age` 30 d and a default `max_bytes` of 6 GiB (`IF-14`): a full stream SHALL reject the publication, ingress SHALL answer `503` and the sender retries, so no hook is dropped silently; the alert at 70 % of `max_bytes` is owned by `IF-14`. After the body is read, publication SHALL continue independently of client cancellation with a five-second publication deadline (`IF-23`).
 
 #### Scenario: Retry of a published hook
 
@@ -116,7 +116,7 @@ Ingress SHALL answer `200` with JSON `{"accepted":"in:<dedup_key>","duplicate":<
 
 ### Requirement: ING-6 — Per-source authentication
 
-Each enabled source SHALL declare `auth.kind`, one of `bearer` (header `Authorization: Bearer <secret>`), `header` (a named header equal to the secret), `basic` or `none`, and for every kind except `none` one or more named secrets read from files at startup. A request failing authentication SHALL be answered `401` with the status text only, SHALL NOT be published and SHALL be logged WARN `webhook refused` with route and reason, never the presented value. `auth.kind: none` SHALL be accepted only when written explicitly and SHALL be logged WARN `source unauthenticated` at startup. Comparison SHALL be constant-time.
+Each enabled source SHALL declare `auth.kind`, one of `bearer` (header `Authorization: Bearer <secret>`), `header` (a named header equal to the secret), `basic` or `none`, and for every kind except `none` one or more named secrets read from absolute file paths at startup. A secret file SHALL contain a nonempty single UTF-8 line, with one optional terminal LF removed. If multiple names match the same bearer or header value, the lexicographically first name SHALL be used as the principal. A request failing authentication SHALL be answered `401` with the status text only, SHALL NOT be published and SHALL be logged WARN `webhook refused` with route and reason, never the presented value. `auth.kind: none` SHALL be accepted only when written explicitly and SHALL be logged WARN `source unauthenticated` at startup. Comparison SHALL be constant-time.
 
 #### Scenario: Wrong secret
 
@@ -148,7 +148,7 @@ Ingress SHALL read at most `ingress.sources.<source>.max_body` (default 4 MiB, n
 
 ### Requirement: ING-8 — Readiness and graceful stop
 
-An ingress instance SHALL report ready on `GET /readyz` only while its NATS connection is established and the stream is reachable; `GET /livez` SHALL report process liveness. On termination it SHALL first report not ready, keep serving for `ingress.drain` (default 5 s) so the Service stops routing to it, then stop accepting connections, finish in-flight publications within their deadlines and exit (`IF-21`). A request accepted after readiness turned false SHALL still be handled.
+An ingress instance SHALL report ready on `GET /readyz` only while its NATS connection is established and the stream is reachable. The stream check SHALL use a one-second timeout. `GET /livez` SHALL report process liveness. On termination it SHALL first report not ready, keep serving for `ingress.drain` (default 5 s) so the Service stops routing to it, then stop accepting connections, finish in-flight publications within their deadlines and exit (`IF-21`). A request accepted after readiness turned false SHALL still be handled.
 
 #### Scenario: Rolling restart
 
@@ -168,7 +168,7 @@ The hook message on `aegis.in.alertmanager.notification` SHALL be consumed by th
 
 ### Requirement: ING-10 — YouTrack hook consumers
 
-Hook messages on `aegis.in.youtrack.state` and `aegis.in.youtrack.comment` SHALL be consumed only by the module processes that declare them as start or signal subjects (closure and commands modules, owned outside this capability). The closure of a link SHALL have exactly one input path: `aegis.in.youtrack.state`. A synthetic resolution produced by polling or reconciliation SHALL use the same subject and envelope, with `source: "youtrack"`, `type: "state"`, `principal: "aegis"`, `ingress: "<publishing instance>"` and `dedup_key: "yts:<h40>"` computed as in `ING-4`. Its `changed_at` SHALL be the issue's resolution time as read from YouTrack. This lets the synthetic resolution and the workflow's hook for the same change share a key. Command-source resolutions SHALL use the same subject and carry valid `changed_at`, with their message identity defined by `CMD-18`. Closure ordering is defined by `CLM-12`.
+Hook messages on `aegis.in.youtrack.state` and `aegis.in.youtrack.comment` SHALL be consumed only by the module processes that declare them as start or signal subjects (closure and commands modules, owned outside this capability). The closure of a link SHALL have exactly one input path: `aegis.in.youtrack.state`. A synthetic resolution produced by polling or reconciliation SHALL use the same subject and envelope, with `source: "youtrack"`, `type: "state"`, `principal: "aegis"`, `ingress: "<publishing instance>"` and `dedup_key: "yts:<h40>"` computed as in `ING-4`. Its `changed_at` SHALL be the issue's resolution time as read from YouTrack. This lets the synthetic resolution and the workflow's hook for the same change share a key. Command-source resolutions SHALL use the same subject and carry valid `changed_at`, with their message identity and the missing-resolution-time case defined by `CMD-18`. Closure ordering is defined by `CLM-12`.
 
 #### Scenario: Two closure inputs, one path
 
@@ -210,13 +210,13 @@ Identical Alertmanager bodies received within `ingress.dedup_window` SHALL be on
 
 ### Requirement: ING-13 — Trace context on hook messages
 
-Ingress SHALL start one trace per accepted hook request: if the request carries a valid W3C `traceparent` header, the ingress span SHALL be its child; otherwise ingress SHALL start a new trace. Every published hook message SHALL carry the NATS headers `traceparent` and, when present, `tracestate` of the ingress span (`IF-25`). These headers SHALL NOT take part in the deduplication key (`ING-4`) or the message id. An invalid incoming `traceparent` SHALL be ignored (new trace), SHALL NOT fail the request and SHALL NOT be logged with its value. Span export is optional per process configuration (observability capability); with export disabled the headers SHALL still be set.
+Ingress SHALL start one trace per accepted hook request: if the request carries a valid W3C `traceparent` header, the ingress span SHALL be its child; otherwise ingress SHALL start a new trace. Every published hook message SHALL carry the NATS headers `traceparent` and, when present, `tracestate` from the transport's `bus.publish` child span (`IF-25`, `OBS-4`, `OBS-6`). The child SHALL share the ingress span's trace id. These headers SHALL NOT take part in the deduplication key (`ING-4`) or the message id. An invalid incoming `traceparent` SHALL be ignored (new trace), SHALL NOT fail the request and SHALL NOT be logged with its value. Span export is optional per process configuration (observability capability); with export disabled the headers SHALL still be set.
 
 #### Scenario: Hook without incoming trace
 
 - **GIVEN** an Alertmanager request without a `traceparent` header
 - **WHEN** ingress publishes the hook message
-- **THEN** the message SHALL carry a `traceparent` with a new trace id and the ingress span id
+- **THEN** the message SHALL carry a `traceparent` with a new trace id shared by the ingress and producer spans, and the producer span id
 
 #### Scenario: Retried hook keeps one message
 

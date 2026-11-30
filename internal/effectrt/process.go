@@ -592,9 +592,8 @@ func (e *Engine) evaluateTransition(record *Record, event Event, existing bool) 
 		// CMD-14: a decline that names an outcome gets the INFO outcome record
 		// built from its note map (no record is created by a decline).
 		if out.Outcome != "" {
-			// CMD-14 and the owner's answer E-37 (F-550): the record carries the
-			// outcome member and the bare decline reason (self, not_command, stale);
-			// the WARN event dropped keeps the declined:<reason> form of EFR-4.
+			// CMD-14 records the outcome and bare decline reason; the WARN event preserves the EFR-4
+			// declined reason form.
 			args := []any{"type", e.def.Name, "outcome", "declined", "reason", out.Decline}
 			for _, key := range []string{"source", "key", "verb", "author", "ticket", "comment_id"} {
 				if value, present := out.DeclineNote[key]; present {

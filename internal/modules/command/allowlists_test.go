@@ -10,11 +10,8 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// TestCMD15HostAllowListsAtLoad covers CMD-15 as amended by P-46 (owner
-// answer E-35, F-536 option (a)): the registered settings validator checks
-// settings/commands.yaml against the host's configured allow lists, not
-// against built-in ones; a list without the configured state fails the
-// load, and a wider list admits a state the built-in list lacks.
+// TestCMD15HostAllowListsAtLoad verifies that CMD-15 validates settings against the actual host's
+// allowed state and link-type lists.
 func TestCMD15HostAllowListsAtLoad(t *testing.T) {
 	t.Cleanup(func() { SetAllowedLists(nil, nil) })
 	load := func(t *testing.T, mutate func(map[string]any)) map[string]any {

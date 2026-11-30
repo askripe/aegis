@@ -15,11 +15,8 @@ import (
 	"github.com/askripe/aegis/internal/testnats"
 )
 
-// TestREG8OneRecordPerTransitionWithController checks F-964 on the real
-// registry facade and load controller: a type blocked on an unknown target
-// yields exactly one ERROR `process blocked` (the controller's, with its
-// reason), not a second one from the host; when its target later becomes
-// unavailable, exactly one WARN `target unavailable` is written.
+// TestREG8OneRecordPerTransitionWithController checks REG-8 and REG-12: repeated catalog
+// notifications do not duplicate the same blocked-type outcome.
 func TestREG8OneRecordPerTransitionWithController(t *testing.T) {
 	server := testnats.Start(t)
 	conn := openIntegrationHost(t, server.URL(), 1)

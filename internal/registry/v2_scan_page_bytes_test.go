@@ -10,13 +10,8 @@ import (
 	"github.com/askripe/aegis/internal/store"
 )
 
-// TestF1056StoreScanPageByteCap checks the store.scan page cap of F-1056 (owner
-// answer E-68 to blocker F-1055, option (a) of D-210, P-135): 500 values of
-// about 1 KiB each come back in pages whose encoded output stays at most 192
-// KiB, every page but the last carries a cursor, and the pages together list
-// all 500 keys in ascending order without duplicates; a single value larger
-// than the cap fails `limit` `too_large`; a value that fits alone is returned
-// as a one-item page.
+// TestF1056StoreScanPageByteCap checks REG-14: scanning large records returns bounded pages, and
+// the opaque cursor advances through the entire key range.
 func TestF1056StoreScanPageByteCap(t *testing.T) {
 	ctx := context.Background()
 	t.Run("500 values of 1 KiB page under the cap", func(t *testing.T) {

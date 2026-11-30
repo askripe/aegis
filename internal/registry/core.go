@@ -152,10 +152,8 @@ func (c *Core) Scan(ctx context.Context, args json.RawMessage) (ScanOutput, erro
 	sort.Slice(entries, func(i, j int) bool { return entries[i].Key < entries[j].Key })
 	output := ScanOutput{Outcome: "page", Items: make([]ScanItem, 0, limit)}
 	lastKey := ""
-	// size is the encoded length of the page built so far with a null
-	// next_cursor; F-1056 (owner answer E-68 to blocker F-1055, option (a) of
-	// D-210, P-135): a page ends before its encoded output would exceed
-	// scanPageMaxBytes.
+	// size is the encoded page length with a null next_cursor. REG-14 also budgets the continuation
+	// cursor when checking whether another item fits.
 	size := len(scanPageFrame)
 	for _, entry := range entries {
 		if !strings.HasPrefix(entry.Key, input.Prefix) || (after != "" && entry.Key <= after) {
@@ -193,12 +191,9 @@ func (c *Core) Scan(ctx context.Context, args json.RawMessage) (ScanOutput, erro
 	return output, nil
 }
 
-// scanPageMaxBytes is the byte cap of one store.scan page (F-1056, owner
-// answer E-68 to blocker F-1055, option (a) of D-210, P-135): it reuses the
-// 192 KiB output figure of the effector operations (PRIM-12), which keeps a
-// result envelope within 256 KiB, the event limit of the process that reads
-// the page. A page always holds at least one
-// item; an item whose encoding alone exceeds the cap fails `limit` `too_large`.
+// scanPageMaxBytes is REG-14's 192 KiB sizing threshold, aligned with PRIM-12 and below the
+// PRC-25 event input limit. An oversized first item is rejected rather than leaving an
+// unadvanceable cursor.
 const scanPageMaxBytes = 192 << 10
 
 // scanPageFrame is the encoded page without items and with a null cursor.

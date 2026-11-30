@@ -13,10 +13,8 @@ import (
 	"github.com/askripe/aegis/internal/testnats"
 )
 
-// TestF611ResolverCarriesManifestRetry covers the production wiring of F-611
-// (F-911): the host's registry resolver hands the retry limits of the live
-// manifest to the effect runtime, and an unregistered target resolves with the
-// zero policy.
+// TestF611ResolverCarriesManifestRetry checks REG-6 through the host resolver: the chosen live
+// operation supplies the caller's retry defaults.
 func TestF611ResolverCarriesManifestRetry(t *testing.T) {
 	server := testnats.Start(t)
 	conn := openIntegrationHost(t, server.URL(), 1)

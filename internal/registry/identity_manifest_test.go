@@ -169,8 +169,7 @@ func TestREG3EffectorManifest(t *testing.T) {
 		if comment.Class != ClassWriteNonidempotent || comment.Reconcile == nil || comment.Reconcile.Grace.Duration != 30*time.Second || read.Class != ClassRead || read.Reconcile != nil {
 			t.Fatalf("operation classes/reconcile = %+v %+v", comment, read)
 		}
-		// E-27 / F-254 (amendment P-37): the manifest identity is the flat
-		// {"youtrack_login": ...} of YTE-1/YTE-13.
+		// The manifest identity exposes the effector login under REG-3 and YTE-13.
 		if manifest.Identity["youtrack_login"] != "aegis-bot" || comment.Limits.Rate == nil || len(comment.Limits.Rate.Policies) != 1 {
 			t.Fatalf("identity or rate policies missing")
 		}

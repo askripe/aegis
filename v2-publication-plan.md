@@ -6,7 +6,7 @@ Prepare Aegis v2.0 for a clean installation. Retain the imported implementation 
 
 Prepare a separate GitHub history with exactly two commits: an audited v1 snapshot for historical reference, followed by the audited v2 snapshot. Keep the detailed working history locally.
 
-**Status: Phase 1 in progress. Y-1-1440 is complete. The first unchecked step is Y-1-1441.**
+**Status: Phase 1 in progress. Y-1-1441 is complete. The first unchecked step is Y-1-1427.**
 
 The local [v1 production plan](production-update-plan.md) is the model for checkpoints, explicit gates, and evidence. Its deployment procedures and production permissions do not carry over to this plan.
 
@@ -78,7 +78,8 @@ Use the existing OpenSpec and runbook as the basis for the clean profile. Preser
 - [x] **Y-1-1440 — Review linking and ticketing release blockers.** `YT-9` defines the text of one repeat contribution. `TKM-7` uses `yt_repeat:<ticket>` as the aggregation key, and `RV-18` emits the repeat event only after the item succeeds. Kept `YT-5` index fields and readers for v2.0.
   - Docker tests passed for first firing and reopening (`TestLNM2_DecisionTable`, `TestLNM3_EpisodeAndRestart`), repeat and its outcome (`TestTKM_7_AggregatedRepeatComment`, `TestTEV_5_TicketRepeatEvent`), and closure and reopen callback handling (`TestRV_19_SyntheticClosureEvent`, `TestRV9_IndexedClosureDecision`, `TestRV12_ClosureRedeliverySafety`, `TestCLM5_ReopenDoesNotReopen`).
   - Y-2-1446 verifies the complete flow from empty stores, including issue creation and reuse, actual aggregated writes and stale callback isolation across two episodes. The strict timestamp contract remains in Y-2-1445.
-- [ ] **Y-1-1441 — Review storage and lifecycle release blockers.** Confirm resource ownership, consumer readiness and retention rules needed for a fresh install. Record gaps in the acceptance criteria. Defer comprehensive reconciliation of the inherited v1 requirements.
+- [x] **Y-1-1441 — Review storage and lifecycle release blockers.** `IF-15` and `ING-9` separate provisioning from native host consumer creation and require the durables and active fetchers before connecting sources. `STR-8` specifies TTL support when the platform creates the fresh data bucket. The clean profile retains the shipped compaction default (`false`). Comprehensive reconciliation of inherited requirements remains deferred.
+  - Docker tests passed for provision on existing empty stores, compatible store checks, replication and compaction (`TestV2ProvisionFromStoresWithoutConsumers`, `TestIF14StoreCompatibilityAtStartup`, `TestSTR4ReplicationProfile`, `TestSTR9MembershipCompactionOfClosedEpisodes`). The provision test uses `proc-writer`. Y-2-1506 must exercise the shipped types and record their durable creation and active fetch state before the first hook. Y-2-1446 checks retention with compaction disabled.
 - [ ] **Y-1-1427 — Set v2 specification and publication boundaries.** Identify the maintained OpenSpec, the applicable clean profile and the historical proposals. Check links and record which remaining issues must be resolved before v2.0.
 
 ### Gate V2-1 — clean v2 contract accepted
@@ -164,3 +165,4 @@ Use Git-tracked summaries for decisions and reproducible checks. Raw logs, rende
 | 2026-11-30 | Y-1-1438 | Completed the spec and scenario consistency check for mandatory `changed_at`, including `RV-3` and messages that bypass ingress. Recorded the legacy replay limit and left implementation for Y-2-1445. | Stop before Y-1-1505. |
 | 2026-11-30 | Y-1-1505 | Aligned the stream and ingress duplicate-window rules and the expired-command scenarios. Checked five requirement blocks, ran four focused Go tests in Docker with exit code 0, and left application code unchanged. | Stop before Y-1-1440. |
 | 2026-11-30 | Y-1-1440 | Scoped YT-9 to repeat item text, aligned the TKM-7 key with AGG-2 and the shipped process, and reviewed the first firing, repeat, closure and reopen acceptance criteria. Eight focused Docker tests passed. | Review clean storage and lifecycle under Y-1-1441. |
+| 2026-11-30 | Y-1-1441 | Aligned IF-15, ING-9 and STR-8 with the clean profile. Documented the durable readiness boundary, platform-owned settings and membership retention with compaction disabled. Four focused Docker tests passed. | Define specification and publication boundaries under Y-1-1427. |

@@ -360,8 +360,8 @@ func TestLNK12_LinkingFailureBoundary(t *testing.T) {
 		requireNoKey(t, rig.data, "member."+aegisRouteHash+".42.record.R.1")
 		requireLogContains(t, rig.logs, "alert not linked")
 		requireLogContains(t, rig.logs, "bad_payload")
-		// E-23 / F-161: a later valid alert for the same identity keeps linking
-		// on the unchanged record instead of being dropped terminal_process.
+		// A later valid alert can still link on the unchanged record. GAP-3 tracks the LNK-12
+		// discrepancy for an invalid payload on an existing link.
 		if err := rig.alert(t, engine, "good-44", 44, alertEvent("AegisRoute", "firing", 2)); err != nil {
 			t.Fatal(err)
 		}

@@ -1,6 +1,6 @@
 # Aegis v2 — журнал аудита OpenSpec
 
-**Состояние.** Префаза 3 принята. Идёт Y-4-1676, обработан migration.
+**Состояние.** Префаза 3 принята. Идёт Y-4-1676, обработан linking.
 
 Срез для проверки — `243087a94bb497676a4d15c6a3b1da48c2d26ab0`. Справочная реализация и предыдущие тестовые срезы зафиксированы в [плане префаз](v2-prephase-plan.ru.md). Перечни ID ниже сняты из Git на базовом срезе. Ссылки на файлы ведут к текущей рабочей копии.
 
@@ -777,3 +777,4 @@ GAP-1–GAP-6 сохранены. Новые GAP-7–GAP-10 описывают �
 | observability (вычитка) | 4 блоков комментариев в 4 файлах | Закреплены OBS-6/9/12/14 в тестах и processor. [observability](openspec/specs/observability/spec.md) |
 | ingress (вычитка) | 1 блоков комментариев в 1 файлах | Убран исторический указатель из сборки лимита тела. [ingress](openspec/specs/ingress/spec.md) |
 | migration (вычитка) | 1 блоков комментариев в 1 файлах | Описание rollback replay ссылается на MIG-8. [migration](openspec/specs/migration/spec.md) |
+| linking (вычитка) | 1 блоков комментариев в 1 файлах | В тесте на плохой payload явно указан GAP-3. [linking](openspec/specs/linking/spec.md) |

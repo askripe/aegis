@@ -134,13 +134,13 @@ link hash and episode) and the ticket id; summary text (`AEGIS-<episode>`) and d
 ### Requirement: RCN-6 — Report first
 
 Every run SHALL produce one report `{run, scope, mode, started_at, finished_at, partial, counts, findings[≤ 500],
-repairs[]}`, written by a call to the core write target `objects.put {name: "reconcile/<run>.json"}` (REG-14) into
+repairs[], stopped}`, written by a call to the core write target `objects.put {name: "reconcile/<run>.json"}` (REG-14) into
 Object Store `aegis_blobs` (RCN-7 retention) and published on `aegis.reconcile.report` with message id `rcn:<run>`,
 before any repair action. The `aegis.reconcile.report` event is an audit event: no module SHALL be required to consume
 it, and it SHALL be kept by the stream retention of IF-14. In mode `report` the `objects.put` call SHALL be the run's
 only write besides report and reply sends. In mode `force` the run SHALL then repair under RCN-9 and RCN-14…RCN-17 and
 record each action and its result in `repairs` of a second report object `reconcile/<run>.repairs.json` and in the
-reply.
+reply. `stopped` SHALL be null unless collection recorded where it stopped. A recorded stop SHALL be represented by `{at, reason}` with the collection phase and failure or budget reason.
 
 #### Scenario: Repair waits for the report
 - **GIVEN** `mode: force`
@@ -152,7 +152,7 @@ reply.
 The summary SHALL be sent to the sink of `reconcile.report` (default: a comment on `reconcile.report_issue` when set,
 through `youtrack.comment`, not merged, AGG-1); a run with zero findings SHALL send nothing unless `report_empty` is
 true or the run carries `reply_to`. A run with `reply_to` SHALL reply to it with the summary (and in mode `force` the
-repair counts) through `youtrack.comment` on the command's issue (`Comment` marker of YTE-2, not merged, AGG-1).
+repair counts) through `youtrack.comment` on the command's issue (`Comment` marker of YTE-2, not merged, AGG-1). Report and reply sends SHALL use bounded attempts; a definite sink failure SHALL end that send. Failure to store or publish the initial report SHALL prevent repair under `RCN-6`.
 
 The report object SHALL live 7 d in `aegis_blobs`: its retention is the bucket TTL of `aegis_blobs` (7 d, IF-14), the
 `objects.put` call SHALL pass no `ttl` longer than the bucket's, and summaries and replies that name the report object
@@ -225,7 +225,7 @@ listed in `repairs` with its reason. For `state_mismatch`:
 ### Requirement: RCN-10 — Bounds
 
 A run SHALL stop at `reconcile.max_run` (default 15 min) or `max_findings` (500) and report `partial: true`; per-run
-YouTrack calls SHALL be at most `reconcile.max_yt_calls` (default 200).
+YouTrack calls SHALL be at most `reconcile.max_yt_calls` (default 200). An expired scan page MAY be retried at the same cursor within the run budget; an unrecovered page failure SHALL be reported with the partial results collected so far.
 
 #### Scenario: Large backlog
 - **WHEN** 800 findings exist

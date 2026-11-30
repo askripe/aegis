@@ -475,12 +475,8 @@ var runtimeRecordMembers = map[string]bool{
 	"event_ids": true, "invocation": true, "callers": true, "answered": true,
 }
 
-// DefRevisions carries the two definition revisions of HST-4 (E-16, amendment
-// P-2): Created is the revision of the creating host, Committed the revision of
-// the last committing host. A record written before the object form carried a
-// plain def_rev string; it reads as Committed with an empty Created, which the
-// first v2 commit fills (P-2). Outside the process record def_rev stays a
-// string (registry mod.<type>.*/module.<type> and cron.<type>.<name>).
+// DefRevisions carries the HST-4 revision pair: Created records the creating definition and
+// Committed records the latest commit's definition. An older scalar decodes as Committed.
 type DefRevisions struct {
 	Created   string `json:"created,omitempty"`
 	Committed string `json:"committed,omitempty"`

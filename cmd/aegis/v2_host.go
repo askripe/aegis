@@ -151,10 +151,8 @@ func buildV2Host(ctx context.Context, cfg config.V2Config, instance string, logg
 	if err != nil {
 		return nil, nil, nil, err
 	}
-	// E-27 / F-254 code gap: the binary reads the YouTrack effector's
-	// manifest identity and feeds it into the CMD-3 fallback — an empty
-	// self.youtrack_login of the shipped settings takes the login from
-	// manifest.youtrack instead of staying empty outside tests.
+	// CMD-3 falls back to the effector's manifest login under YTE-13 when the host has no explicit
+	// self login.
 	applyYouTrackLoginFallback(ctx, catalog, loaded)
 	proc, err := conn.Store(store.KindProc)
 	if err != nil {

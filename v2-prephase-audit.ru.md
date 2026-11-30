@@ -659,3 +659,4 @@
 | effector-contract | Описаны атомарная замена регистрации, startup и settlement budgets, а также отдельный финальный исход bridge. | Проверены ID, сценарии и новые ссылки. |
 | rate-limiting | Зафиксирована очистка per-delivery cache без сброса durable sequence. | Проверены ID, сценарии и новые ссылки. |
 | effector-primitives | Добавлены сценарий усечённого поиска и срок жизни таблиц query templates. | Проверены ID, сценарии и новые ссылки. |
+| youtrack-effector | Уточнены серверные часы intent, уже завершившийся owner и разные ветки HTTP 429. | Проверены ID, сценарии и новые ссылки. |

@@ -724,6 +724,7 @@ func main() {
 		c.steps(s, "step", top["steps"])
 		fmt.Println("CHECKED", filepath.Base(f), "expressions", c.exprs)
 	}
+	checkProcesses(dir, &failed)
 	if failed > 0 {
 		fmt.Println("FAILED", failed)
 		os.Exit(1)

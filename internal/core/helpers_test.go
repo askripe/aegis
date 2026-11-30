@@ -18,6 +18,13 @@ import (
 	"github.com/askripe/aegis/internal/testnats"
 )
 
+func init() {
+	// OBX-8 extends the retained v1 IF-20 vocabulary tested by this package.
+	logcheck.Table["outbox published"] = logcheck.Row{Level: "INFO", Keys: []string{"subject", "msg_id"}, Optional: []string{"key", "pid"}}
+	logcheck.Table["outbox flush deferred"] = logcheck.Row{Level: "WARN", Keys: []string{"error"}, Optional: []string{"key", "pid"}}
+	logcheck.Table["outbox orphaned"] = logcheck.Row{Level: "WARN", Keys: []string{"key", "age_s"}}
+}
+
 type logBuf struct {
 	mu sync.Mutex
 	b  bytes.Buffer

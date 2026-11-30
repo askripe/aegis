@@ -247,21 +247,6 @@ func readableID(out map[string]json.RawMessage) (string, error) {
 	return id, nil
 }
 
-// bodyProjectID returns a non-empty internal project id from a resolution response.
-// See openspec/specs/ticketing/spec.md, YT-16.
-func bodyProjectID(body []byte) (string, error) {
-	var out struct {
-		ID string `json:"id"`
-	}
-	if err := json.Unmarshal(body, &out); err != nil {
-		return "", fmt.Errorf("answer is not JSON: %w", err)
-	}
-	if out.ID == "" {
-		return "", errors.New("answer carries no project id")
-	}
-	return out.ID, nil
-}
-
 // YouTrack adapts the package-local client to runner.YouTrack without changing
 // requests, errors, or timeouts.
 // See openspec/specs/procedure-runtime/spec.md, PRC-15.

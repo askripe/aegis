@@ -110,7 +110,7 @@ func TestPollComment(t *testing.T) {
 		if err := e.run(t, e.message(eventPayload(linkKey(N1), keyA, 0), 43)); err != nil {
 			t.Fatalf("handler: %v", err)
 		}
-		wantCalls(t, e.calls, wantComment())
+		wantCalls(t, e.calls, wantComment(43))
 		if n := len(logcheck.Find(e.log.String(), "comment added")); n != 1 {
 			t.Fatalf("%d comment added lines, want 1", n)
 		}
@@ -256,15 +256,17 @@ func TestPollInProgress(t *testing.T) {
 			}
 			wantCalls(t, e.calls, b.want)
 			got := e.calls.list()
-			for i, c := range got {
-				if c.kind != "in_progress" && (i == 0 || got[i-1].kind != "in_progress") {
-					t.Fatalf("call %s is not directly preceded by InProgress:\n%s", c, e.calls)
-				}
-			}
 			n := 0
 			for _, c := range b.want {
 				if c.kind == "in_progress" {
 					n++
+				}
+			}
+			// The post-commit OBX-4 calls have no progress point; every ordered
+			// step through the staged emit keeps the old direct-preceding check.
+			for i, c := range got[:2*n] {
+				if c.kind != "in_progress" && (i == 0 || got[i-1].kind != "in_progress") {
+					t.Fatalf("call %s is not directly preceded by InProgress:\n%s", c, e.calls)
 				}
 			}
 			for k := 1; k <= n; k++ {

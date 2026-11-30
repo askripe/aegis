@@ -1,0 +1,601 @@
+kind: process
+name: ticket
+initial: creating
+start:
+  - subject: aegis.link
+    key: 'event.data.link.substring(5) + ":" + event.data.episode'
+signals:
+  # key not evaluated: routing uses the start key; this entry marks the subject as a signal
+  - subject: aegis.link
+    key: 'event.data.link.substring(5) + ":" + event.data.episode'
+  - subject: aegis.sig.ticket
+    key: 'has(event.data.key) && type(event.data.key) == string ? event.data.key : event.data.link.substring(5) + ":" + event.data.episode'
+  - subject: aegis.ticket.snooze
+    key: 'event.data.link.substring(5) + ":" + event.data.episode'
+  - subject: aegis.ticket.closed
+    key: 'event.data.link.substring(5) + ":" + event.data.episode'
+# The synthetic hook publication of RV-19 is declared here (D-27): it
+# authorizes publishing, never subscribing.
+publishes: [aegis.in.youtrack.state]
+# The state poll branch is work not caused by a hook (OBS-3, RV-19): its timer
+# firing starts its own root trace.
+timers:
+  - name: state_poll
+    root_trace: true
+settings:
+  file: ticket.yaml
+  schema: ticket.schema.json
+record:
+  bucket: data
+  key: 'tkr.{key.0}.{key.1}'
+  parts: [link, episode]
+lifetime: open
+idle_timeout: none
+max_slots: 16
+targets:
+  - youtrack.create_issue
+  - youtrack.get_issue
+  - aggregate
+on_waiting: >-
+  {
+    "state": state,
+    "data": json_decode(bytes(json_encode(data).substring(0, size(json_encode(data)) - 1) + ',"waiting":' + json_encode({
+      "expected_start": event.waiting.expected_start, "reason": event.waiting.reason
+    }) + '}')),
+    "outcome": "ticket skipped", "note": "waiting"
+  }
+states:
+  creating:
+    start: &ticket_start >-
+      [has(event.data.labels) && type(event.data.labels) == map ? event.data.labels : {}].map(raw_labels,
+        [raw_labels.filter(k, type(raw_labels[k]) == string && size(bytes(raw_labels[k])) <= 1024)].map(kept,
+          [([kept] + kept.map(cut, kept.filter(k, k < cut))).map(keys, {
+            "link": event.data.link, "episode": event.data.episode,
+            "record": has(event.data.record) && type(event.data.record) == string ? event.data.record : "",
+            "alert": has(event.data.alert) && type(event.data.alert) == int ? event.data.alert : -1,
+            "alertname": has(event.data.alertname) && type(event.data.alertname) == string ? event.data.alertname : "",
+            "status": has(event.data.status) && type(event.data.status) == string ? event.data.status : "",
+            "labels": json_decode(bytes('{' + keys.map(k, json_encode(k) + ':' + json_encode(raw_labels[k])).join(',') + '}')),
+            "labels_truncated": size(keys) != size(raw_labels),
+            "starts_at": has(event.data.starts_at) && type(event.data.starts_at) == string ? event.data.starts_at : "",
+            "runbook_url": has(event.data.runbook_url) && type(event.data.runbook_url) == string && size(bytes(event.data.runbook_url)) <= 2048 ? event.data.runbook_url : "",
+            "external_url": has(event.data.externalURL) && type(event.data.externalURL) == string ? event.data.externalURL : ""
+          }).filter(b, size(bytes(json_encode(b))) <= 16384)].map(fits,
+      [
+        {
+          "base": size(fits) == 0 ? {} : fits.filter(b, fits.all(o, size(b.labels) >= size(o.labels)))[0],
+          "marker": "aegis2i" + event.data.link.substring(5) + "e" + event.data.episode,
+          "ticket": event.data.ticket, "own_issue": "", "duplicate": "",
+          "relinked_from": "", "create_rearms": 0, "fail_reason": "",
+          "failure": {}, "pending_repeat": null, "current": null,
+          "comments": {}, "next_comment": 0, "snooze_until": null, "waiting": {}
+        }
+      ].map(d,
+        !has(event.data.link) || type(event.data.link) != string || !event.data.link.startsWith("link.") ||
+        !has(event.data.episode) || type(event.data.episode) != string || event.data.episode == "" ||
+        !has(event.data.ticket) || type(event.data.ticket) != string ||
+        !has(event.data.opened) || type(event.data.opened) != bool ||
+        !has(event.data.record) || type(event.data.record) != string ||
+        !has(event.data.alert) || type(event.data.alert) != int || event.data.alert < 0 ||
+        (event.data.ticket == "" && (
+          !has(event.data.alertname) || type(event.data.alertname) != string ||
+          !has(event.data.status) || type(event.data.status) != string ||
+          !has(event.data.labels) || type(event.data.labels) != map ||
+          !event.data.labels.all(k, type(event.data.labels[k]) == string) ||
+          !has(event.data.starts_at) || type(event.data.starts_at) != string ||
+          !has(event.data.runbook_url) || type(event.data.runbook_url) != string ||
+          !has(event.data.externalURL) || type(event.data.externalURL) != string
+        ))
+          ? {"decline": "bad_payload"}
+        : size(fits) == 0
+          ? {"decline": "oversized_snapshot"}
+        : event.data.ticket == ""
+          ? {
+              "state": "creating", "data": d,
+              "calls": [{
+                "slot": "create", "target": "youtrack.create_issue",
+                "args": {
+                  "project": settings.project,
+                  "summary": "test AEGIS-" + (size(bytes(event.data.episode)) < 8 ? "00000000".substring(size(bytes(event.data.episode))) + event.data.episode : event.data.episode) + " " + event.data.alertname,
+                  "description": d.base.external_url + "\n\n" + event.data.status + "  " + event.data.alertname + "  since " + event.data.starts_at,
+                  "fields": settings.fields, "marker": d.marker
+                },
+                "timeout": duration(settings.create_deadline)
+              }],
+              "outcome": "ticket skipped", "note": "create_armed"
+            }
+          : {
+              "state": "open",
+              "data": json_decode(bytes(json_encode(d).substring(0, size(json_encode(d)) - 1) + ',"current":' + json_encode({
+                "payload": [has(event.data.record) && type(event.data.record) == string ? event.data.record : ""].map(rec,
+                  [has(event.data.alert) && type(event.data.alert) == int ? event.data.alert : -1].map(alr,
+                    !has(event.data.alertname) || type(event.data.alertname) != string ||
+                    !has(event.data.status) || type(event.data.status) != string ||
+                    !has(event.data.labels) || type(event.data.labels) != map ||
+                    !event.data.labels.all(k, type(event.data.labels[k]) == string) ||
+                    !has(event.data.starts_at) || type(event.data.starts_at) != string ||
+                    !has(event.data.runbook_url) || type(event.data.runbook_url) != string
+                      ? {"record": rec, "alert": alr, "invalid": true}
+                    : [event.data.labels.filter(k, size(bytes(event.data.labels[k])) <= 1024)].map(kept,
+                        [([kept] + kept.map(cut, kept.filter(k, k < cut))).map(keys, {
+                          "record": rec, "alert": alr,
+                          "alertname": event.data.alertname, "status": event.data.status,
+                          "labels": json_decode(bytes('{' + keys.map(k, json_encode(k) + ':' + json_encode(event.data.labels[k])).join(',') + '}')),
+                          "labels_truncated": size(keys) != size(event.data.labels),
+                          "starts_at": event.data.starts_at,
+                          "runbook_url": size(bytes(event.data.runbook_url)) <= 2048 ? event.data.runbook_url : ""
+                        }).filter(p, size(bytes(json_encode(p))) <= 16384)].map(fits,
+                          size(fits) == 0
+                            ? {"record": rec, "alert": alr, "oversized": true}
+                            : fits.filter(p, fits.all(o, size(p.labels) >= size(o.labels)))[0]
+                        )[0]
+                      )[0]
+                  )[0]
+                )[0],
+                "seq": event.id.startsWith("linking:") ? event.id.substring(8) : event.id,
+                "at": string(event.at), "periodic": false, "ticket": event.data.ticket
+              }) + '}')),
+              "calls": [{"slot": "poll", "target": "youtrack.get_issue", "args": {"issue": event.data.ticket}, "timeout": duration("10m")}],
+              "timers": [{"name": "state_poll", "after": duration(settings.poll.every)}],
+              "outcome": "ticket skipped", "note": "existing_ticket_start"
+            }
+      )[0]
+          )[0]
+        )[0]
+      )[0]
+
+    # Every alert payload a signal stores (current, pending_repeat and, via
+    # current, comments) is the bounded TEV-1 snapshot `snap` (TKM-14): label
+    # values over 1 KiB are omitted, then labels are dropped in descending key
+    # order until the snapshot fits 16 KiB, and labels_truncated records it. A
+    # payload that fails the comment-field checks keeps only record and alert
+    # plus "invalid", and one that cannot fit even without labels keeps only
+    # record and alert plus "oversized"; both end in bad_comment_payload.
+    signal: &ticket_signal >-
+      [event.subject != "aegis.link" ? {} :
+        [has(event.data.record) && type(event.data.record) == string ? event.data.record : ""].map(rec,
+          [has(event.data.alert) && type(event.data.alert) == int ? event.data.alert : -1].map(alr,
+            !has(event.data.alertname) || type(event.data.alertname) != string ||
+            !has(event.data.status) || type(event.data.status) != string ||
+            !has(event.data.labels) || type(event.data.labels) != map ||
+            !event.data.labels.all(k, type(event.data.labels[k]) == string) ||
+            !has(event.data.starts_at) || type(event.data.starts_at) != string ||
+            !has(event.data.runbook_url) || type(event.data.runbook_url) != string
+              ? {"record": rec, "alert": alr, "invalid": true}
+            : [event.data.labels.filter(k, size(bytes(event.data.labels[k])) <= 1024)].map(kept,
+                [([kept] + kept.map(cut, kept.filter(k, k < cut))).map(keys, {
+                  "record": rec, "alert": alr,
+                  "alertname": event.data.alertname, "status": event.data.status,
+                  "labels": json_decode(bytes('{' + keys.map(k, json_encode(k) + ':' + json_encode(event.data.labels[k])).join(',') + '}')),
+                  "labels_truncated": size(keys) != size(event.data.labels),
+                  "starts_at": event.data.starts_at,
+                  "runbook_url": size(bytes(event.data.runbook_url)) <= 2048 ? event.data.runbook_url : ""
+                }).filter(p, size(bytes(json_encode(p))) <= 16384)].map(fits,
+                  size(fits) == 0
+                    ? {"record": rec, "alert": alr, "oversized": true}
+                    : fits.filter(p, fits.all(o, size(p.labels) >= size(o.labels)))[0]
+                )[0]
+              )[0]
+          )[0]
+        )[0]
+      ].map(snap,
+      has(data.closing) && data.closing == true
+        ? {"state": state, "data": data, "outcome": "ticket skipped", "note": "closing"}
+      : event.subject == "aegis.ticket.closed"
+        ? (event.data.ticket == data.ticket && event.data.episode == data.base.episode
+          ? (slots.exists(name, name.startsWith("comment.") && slots[name].status == "armed")
+            ? {"state": state,
+               "data": json_decode(bytes(json_encode(data).substring(0, size(json_encode(data)) - 1) + ',"closing":true}')),
+               "cancel": ["create", "poll"].filter(name, name in slots),
+               "cancel_timers": state == "open" ? ["state_poll"] : [],
+               "outcome": "ticket skipped", "note": "closing_comments_armed"}
+            : {"state": "closed", "data": data, "result": {"status": "closed"},
+               "cancel": ["create", "poll"].filter(name, name in slots), "outcome": "ticket skipped", "note": "closed"})
+          : {"state": state, "data": data, "outcome": "ticket skipped", "note": "close_mismatch"})
+      : event.subject == "aegis.ticket.snooze"
+        ? (event.data.ticket == data.ticket
+          ? [("until" in event.data) ? event.data.until : null].map(u,
+              u == null || (type(u) == int && u == 0)
+                ? {"state": state,
+                   "data": json_decode(bytes(json_encode(data).substring(0, size(json_encode(data)) - 1) + ',"snooze_until":null}')),
+                   "outcome": "ticket skipped", "note": "snooze_cleared"}
+                : type(u) == int && u > 0
+                  ? {"state": state,
+                     "data": json_decode(bytes(json_encode(data).substring(0, size(json_encode(data)) - 1) + ',"snooze_until":' + json_encode(u) + '}')),
+                     "outcome": "ticket skipped", "note": "snoozed"}
+                  : {"state": state, "data": data, "outcome": "ticket skipped", "note": "bad_until"})[0]
+          : {"state": state, "data": data, "outcome": "snooze_mismatch"})
+      : event.subject == "aegis.sig.ticket" && event.data.signal == "retry_create"
+        ? ((event.data.from == "command" || event.data.from == "reconcile" || event.data.from == "operator") &&
+          (state == "failed" || (state == "creating" && !("create" in slots && slots.create.status == "armed")))
+          ? {
+              "state": "creating",
+              "data": json_decode(bytes(json_encode(data).substring(0, size(json_encode(data)) - 1) + ',"create_rearms":0,"fail_reason":"","failure":{},"current":null}')),
+              "calls": [{
+                "slot": "create", "target": "youtrack.create_issue",
+                "args": {
+                  "project": settings.project,
+                  "summary": "test AEGIS-" + (size(bytes(data.base.episode)) < 8 ? "00000000".substring(size(bytes(data.base.episode))) + data.base.episode : data.base.episode) + " " + data.base.alertname,
+                  "description": data.base.external_url + "\n\n" + data.base.status + "  " + data.base.alertname + "  since " + data.base.starts_at,
+                  "fields": settings.fields, "marker": data.marker
+                },
+                "timeout": duration(settings.create_deadline)              }],
+              "outcome": "ticket skipped", "note": "retry_create"
+            }
+          : {"state": state, "data": data, "outcome": "retry_ignored"})
+      : event.subject == "aegis.sig.ticket" && state == "attaching" && event.data.signal == "attached"
+        ? (data.pending_repeat != null
+          ? {
+              "state": "open",
+              "data": json_decode(bytes(json_encode(data).substring(0, size(json_encode(data)) - 1) + ',"current":' + json_encode({
+                "payload": data.pending_repeat.payload, "seq": data.pending_repeat.seq,
+                "at": data.pending_repeat.at, "periodic": false, "ticket": data.ticket
+              }) + ',"pending_repeat":null}')),
+              "calls": [{"slot": "poll", "target": "youtrack.get_issue", "args": {"issue": data.ticket}, "timeout": duration("10m")}],
+              "timers": [{"name": "state_poll", "after": duration(settings.poll.every)}],
+              "outcome": "ticket skipped", "note": "attached_pending_repeat"
+            }
+          : {"state": "open", "data": data,
+             "timers": [{"name": "state_poll", "after": duration(settings.poll.every)}],
+             "outcome": "ticket skipped", "note": "attached"})
+      : event.subject == "aegis.sig.ticket" && state == "attaching" && event.data.signal == "rejected" && event.data.reason == "other_ticket"
+        ? {
+            "state": "open",
+            "data": json_decode(bytes(json_encode(data).substring(0, size(json_encode(data)) - 1) + ',"ticket":' + json_encode(event.data.ticket) + ',"duplicate":' + json_encode(data.own_issue) +
+              (data.pending_repeat != null ? ',"current":' + json_encode({
+                "payload": data.pending_repeat.payload, "seq": data.pending_repeat.seq,
+                "at": data.pending_repeat.at, "periodic": false, "ticket": event.data.ticket
+              }) + ',"pending_repeat":null' : '') + '}')),
+            "calls": data.pending_repeat != null
+              ? [{"slot": "poll", "target": "youtrack.get_issue", "args": {"issue": event.data.ticket}, "timeout": duration("10m")}] : [],
+            "timers": [{"name": "state_poll", "after": duration(settings.poll.every)}],
+            "outcome": "duplicate ticket", "note": "other_ticket"
+          }
+      : event.subject == "aegis.sig.ticket" && state == "attaching" && event.data.signal == "rejected" && (event.data.reason == "stale" || event.data.reason == "closed")
+        ? {"state": "closed", "data": data, "result": {"status": "closed", "reason": event.data.reason},
+           "cancel": ["create", "poll"].filter(name, name in slots), "outcome": "ticket skipped", "note": event.data.reason}
+      : event.subject == "aegis.link" && (!has(event.data.ticket) || type(event.data.ticket) != string)
+        ? {"state": "failed", "data": data, "result": {"error": {"class": "invalid", "code": "bad_payload"}},
+           "outcome": "ticket failed", "note": "ticket_not_string"}
+      : event.subject == "aegis.link" && (state == "creating" || state == "attaching")
+        ? (event.data.opened
+          ? {"state": state, "data": data, "outcome": "ticket skipped", "note": "already_started"}
+          : {
+              "state": state,
+              "data": json_decode(bytes(json_encode(data).substring(0, size(json_encode(data)) - 1) + ',"pending_repeat":' + json_encode({
+                "payload": snap, "seq": event.id.startsWith("linking:") ? event.id.substring(8) : event.id,
+                "at": string(event.at), "periodic": false, "ticket": data.ticket,
+                "count": data.pending_repeat == null ? 1 : int(data.pending_repeat.count) + 1
+              }) + '}')),
+              "outcome": "ticket skipped", "note": "pending_repeat"
+            })
+      : event.subject == "aegis.link" && state == "failed"
+        ? (event.data.ticket != ""
+          ? {
+              "state": "open",
+              "data": json_decode(bytes(json_encode(data).substring(0, size(json_encode(data)) - 1) + ',"ticket":' + json_encode(event.data.ticket) + ',"fail_reason":"","failure":{},"current":' + json_encode({
+                "payload": snap, "seq": event.id.startsWith("linking:") ? event.id.substring(8) : event.id,
+                "at": string(event.at), "periodic": false, "ticket": event.data.ticket
+              }) + '}')),
+              "calls": [{"slot": "poll", "target": "youtrack.get_issue", "args": {"issue": event.data.ticket}, "timeout": duration("10m")}],
+              "timers": [{"name": "state_poll", "after": duration(settings.poll.every)}],
+              "outcome": "ticket skipped", "note": "attached_after_failure"
+            }
+          : {
+              "state": "creating",
+              "data": json_decode(bytes(json_encode(data).substring(0, size(json_encode(data)) - 1) + ',"create_rearms":0,"fail_reason":"","failure":{},"current":null}')),
+              "calls": [{
+                "slot": "create", "target": "youtrack.create_issue",
+                "args": {
+                  "project": settings.project,
+                  "summary": "test AEGIS-" + (size(bytes(data.base.episode)) < 8 ? "00000000".substring(size(bytes(data.base.episode))) + data.base.episode : data.base.episode) + " " + data.base.alertname,
+                  "description": data.base.external_url + "\n\n" + data.base.status + "  " + data.base.alertname + "  since " + data.base.starts_at,
+                  "fields": settings.fields, "marker": data.marker
+                },
+                "timeout": duration(settings.create_deadline)              }],
+              "outcome": "ticket skipped", "note": "repeat_rearms_create"
+            })
+      : event.subject == "aegis.link" && state == "open" && event.data.opened
+        ? {"state": state, "data": data, "outcome": "ticket skipped", "note": "opening_after_start"}
+      : event.subject == "aegis.link" && state == "open" && event.data.ticket != "" && event.data.ticket != data.ticket
+        ? {
+            "state": "open",
+            "data": json_decode(bytes(json_encode(data).substring(0, size(json_encode(data)) - 1) + ',"relinked_from":' + json_encode(data.ticket) + ',"ticket":' + json_encode(event.data.ticket) + ',"current":' + json_encode({
+              "payload": snap, "seq": event.id.startsWith("linking:") ? event.id.substring(8) : event.id,
+              "at": string(event.at), "periodic": false, "ticket": event.data.ticket
+            }) + ',"pending_repeat":null}')),
+            "calls": [{"slot": "poll", "target": "youtrack.get_issue", "args": {"issue": event.data.ticket}, "timeout": duration("10m")}],
+            "cancel": ["poll"].filter(name, name in slots && slots[name].status == "armed"), "outcome": "ticket relinked", "note": data.ticket + "->" + event.data.ticket
+          }
+      : event.subject == "aegis.link" && state == "open" && (data.pending_repeat != null || ("poll" in slots && slots.poll.status == "armed"))
+        ? {
+            "state": "open",
+            "data": json_decode(bytes(json_encode(data).substring(0, size(json_encode(data)) - 1) + ',"pending_repeat":' + json_encode({
+              "payload": snap, "seq": event.id.startsWith("linking:") ? event.id.substring(8) : event.id,
+              "at": string(event.at), "periodic": false, "ticket": data.ticket,
+              "count": data.pending_repeat == null ? 1 : int(data.pending_repeat.count) + 1
+            }) + '}')),
+            "outcome": "ticket skipped", "note": "poll_in_flight"
+          }
+      : event.subject == "aegis.link" && state == "open"
+        ? {
+            "state": "open",
+            "data": json_decode(bytes(json_encode(data).substring(0, size(json_encode(data)) - 1) + ',"current":' + json_encode({
+              "payload": snap, "seq": event.id.startsWith("linking:") ? event.id.substring(8) : event.id,
+              "at": string(event.at), "periodic": false, "ticket": data.ticket
+            }) + '}')),
+            "calls": [{"slot": "poll", "target": "youtrack.get_issue", "args": {"issue": data.ticket}, "timeout": duration("10m")}],
+            "outcome": "ticket skipped", "note": "poll_armed"
+          }
+      : {"state": state, "data": data, "outcome": "ticket skipped", "note": "unhandled_signal"}
+      )[0]
+
+    result: &ticket_result >-
+      slot == "create" && state == "creating" && result.status == "ok" && "issue" in result.output && type(result.output.issue) == string && result.output.issue != ""
+        ? {
+            "state": "attaching",
+            "data": json_decode(bytes(json_encode(data).substring(0, size(json_encode(data)) - 1) + ',"ticket":' + json_encode(result.output.issue) + ',"own_issue":' + json_encode(result.output.issue) + ',"fail_reason":"","failure":{}}')),
+            "publish": [{
+              "subject": "aegis.sig.link", "msg_id": "ticket-attach:" + data.marker,
+              "data": {
+                "signal": "attach", "from": "ticket", "ticket": result.output.issue,
+                "key": data.base.link.substring(5),
+                "link": data.base.link, "episode": data.base.episode,
+                "alert": {"record": data.base.record, "alert": data.base.alert,
+                  "alertname": data.base.alertname, "status": data.base.status,
+                  "labels": data.base.labels, "starts_at": data.base.starts_at,
+                  "runbook_url": data.base.runbook_url,
+                  "labels_truncated": has(data.base.labels_truncated) && data.base.labels_truncated == true}
+              }
+            }],
+            "outcome": "duplicates" in result.output && size(result.output.duplicates) > 0 ? "duplicate tickets" : "ticket created",
+            "note": "reused" in result.output && result.output.reused ? "reused" : "created"
+          }
+      : slot == "create" && state == "creating" && result.status == "failed" && result.error != null &&
+        (result.error.class == "invalid" || result.error.class == "precondition" || result.error.class == "unauthorized" ||
+         (result.error.class == "permanent" && result.error.code == "write_not_confirmed"))
+        ? {
+            "state": "failed",
+            "data": json_decode(bytes(json_encode(data).substring(0, size(json_encode(data)) - 1) + ',"fail_reason":' + json_encode(result.error.code == "write_not_confirmed" ? "not_confirmed" : "terminal") + ',"failure":' + json_encode({"class": result.error.class, "code": result.error.code}) + ',"ticket":""}')),
+            "outcome": "ticket failed", "note": result.error.code
+          }
+      : slot == "create" && state == "creating" && (
+          result.status == "expired" ||
+          (result.status == "exhausted" && result.error != null && result.error.class == "exhausted" &&
+           (result.error.code == "delivery_exhausted" || result.error.code == "no_outcome" || result.error.code == "write_sent")) ||
+          (result.status == "failed" && result.error != null && (result.error.class == "transient" || result.error.class == "timeout")) ||
+          (result.error != null && result.error.class == "expired")
+        )
+        ? (int(data.create_rearms) < settings.create_retries
+          ? {
+              "state": "creating",
+              "data": json_decode(bytes(json_encode(data).substring(0, size(json_encode(data)) - 1) + ',"create_rearms":' + json_encode(int(data.create_rearms) + 1) + '}')),
+              "timers": [{"name": "create_retry", "after": duration(settings.create_retry_after)}],
+              "outcome": "ticket skipped", "note": "create_retry_scheduled"
+            }
+          : {
+              "state": "failed",
+              "data": json_decode(bytes(json_encode(data).substring(0, size(json_encode(data)) - 1) + ',"fail_reason":"overdue","failure":{"class":"expired","code":"create_overdue"}}')),
+              "outcome": "ticket failed", "note": "create_overdue"
+            })
+      : slot == "create" && state == "creating" && result.status == "failed" && result.error != null
+        ? {
+            "state": "failed",
+            "data": json_decode(bytes(json_encode(data).substring(0, size(json_encode(data)) - 1) + ',"fail_reason":"terminal","failure":' + json_encode({"class": result.error.class, "code": result.error.code}) + ',"ticket":""}')),
+            "outcome": "ticket failed", "note": result.error.code
+          }
+      : slot == "poll" && state == "open" &&
+        !(result.status == "ok" && result.output != null && "resolved" in result.output && "outcome" in result.output && result.output.outcome == "ok" &&
+          (result.output.resolved == null || (type(result.output.resolved) == int && result.output.resolved >= 946684800000 && result.output.resolved < 4102444800000)))
+        ? {
+            "state": "open",
+            "data": json_decode(bytes(json_encode(data).substring(0, size(json_encode(data)) - 1) + ',"current":' + (data.pending_repeat == null ? 'null' : json_encode(data.pending_repeat)) + ',"pending_repeat":null}')),
+            "calls": data.pending_repeat == null ? [] : [{"slot": "poll", "target": "youtrack.get_issue", "args": {"issue": data.ticket}, "timeout": duration("10m")}],
+            "timers": data.current.periodic ? [] : [{"name": "state_poll", "after": duration(settings.poll.every)}],
+            "outcome": "poll failed", "note": "poll_failed"
+          }
+      : slot == "poll" && state == "open" && result.output.resolved != null
+        ? [sha256(data.current.ticket + "\ntrue\n" + string(result.output.resolved)).substring(0, 40)].map(h, {
+            "state": "open",
+            "data": json_decode(bytes(json_encode(data).substring(0, size(json_encode(data)) - 1) + ',"current":' + (data.pending_repeat == null ? 'null' : json_encode(data.pending_repeat)) + ',"pending_repeat":null}')),
+            "calls": data.pending_repeat == null ? [] : [{"slot": "poll", "target": "youtrack.get_issue", "args": {"issue": data.ticket}, "timeout": duration("10m")}],
+            "timers": data.current.periodic ? [] : [{"name": "state_poll", "after": duration(settings.poll.every)}],
+            "publish": [{
+              "subject": "aegis.in.youtrack.state", "msg_id": "in:yts:" + h,
+              "data": {
+                "v": 1, "kind": "hook", "source": "youtrack", "type": "state",
+                "dedup_key": "yts:" + h, "received_at": string(event.at),
+                "ingress": "", "principal": "aegis",
+                "body": {"issue": data.current.ticket, "resolved": true, "changed_at": result.output.resolved}
+              }
+            }],
+            "outcome": "state polled", "note": "resolved"
+          })[0]
+      : slot == "poll" && state == "open" && data.current.periodic
+        ? {
+            "state": "open",
+            "data": json_decode(bytes(json_encode(data).substring(0, size(json_encode(data)) - 1) + ',"current":' + (data.pending_repeat == null ? 'null' : json_encode(data.pending_repeat)) + ',"pending_repeat":null}')),
+            "calls": data.pending_repeat == null ? [] : [{"slot": "poll", "target": "youtrack.get_issue", "args": {"issue": data.ticket}, "timeout": duration("10m")}],
+            "outcome": "state polled", "note": "unresolved"
+          }
+      : slot == "poll" && state == "open" && (
+          !has(data.current.payload.alertname) || type(data.current.payload.alertname) != string ||
+          !has(data.current.payload.status) || type(data.current.payload.status) != string ||
+          !has(data.current.payload.labels) || type(data.current.payload.labels) != map ||
+          !data.current.payload.labels.all(k, type(data.current.payload.labels[k]) == string) ||
+          !has(data.current.payload.starts_at) || type(data.current.payload.starts_at) != string ||
+          !has(data.current.payload.runbook_url) || type(data.current.payload.runbook_url) != string
+        )
+        ? {
+            "state": "open",
+            "data": json_decode(bytes(json_encode(data).substring(0, size(json_encode(data)) - 1) + ',"current":' + (data.pending_repeat == null ? 'null' : json_encode(data.pending_repeat)) + ',"pending_repeat":null}')),
+            "calls": data.pending_repeat == null ? [] : [{"slot": "poll", "target": "youtrack.get_issue", "args": {"issue": data.ticket}, "timeout": duration("10m")}],
+            "timers": [{"name": "state_poll", "after": duration(settings.poll.every)}],
+            "outcome": "ticket failed", "note": "bad_comment_payload"
+          }
+      : slot == "poll" && state == "open" && data.snooze_until != null && type(data.snooze_until) == int && timestamp(data.current.at) < ts_ms(data.snooze_until)
+        ? [
+            [{
+              "schema_version": 1, "ticket": data.current.ticket, "link": data.base.link,
+              "episode": data.base.episode, "record": data.current.payload.record,
+              "alert": data.current.payload.alert, "alertname": data.current.payload.alertname,
+              "labels": json_decode(bytes('{' + data.current.payload.labels.filter(k, size(bytes(data.current.payload.labels[k])) <= 1024).map(k, json_encode(k) + ':' + json_encode(data.current.payload.labels[k])).join(',') + '}')),
+              "labels_truncated": (has(data.current.payload.labels_truncated) && data.current.payload.labels_truncated == true) || data.current.payload.labels.exists(k, size(bytes(data.current.payload.labels[k])) > 1024),
+              "starts_at": data.current.payload.starts_at,
+              "runbook_url": size(bytes(data.current.payload.runbook_url)) > 2048 ? "" : data.current.payload.runbook_url,
+              "created_at": string(event.at), "status": data.current.payload.status, "snoozed": true
+            }] + data.current.payload.labels.map(cut, {
+              "schema_version": 1, "ticket": data.current.ticket, "link": data.base.link,
+              "episode": data.base.episode, "record": data.current.payload.record,
+              "alert": data.current.payload.alert, "alertname": data.current.payload.alertname,
+              "labels": json_decode(bytes('{' + data.current.payload.labels.filter(k, k <= cut && size(bytes(data.current.payload.labels[k])) <= 1024).map(k, json_encode(k) + ':' + json_encode(data.current.payload.labels[k])).join(',') + '}')),
+              "labels_truncated": true, "starts_at": data.current.payload.starts_at,
+              "runbook_url": size(bytes(data.current.payload.runbook_url)) > 2048 ? "" : data.current.payload.runbook_url,
+              "created_at": string(event.at), "status": data.current.payload.status, "snoozed": true
+            })
+          ].map(candidates, candidates.filter(e, size(bytes(json_encode(e))) <= 16384 && candidates.filter(f, size(bytes(json_encode(f))) <= 16384).all(f, size(e.labels) >= size(f.labels))).map(e, {
+            "state": "open",
+            "data": json_decode(bytes(json_encode(data).substring(0, size(json_encode(data)) - 1) + ',"current":' + (data.pending_repeat == null ? 'null' : json_encode(data.pending_repeat)) + ',"pending_repeat":null}')),
+            "calls": data.pending_repeat == null ? [] : [{"slot": "poll", "target": "youtrack.get_issue", "args": {"issue": data.ticket}, "timeout": duration("10m")}],
+            "timers": data.current.periodic ? [] : [{"name": "state_poll", "after": duration(settings.poll.every)}],
+            "publish": [{"subject": "aegis.ticket.repeat", "msg_id": "ticket-repeat:" + data.current.ticket + ":" + data.current.seq, "data": e}],
+            "outcome": "state polled", "note": "snoozed"
+          })[0])[0]
+      : slot == "poll" && state == "open"
+        ? [
+            ["comment.0", "comment.1", "comment.2", "comment.3", "comment.4", "comment.5", "comment.6", "comment.7"].filter(name,
+              int(name.substring(8)) < settings.max_comment_parts && (!(name in slots) || slots[name].status != "armed"))
+          ].map(free,
+            size(free) == 0
+              ? {
+                  "state": "open",
+                  "data": json_decode(bytes(json_encode(data).substring(0, size(json_encode(data)) - 1) + ',"pending_repeat":' + json_encode(data.pending_repeat == null ? {
+                    "payload": data.current.payload, "seq": data.current.seq, "at": data.current.at,
+                    "periodic": false, "ticket": data.current.ticket, "count": 1
+                  } : {
+                    "payload": data.pending_repeat.payload, "seq": data.pending_repeat.seq,
+                    "at": data.pending_repeat.at, "periodic": false, "ticket": data.pending_repeat.ticket,
+                    "count": int(data.pending_repeat.count) + 1
+                  }) + ',"current":null}')),
+                  "timers": [{"name": "state_poll", "after": duration(settings.poll.every)}],
+                  "outcome": "state polled", "note": "comment_parts_full"
+                }
+              : [free[0]].map(comment_slot, {
+                  "state": "open",
+                  "data": json_decode(bytes(json_encode(data).substring(0, size(json_encode(data)) - 1) + ',"comments":' + json_encode(json_decode(bytes(json_encode(data.comments).substring(0, size(json_encode(data.comments)) - 1) + (size(data.comments) == 0 ? '' : ',') + json_encode(comment_slot) + ':' + json_encode({
+                    "payload": data.current.payload, "seq": data.current.seq,
+                    "at": data.current.at, "ticket": data.current.ticket
+                  }) + '}'))) + ',"current":' + (data.pending_repeat == null ? 'null' : json_encode(data.pending_repeat)) + ',"pending_repeat":null,"next_comment":' + json_encode(int(data.next_comment) + 1) + '}')),
+                  "calls": [{
+                    "slot": comment_slot, "target": "aggregate", "key": "yt_repeat:" + data.current.ticket,
+                    "args": {
+                      "family": "yt_repeat", "key": "yt_repeat:" + data.current.ticket,
+                      "item_key": "repeat:" + data.current.ticket + ":" + data.current.seq,
+                      "payload": "Alertmanager: " + data.current.payload.status + "  " + data.current.payload.alertname + "  since " + data.current.payload.starts_at,
+                      "sink_args": {"issue": data.current.ticket}
+                    },
+                    "timeout": duration("10m")
+                  }] + (data.pending_repeat == null ? [] : [{"slot": "poll", "target": "youtrack.get_issue", "args": {"issue": data.ticket}, "timeout": duration("10m")}]),
+                  "timers": [{"name": "state_poll", "after": duration(settings.poll.every)}],
+                  "outcome": "state polled", "note": "comment_submitted"
+                })[0]
+          )[0]
+      : slot.startsWith("comment.") && state == "open"
+        ? [(result.status == "ok"
+          ? [
+              [{
+                "schema_version": 1, "ticket": data.comments[slot].ticket, "link": data.base.link,
+                "episode": data.base.episode, "record": data.comments[slot].payload.record,
+                "alert": data.comments[slot].payload.alert, "alertname": data.comments[slot].payload.alertname,
+                "labels": json_decode(bytes('{' + data.comments[slot].payload.labels.filter(k, size(bytes(data.comments[slot].payload.labels[k])) <= 1024).map(k, json_encode(k) + ':' + json_encode(data.comments[slot].payload.labels[k])).join(',') + '}')),
+                "labels_truncated": (has(data.comments[slot].payload.labels_truncated) && data.comments[slot].payload.labels_truncated == true) || data.comments[slot].payload.labels.exists(k, size(bytes(data.comments[slot].payload.labels[k])) > 1024),
+                "starts_at": data.comments[slot].payload.starts_at,
+                "runbook_url": size(bytes(data.comments[slot].payload.runbook_url)) > 2048 ? "" : data.comments[slot].payload.runbook_url,
+                "created_at": string(event.at), "status": data.comments[slot].payload.status
+              }] + data.comments[slot].payload.labels.map(cut, {
+                "schema_version": 1, "ticket": data.comments[slot].ticket, "link": data.base.link,
+                "episode": data.base.episode, "record": data.comments[slot].payload.record,
+                "alert": data.comments[slot].payload.alert, "alertname": data.comments[slot].payload.alertname,
+                "labels": json_decode(bytes('{' + data.comments[slot].payload.labels.filter(k, k <= cut && size(bytes(data.comments[slot].payload.labels[k])) <= 1024).map(k, json_encode(k) + ':' + json_encode(data.comments[slot].payload.labels[k])).join(',') + '}')),
+                "labels_truncated": true, "starts_at": data.comments[slot].payload.starts_at,
+                "runbook_url": size(bytes(data.comments[slot].payload.runbook_url)) > 2048 ? "" : data.comments[slot].payload.runbook_url,
+                "created_at": string(event.at), "status": data.comments[slot].payload.status
+              })
+            ].map(candidates, candidates.filter(e, size(bytes(json_encode(e))) <= 16384 && candidates.filter(f, size(bytes(json_encode(f))) <= 16384).all(f, size(e.labels) >= size(f.labels))).map(e, {
+              "state": "open",
+              "data": "poll" in slots && slots.poll.status == "armed" ? data : json_decode(bytes(json_encode(data).substring(0, size(json_encode(data)) - 1) + ',"current":' + (data.pending_repeat == null ? 'null' : json_encode(data.pending_repeat)) + ',"pending_repeat":null}')),
+              "calls": ("poll" in slots && slots.poll.status == "armed") || data.pending_repeat == null ? [] : [{"slot": "poll", "target": "youtrack.get_issue", "args": {"issue": data.ticket}, "timeout": duration("10m")}],
+              "publish": [{"subject": "aegis.ticket.repeat", "msg_id": "ticket-repeat:" + data.comments[slot].ticket + ":" + data.comments[slot].seq, "data": e}],
+              "outcome": "comment added", "note": "comment_ok"
+            })[0])[0]
+          : {
+              "state": "open",
+              "data": "poll" in slots && slots.poll.status == "armed" ? data : json_decode(bytes(json_encode(data).substring(0, size(json_encode(data)) - 1) + ',"current":' + (data.pending_repeat == null ? 'null' : json_encode(data.pending_repeat)) + ',"pending_repeat":null}')),
+              "calls": ("poll" in slots && slots.poll.status == "armed") || data.pending_repeat == null ? [] : [{"slot": "poll", "target": "youtrack.get_issue", "args": {"issue": data.ticket}, "timeout": duration("10m")}],
+              "outcome": "ticket skipped", "note": "comment_not_ok"
+            })].map(out,
+            !has(data.closing) || data.closing != true
+              ? out
+            : slots.exists(name, name.startsWith("comment.") && name != slot && slots[name].status == "armed")
+              ? {"state": state, "data": data, "publish": has(out.publish) ? out.publish : [],
+                 "outcome": out.outcome, "note": out.note}
+            : {"state": "closed", "data": data, "result": {"status": "closed"}, "publish": has(out.publish) ? out.publish : [],
+               "outcome": out.outcome, "note": out.note + "_closed"})[0]
+      : {"state": state, "data": data, "outcome": "ticket skipped", "note": "unhandled_result"}
+
+    timer: &ticket_timer >-
+      has(data.closing) && data.closing == true
+        ? {"state": state, "data": data, "outcome": "ticket skipped", "note": "closing"}
+      : event.name == "create_retry" && state == "creating" && !("create" in slots && slots.create.status == "armed")
+        ? {
+            "state": "creating", "data": data,
+            "calls": [{
+              "slot": "create", "target": "youtrack.create_issue",
+              "args": {
+                "project": settings.project,
+                "summary": "test AEGIS-" + (size(bytes(data.base.episode)) < 8 ? "00000000".substring(size(bytes(data.base.episode))) + data.base.episode : data.base.episode) + " " + data.base.alertname,
+                "description": data.base.external_url + "\n\n" + data.base.status + "  " + data.base.alertname + "  since " + data.base.starts_at,
+                "fields": settings.fields, "marker": data.marker
+              },
+              "timeout": duration(settings.create_deadline)
+            }],
+            "outcome": "ticket skipped", "note": "create_retry"
+          }
+      : event.name == "state_poll" && state == "open"
+        ? (eval_when(settings.poll.when, data, event.at) && !("poll" in slots && slots.poll.status == "armed")
+          ? {
+              "state": "open",
+              "data": json_decode(bytes(json_encode(data).substring(0, size(json_encode(data)) - 1) + ',"current":' + json_encode({
+                "payload": {"record": data.base.record, "alert": data.base.alert,
+                  "alertname": data.base.alertname, "status": data.base.status,
+                  "labels": data.base.labels, "starts_at": data.base.starts_at,
+                  "runbook_url": data.base.runbook_url,
+                  "labels_truncated": has(data.base.labels_truncated) && data.base.labels_truncated == true},
+                "seq": "state", "at": string(event.at), "periodic": true, "ticket": data.ticket
+              }) + '}')),
+              "calls": [{"slot": "poll", "target": "youtrack.get_issue", "args": {"issue": data.ticket}, "timeout": duration("10m")}],
+              "timers": [{"name": "state_poll", "after": duration(settings.poll.every)}],
+              "outcome": "ticket skipped", "note": "state_poll"
+            }
+          : {"state": "open", "data": data,
+             "timers": [{"name": "state_poll", "after": duration(settings.poll.every)}],
+             "outcome": "ticket skipped", "note": "state_poll_deferred"})
+      : {"state": state, "data": data, "outcome": "ticket skipped", "note": "timer_ignored"}
+
+  attaching:
+    start: *ticket_start
+    signal: *ticket_signal
+    result: *ticket_result
+    timer: *ticket_timer
+  open:
+    start: *ticket_start
+    signal: *ticket_signal
+    result: *ticket_result
+    timer: *ticket_timer
+  failed:
+    start: *ticket_start
+    signal: *ticket_signal
+    result: *ticket_result
+    timer: *ticket_timer
+  closed:
+    terminal: true

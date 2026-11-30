@@ -89,13 +89,19 @@ func dumpSteps(b *strings.Builder, ind string, list []*Step) {
 		for _, kv := range []struct {
 			k string
 			p *celenv.Program
-		}{{"when", s.When}, {"for_each", s.ForEach}, {"key", s.Key}, {"value", s.Value}, {"data", s.Data},
+		}{{"when", s.When}, {"for_each", s.ForEach}, {"key", s.Key}, {"value", s.Value}, {"data", s.Data}, {"msg_id", s.MsgID},
 			{"raw", s.Raw}, {"summary", s.Summary}, {"description", s.Description}, {"issue", s.Issue},
 			{"text", s.Text}, {"fields", s.Fields}, {"that", s.That}, {"error", s.Error},
 			{"in_progress", s.InProgress}, {"in_progress_resolve", s.InProgressResolve}} {
 			if kv.p != nil {
 				fmt.Fprintf(b, " %s=%s", kv.k, src(kv.p))
 			}
+		}
+		if s.Guard != nil {
+			fmt.Fprintf(b, " guard.key=%s guard.member=%s guard.equals=%s", src(s.Guard.Key), src(s.Guard.Member), src(s.Guard.Equals))
+		}
+		if s.Bound != nil {
+			fmt.Fprintf(b, " bound={member:%s,value_max_bytes:%d,total_max_bytes:%d}", s.Bound.Member, s.Bound.ValueMaxBytes, s.Bound.TotalMaxBytes)
 		}
 		for _, a := range s.With {
 			fmt.Fprintf(b, " with.%s=%s", a.Name, src(a.Expr))
@@ -116,7 +122,7 @@ func dumpSteps(b *strings.Builder, ind string, list []*Step) {
 }
 
 // nowGolden is the dump of the active files, with every declared step.
-const nowGolden = `procedure closure subject="aegis.youtrack" http="" use=[links] error_prefix="closure" payload_error=⟪"payload is not a JSON object"⟫ publishes=[]
+const nowGolden = `procedure closure subject="aegis.youtrack" http="" use=[links] error_prefix="closure" payload_error=⟪"payload is not a JSON object"⟫ publishes=[aegis.ticket.closed]
   require that ⟪type(input.data) == map⟫ error ⟪"payload is not a JSON object"⟫
   stop message=closure skipped when=⟪!(has(input.data.resolved) && type(input.data.resolved) == bool && input.data.resolved)⟫ fields=⟪{"state": "not resolved"}⟫
   assert
@@ -140,6 +146,7 @@ const nowGolden = `procedure closure subject="aegis.youtrack" http="" use=[links
   compute name=tid value=⟪has(link.ticket) ? link.ticket : ""⟫
   stop message=closure skipped when=⟪tid == ""⟫ fields=⟪{"state": "no ticket"}⟫
   stop message=closure skipped when=⟪tid != input.data.issue⟫ fields=⟪{"state": "other ticket"}⟫
+  emit subject=aegis.ticket.closed key=⟪"ticket_closed." + tid + "." + link.episode⟫ data=⟪{"schema_version": 1, "ticket": tid, "link": ticket_index.link, "episode": link.episode}⟫ msg_id=⟪"ticket-closed:" + tid + ":" + link.episode⟫ error=⟪"write the ticket-closed outbox entry: " + cause⟫ in_progress=⟪"in progress before the ticket-closed outbox write: " + cause⟫ guard.key=⟪ticket_index.link⟫ guard.member=⟪"state"⟫ guard.equals=⟪"closed"⟫
   store_put store=data mode=overwrite key=⟪ticket_index.link⟫ value=⟪{"state": "closed", "ticket": tid, "episode": link.episode}⟫ error=⟪"put the closed link: " + cause⟫ in_progress=⟪"in progress before the link write: " + cause⟫
   log message=link closed fields=⟪{"issue": input.data.issue, "link": ticket_index.link, "episode": link.episode, "ticket": tid}⟫
 procedure linking subject="aegis.alert" http="" use=[records links] error_prefix="linker" payload_error=⟪"payload: " + cause⟫ publishes=[aegis.link]
@@ -170,7 +177,7 @@ procedure linking subject="aegis.alert" http="" use=[records links] error_prefix
   store_put store=data mode=create_or_keep key=⟪member⟫ value=⟪{"link": key, "episode": episode, "record": input.data.record, "alert": input.data.alert}⟫ error=⟪"create " + member + ": " + cause⟫ in_progress=⟪"in progress before the member write: " + cause⟫
   publish_event subject=aegis.link data=⟪{"link": key, "record": input.data.record, "alert": input.data.alert}⟫ error=⟪"publish on aegis.link: " + cause⟫ in_progress=⟪"in progress before the publish: " + cause⟫
   log message=alert linked fields=⟪{"link": key, "episode": episode, "opened": opens}⟫
-procedure ticket subject="aegis.link" http="" use=[records links] error_prefix="ticket" payload_error=⟪"payload: " + cause⟫ publishes=[aegis.youtrack]
+procedure ticket subject="aegis.link" http="" use=[records links] error_prefix="ticket" payload_error=⟪"payload: " + cause⟫ publishes=[aegis.ticket aegis.youtrack aegis.ticket.repeat]
   require check records.payload_object data=⟪input.data⟫
   require that ⟪input.data != null && has(input.data.link) && type(input.data.link) == string⟫ error ⟪"payload link is not a string"⟫
   require check records.payload_record data=⟪input.data⟫
@@ -198,6 +205,7 @@ procedure ticket subject="aegis.link" http="" use=[records links] error_prefix="
       create_ticket name=new_ticket project=SRE summary=⟪"test AEGIS-" + ep8 + " " + rec.alert.labels.alertname⟫ description=⟪rec.body.externalURL + "\n\n" + rec.alert.status + "  " + rec.alert.labels.alertname + "  since " + rec.alert.startsAt⟫ in_progress=⟪"in progress before the create: " + cause⟫ in_progress_resolve=⟪"in progress before the resolve: " + cause⟫
       log message=ticket created fields=⟪{"link": input.data.link, "episode": link.episode, "ticket": new_ticket}⟫
       store_put store=data mode=create_or_keep key=⟪"ticket." + new_ticket⟫ value=⟪{"link": input.data.link}⟫ error=⟪"create ticket." + new_ticket + ": " + cause⟫ in_progress=⟪"in progress before the index write: " + cause⟫
+      emit subject=aegis.ticket key=⟪"ticket_created." + new_ticket⟫ data=⟪{"schema_version": 1, "ticket": new_ticket, "link": input.data.link, "episode": link.episode, "record": input.data.record, "alert": input.data.alert, "alertname": rec.alert.labels.alertname, "labels": rec.alert.labels, "starts_at": rec.alert.startsAt, "runbook_url": has(rec.alert.annotations) && has(rec.alert.annotations.runbook_url) && type(rec.alert.annotations.runbook_url) == string && size(bytes(rec.alert.annotations.runbook_url)) < 2049 ? rec.alert.annotations.runbook_url : ""}⟫ msg_id=⟪"ticket-created:" + new_ticket⟫ error=⟪"write the ticket-created outbox entry: " + cause⟫ in_progress=⟪"in progress before the ticket-created outbox write: " + cause⟫ guard.key=⟪input.data.link⟫ guard.member=⟪"ticket"⟫ guard.equals=⟪new_ticket⟫ bound={member:labels,value_max_bytes:1024,total_max_bytes:16384}
       store_put store=data mode=overwrite key=⟪input.data.link⟫ value=⟪{"state": "open", "ticket": new_ticket, "episode": link.episode}⟫ error=⟪"put " + input.data.link + ": " + cause⟫ in_progress=⟪"in progress before the link write: " + cause⟫
     else:
       get_ticket name=poll issue=⟪ticket_id⟫ in_progress=⟪"in progress before the poll: " + cause⟫
@@ -210,6 +218,7 @@ procedure ticket subject="aegis.link" http="" use=[records links] error_prefix="
             check records.alert_labels alert=⟪rec.alert⟫ what=⟪"alert"⟫
             check records.alert_starts_at alert=⟪rec.alert⟫
           comment issue=⟪ticket_id⟫ text=⟪"Alertmanager: " + rec.alert.status + "  " + rec.alert.labels.alertname + "  since " + rec.alert.startsAt⟫ in_progress=⟪"in progress before the comment: " + cause⟫
+          emit subject=aegis.ticket.repeat key=⟪"ticket_repeat." + ticket_id + "." + input.id⟫ data=⟪{"schema_version": 1, "ticket": ticket_id, "link": input.data.link, "episode": link.episode, "record": input.data.record, "alert": input.data.alert, "alertname": rec.alert.labels.alertname, "labels": rec.alert.labels, "starts_at": rec.alert.startsAt, "runbook_url": has(rec.alert.annotations) && has(rec.alert.annotations.runbook_url) && type(rec.alert.annotations.runbook_url) == string && size(bytes(rec.alert.annotations.runbook_url)) < 2049 ? rec.alert.annotations.runbook_url : "", "status": rec.alert.status}⟫ msg_id=⟪"ticket-repeat:" + ticket_id + ":" + input.id⟫ error=⟪"write the ticket-repeat outbox entry: " + cause⟫ in_progress=⟪"in progress before the ticket-repeat outbox write: " + cause⟫ bound={member:labels,value_max_bytes:1024,total_max_bytes:16384}
           log message=comment added fields=⟪{"link": input.data.link, "episode": link.episode, "ticket": ticket_id}⟫
 procedure youtrack subject="" http="/v1/youtrack" use=[] error_prefix="" payload_error=- publishes=[aegis.youtrack]
   publish_event name=event subject=aegis.youtrack raw=⟪input.raw⟫ error=⟪"publish: " + cause⟫

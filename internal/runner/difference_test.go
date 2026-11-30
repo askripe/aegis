@@ -94,7 +94,7 @@ func TestNumberOutOfRange(t *testing.T) {
 			for _, s := range []string{"KV_" + dataBucket, "KV_" + recordsBucket} {
 				before[s] = streamLastSeq(t, em, s)
 			}
-			rn := New(set, Deps{Records: em.conn.Records(), Data: em.conn.Data(), Bus: em.conn.Bus(), Logger: newLogger(em.logs)})
+			rn := New(set, Deps{Records: em.conn.Records(), Data: em.conn.Data(), Bus: em.conn.Bus(), Logger: newLogger(em.logs), Outbox: newFakeOutbox()})
 			p := set.Procedure(c.name)
 			if err := em.conn.Bus().Consume(ctx, bus.ConsumerSpec{Name: p.Name, Subject: p.Subject, AckWait: time.Second, MaxDeliver: 3}, rn.BusHandler(p)); err != nil {
 				t.Fatal(err)
@@ -127,7 +127,7 @@ func TestNumberOutOfRange(t *testing.T) {
 		if _, err := data.Put(ctx, linkKey, []byte(openLinkT1)); err != nil {
 			t.Fatal(err)
 		}
-		rn := New(set, Deps{Records: em.conn.Records(), Data: data, Bus: em.conn.Bus(), Logger: newLogger(em.logs)})
+		rn := New(set, Deps{Records: em.conn.Records(), Data: data, Bus: em.conn.Bus(), Logger: newLogger(em.logs), Outbox: newFakeOutbox()})
 		p := set.Procedure("closure")
 		if err := em.conn.Bus().Consume(ctx, bus.ConsumerSpec{Name: p.Name, Subject: p.Subject, AckWait: time.Second, MaxDeliver: 3}, rn.BusHandler(p)); err != nil {
 			t.Fatal(err)

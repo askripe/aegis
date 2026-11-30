@@ -39,13 +39,13 @@ func loadNow(t testing.TB) *procedure.Set {
 }
 
 // newHandler returns the closure procedure as a bus.Handler on the data
-// store data and the logger log.
-func newHandler(t testing.TB, data store.Store, log *slog.Logger) bus.Handler {
+// store data, with the real store-backed outbox publishing through eventBus.
+func newHandler(t testing.TB, data store.Store, eventBus bus.Bus, log *slog.Logger) bus.Handler {
 	t.Helper()
 	set := loadNow(t)
 	p := set.Procedure(procedureName)
 	if p == nil {
 		t.Fatalf("no procedure %q in %s", procedureName, nowDir)
 	}
-	return runner.New(set, runner.Deps{Data: data, Logger: log}).BusHandler(p)
+	return runner.New(set, runner.Deps{Data: data, Bus: eventBus, Outbox: runner.NewStoreOutbox(data, eventBus, log), Logger: log}).BusHandler(p)
 }

@@ -1,0 +1,9 @@
+# Variables module (owner answer E-35/E-36 for F-293 and F-295, direction P-47):
+# names only, read by an importing process as imports.grafana.<name>. The
+# datasource names are the aliases of grafana.datasources.<alias>.uid in the
+# Grafana effector configuration; their uids are installation values.
+kind: variables
+name: grafana
+values:
+  datasources:
+    alerts: vm

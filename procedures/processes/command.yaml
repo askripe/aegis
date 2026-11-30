@@ -1,0 +1,320 @@
+"kind": process
+"name": command
+initial: new
+start:
+  - "subject": aegis.in.youtrack.comment
+    "key": '"yt:" + event.data.body.comment_id'
+signals:
+  - "subject": aegis.sig.command
+    "key": 'has(event.data.key) ? event.data.key : "yt:" + event.data.comment_id'
+# The synthetic closure hook publication of CMD-18 is declared here (D-27):
+# it authorizes publishing, never subscribing.
+"publishes": [aegis.in.youtrack.state]
+settings:
+  file: commands.yaml
+  schema: commands.yaml
+targets: [youtrack.comment, youtrack.set_state, youtrack.link_issues, store.get]
+max_slots: 4
+max_lifetime: 24h
+max_transitions: 1000
+states:
+  new:
+    "signal": '{"state": state, "data": data}'
+    start: |-
+      [{
+        "text": (has(event.data.body.text) && type(event.data.body.text) == string) ? event.data.body.text : "",
+        "created": (has(event.data.body.created_ms) && type(event.data.body.created_ms) == int) ? event.data.body.created_ms : 0,
+        "author": (has(event.data.body.author_login) && type(event.data.body.author_login) == string) ? event.data.body.author_login : ""
+      }].map(c, [{
+        "text": c.text,
+        "created": c.created,
+        "author": c.author,
+        "first": c.text.split("\n")[0],
+        "lines": c.text.split("\n").map(line, line.endsWith("\r") ? line.substring(0, size(line) - 1) : line).filter(line, line.trim() != "")
+      }].map(f, [{
+        "text": f.text, "created": f.created, "author": f.author, "first": f.first,
+        "last": size(f.lines) > 0 ? f.lines[size(f.lines) - 1] : ""
+      }].map(c, [{
+        "trimmed": c.first.trim()
+      }].map(g, [{
+        "tokens": (size(g.trimmed) >= 7 ? g.trimmed.substring(7) : "").split(" ")
+      }].map(t, [{
+        "verb": t.tokens[0],
+        "args": size(t.tokens) > 1 ? t.tokens.slice(1, size(t.tokens)) : []
+      }].map(v, [{
+        "verb": v.verb,
+        "args": v.args,
+        "known": v.verb in ["help", "status", "refresh", "snooze", "unsnooze", "check", "recreate", "close", "relink"],
+        "grammar": c.first.startsWith("/aegis ") && size(t.tokens) >= 1 && size(t.tokens) <= 4 &&
+          t.tokens.all(x, x.size() > 0) &&
+          c.first.split("").all(x, x in ["A","B","C","D","E","F","G","H","I","J","K","L","M","N","O","P","Q","R","S","T","U","V","W","X","Y","Z","a","b","c","d","e","f","g","h","i","j","k","l","m","n","o","p","q","r","s","t","u","v","w","x","y","z","0","1","2","3","4","5","6","7","8","9",".", "_", ":", "-", "/", " ", "\t", "\r", "\f"]) &&
+          v.verb.split("").all(x, x in ["a","b","c","d","e","f","g","h","i","j","k","l","m","n","o","p","q","r","s","t","u","v","w","x","y","z"]) &&
+          v.args.all(a, a.split("").all(x, x in ["A","B","C","D","E","F","G","H","I","J","K","L","M","N","O","P","Q","R","S","T","U","V","W","X","Y","Z","a","b","c","d","e","f","g","h","i","j","k","l","m","n","o","p","q","r","s","t","u","v","w","x","y","z","0","1","2","3","4","5","6","7","8","9",".", "_", ":", "-"])),
+        "scope": v.verb == "check" ? (size(v.args) == 0 || v.args[0] == "--force" ? "all" : v.args[0]) : "",
+        "force": v.verb == "check" && size(v.args) > 0 && v.args[size(v.args) - 1] == "--force",
+        "ticket_arg": v.verb == "relink" && size(v.args) > 0 ? v.args[0] : (v.verb == "check" && size(v.args) > 0 && v.args[0] != "--force" ? v.args[0] : "")
+      }].map(v, [{
+        "verb": v.verb, "args": v.args, "known": v.known, "grammar": v.grammar, "scope": v.scope, "force": v.force, "ticket_arg": v.ticket_arg,
+        "ticket_parts": v.ticket_arg.split("-")
+      }].map(v, [{
+        "verb": v.verb, "args": v.args, "known": v.known, "grammar": v.grammar, "scope": v.scope, "force": v.force,
+        "ticket_valid": size(v.ticket_parts) == 2 && size(v.ticket_parts[0]) >= 2 && size(v.ticket_parts[1]) >= 1 &&
+          v.ticket_parts[0].substring(0, 1) in ["A","B","C","D","E","F","G","H","I","J","K","L","M","N","O","P","Q","R","S","T","U","V","W","X","Y","Z"] &&
+          v.ticket_parts[0].split("").all(x, x in ["A","B","C","D","E","F","G","H","I","J","K","L","M","N","O","P","Q","R","S","T","U","V","W","X","Y","Z","0","1","2","3","4","5","6","7","8","9"]) &&
+          v.ticket_parts[1].split("").all(x, x in ["0","1","2","3","4","5","6","7","8","9"])
+      }].map(v, [{
+        "verb": v.verb, "args": v.args, "known": v.known, "grammar": v.grammar, "scope": v.scope, "force": v.force, "ticket_valid": v.ticket_valid,
+        "snooze_ok": size(v.args) == 1 && size(v.args[0]) >= 2 && size(v.args[0]) <= 4 &&
+          v.args[0].substring(size(v.args[0]) - 1) in ["m", "h", "d"] &&
+          v.args[0].substring(0, size(v.args[0]) - 1).split("").all(x, x in ["0","1","2","3","4","5","6","7","8","9"]) &&
+          ((v.args[0].endsWith("m") && int(v.args[0].substring(0, size(v.args[0]) - 1)) >= 15) ||
+           (v.args[0].endsWith("h") && int(v.args[0].substring(0, size(v.args[0]) - 1)) >= 1 && int(v.args[0].substring(0, size(v.args[0]) - 1)) <= 168) ||
+           (v.args[0].endsWith("d") && int(v.args[0].substring(0, size(v.args[0]) - 1)) >= 1 && int(v.args[0].substring(0, size(v.args[0]) - 1)) <= 7))
+      }].map(v, [{
+        "verb": v.verb, "args": v.args, "known": v.known, "grammar": v.grammar, "scope": v.scope, "force": v.force,
+        "bad": v.verb == "snooze" ? !v.snooze_ok :
+          v.verb == "check" ? !(size(v.args) == 0 ||
+            (size(v.args) == 1 && (v.args[0] == "--force" || v.args[0] == "all" || v.ticket_valid)) ||
+            (size(v.args) == 2 && (v.args[0] == "all" || v.ticket_valid) && v.args[1] == "--force")) :
+          v.verb == "relink" ? !(size(v.args) == 1 && v.ticket_valid && v.args[0] != event.data.body.issue) : size(v.args) != 0
+      }].map(v, [{
+        "source": "youtrack", "key": "yt:" + event.data.body.comment_id,
+        "verb": v.verb, "author": c.author, "ticket": event.data.body.issue,
+        "comment_id": event.data.body.comment_id, "args": v.args, "scope": v.scope, "force": v.force,
+        "created_ms": c.created, "event_id": event.id, "accepted_ms": epoch_ms(event.at),
+        "ingress": event.data.ingress, "links": [], "records": [], "next": 0
+      }].map(base,
+        c.created < epoch_ms(event.at - duration(string(settings.max_age)+"s")) ? {"decline": "stale",
+          "outcome": "command declined",
+          "note": {"source": base.source, "key": base.key, "verb": base.verb, "author": base.author, "ticket": base.ticket}} :
+        ((settings.self.youtrack_login != "" && c.author == settings.self.youtrack_login) || aegis_marker_parse(c.last) != null) ? {"decline": "self",
+          "outcome": "command declined",
+          "note": {"source": base.source, "key": base.key, "verb": base.verb, "author": base.author, "ticket": base.ticket}} :
+        c.first.startsWith("/aegis rate_reset") && c.first.substring(17).split("").all(x, x in [" ", "\t", "\r", "\f"]) ? {
+          "state": "done", "outcome": "command rejected", "note": "unknown_verb",
+          "data": base, "result": {"outcome": "rejected", "reason": "unknown_verb"}
+        } :
+        !v.grammar ? {"decline": "not_command",
+          "outcome": "command declined",
+          "note": {"source": base.source, "key": base.key, "verb": base.verb, "author": base.author, "ticket": base.ticket}} :
+        !v.known ? {
+          "state": "done", "outcome": "command rejected", "note": "unknown_verb",
+          "data": base, "result": {"outcome": "rejected", "reason": "unknown_verb"}
+        } :
+        v.bad ? {
+          "state": "done", "outcome": "command rejected", "note": "bad_argument",
+          "data": base, "result": {"outcome": "rejected", "reason": "bad_argument"}
+        } :
+        !("*" in settings.verbs[v.verb].allow || c.author in settings.verbs[v.verb].allow) ? {
+          "state": "done", "outcome": "command denied", "note": "allowlist",
+          "data": base, "result": {"outcome": "denied", "reason": "allowlist"}
+        } :
+        v.verb == "help" ? {
+          "state": "replying", "outcome": "command accepted", "data": base,
+          "calls": [{"slot": "reply", "target": "youtrack.comment", "timeout": duration(string(settings.reply_max_wait)+"s"), "args": {
+            "issue": base.ticket, "text": "help: status, refresh, snooze <dur>, unsnooze, check [scope] [--force], recreate, close, relink <ticket>",
+            "marker": "v2:command:" + base.comment_id, "marker_kind": "Comment"
+          }}]
+        } :
+        v.verb == "check" && v.scope == "all" ? {
+          "state": "done", "outcome": "command accepted", "data": base, "result": {"outcome": "accepted"},
+          "publish": [{"subject": "aegis.reconcile.request", "msg_id": "rcnreq:cmd:" + base.key, "data": {
+            "scope": "all", "mode": v.force ? "force" : "report", "by": base.author,
+            "close_state": v.force ? settings.close.state : null,
+            "relink_state": v.force ? settings.relink.state : null,
+            "relink_link_type": v.force ? settings.relink.link_type : null,
+            "reply_to": {"source": "youtrack", "issue": base.ticket, "comment_id": base.comment_id}
+          }}]
+        } : {
+          "state": "reading_index", "outcome": "command accepted", "data": base,
+          "calls": [{"slot": "read", "target": "store.get", "timeout": duration("1m"), "args": {"bucket_alias": "data", "key": "ticket." + base.ticket}}]
+        }
+      )[0])[0])[0])[0])[0])[0])[0])[0])[0])[0])[0])[0]
+  reading_index:
+    "signal": '{"state": state, "data": data}'
+    "result": |-
+      result.status != "ok" ? {"state": "done", "data": data, "outcome": "command read failed", "result": {"outcome": "read_failed"}} :
+      result.output.outcome == "absent" ? {
+        "state": "replying", "data": data,
+        "calls": [{"slot": "reply", "target": "youtrack.comment", "timeout": duration(string(settings.reply_max_wait)+"s"), "args": {
+          "issue": data.ticket, "text": "not an aegis ticket", "marker": "v2:command:" + data.comment_id, "marker_kind": "Comment"
+        }}]
+      } :
+      [{
+        "links": has(result.output.value.links) ? result.output.value.links : [result.output.value.link]
+      }].map(v,
+        size(v.links) == 0 ? {
+          "state": "replying", "data": data,
+          "calls": [{"slot": "reply", "target": "youtrack.comment", "timeout": duration(string(settings.reply_max_wait)+"s"), "args": {
+            "issue": data.ticket, "text": (data.verb in ["close", "relink"]) ? "link not open" : "not the current ticket",
+            "marker": "v2:command:" + data.comment_id, "marker_kind": "Comment"
+          }}]
+        } : {
+          "state": "reading_link", "data": {
+            "source": data.source, "key": data.key, "verb": data.verb, "author": data.author, "ticket": data.ticket,
+            "comment_id": data.comment_id, "args": data.args, "scope": data.scope,
+            "force": data.force, "created_ms": data.created_ms, "event_id": data.event_id, "accepted_ms": data.accepted_ms,
+            "ingress": data.ingress, "links": v.links, "records": [], "next": 0
+          },
+          "calls": [{"slot": "read", "target": "store.get", "timeout": duration("1m"), "args": {"bucket_alias": "data", "key": v.links[0]}}]
+        }
+      )[0]
+  reading_link:
+    "signal": '{"state": state, "data": data}'
+    "result": |-
+      result.status != "ok" ? {"state": "done", "data": data, "outcome": "command read failed", "result": {"outcome": "read_failed"}} :
+      [{
+        "record": {
+          "name": data.links[int(data.next)],
+          "state": has(result.output.value.state) ? result.output.value.state : (has(result.output.value.data) && has(result.output.value.data.state) ? result.output.value.data.state : ""),
+          "episode": has(result.output.value.episode) ? string(result.output.value.episode) : (has(result.output.value.data) && has(result.output.value.data.episode) ? string(result.output.value.data.episode) : ""),
+          "ticket": has(result.output.value.ticket) ? result.output.value.ticket : (has(result.output.value.data) && has(result.output.value.data.ticket) ? result.output.value.data.ticket : "")
+        }
+      }].map(r, [{
+        "records": data.records + [r.record]
+      }].map(s, [{
+        "records": s.records,
+        "current": s.records.filter(x, x.state == "open" && x.ticket == data.ticket && x.episode != ""),
+        "indices": [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,63,64,65,66,67,68,69,70,71,72,73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106,107,108,109,110,111,112,113,114,115,116,117,118,119,120,121,122,123,124,125,126,127,128,129,130,131,132,133,134,135,136,137,138,139,140,141,142,143,144,145,146,147,148,149,150,151,152,153,154,155,156,157,158,159,160,161,162,163,164,165,166,167,168,169,170,171,172,173,174,175,176,177,178,179,180,181,182,183,184,185,186,187,188,189,190,191,192,193,194,195,196,197,198,199,200,201,202,203,204,205,206,207,208,209,210,211,212,213,214,215,216,217,218,219,220,221,222,223,224,225,226,227,228,229,230,231,232,233,234,235,236,237,238,239,240,241,242,243,244,245,246,247,248,249,250,251,252,253,254,255,256,257,258,259,260,261,262,263,264,265,266,267,268,269,270,271,272,273,274,275,276,277,278,279,280,281,282,283,284,285,286,287,288,289,290,291,292,293,294,295,296,297,298,299,300,301,302,303,304,305,306,307,308,309,310,311,312,313,314,315,316,317,318,319,320,321,322,323,324,325,326,327,328,329,330,331,332,333,334,335,336,337,338,339,340,341,342,343,344,345,346,347,348,349,350,351,352,353,354,355,356,357,358,359,360,361,362,363,364,365,366,367,368,369,370,371,372,373,374,375,376,377,378,379,380,381,382,383,384,385,386,387,388,389,390,391,392,393,394,395,396,397,398,399,400,401,402,403,404,405,406,407,408,409,410,411,412,413,414,415,416,417,418,419,420,421,422,423,424,425,426,427,428,429,430,431,432,433,434,435,436,437,438,439,440,441,442,443,444,445,446,447,448,449,450,451,452,453,454,455,456,457,458,459,460,461,462,463,464,465,466,467,468,469,470,471,472,473,474,475,476,477,478,479,480,481,482,483,484,485,486,487,488,489,490,491,492,493,494,495,496,497,498,499,500,501,502,503,504,505,506,507,508,509,510,511,512,513,514,515,516,517,518,519,520,521,522,523,524,525,526,527,528,529,530,531,532,533,534,535,536,537,538,539,540,541,542,543,544,545,546,547,548,549,550,551,552,553,554,555,556,557,558,559,560,561,562,563,564,565,566,567,568,569,570,571,572,573,574,575,576,577,578,579,580,581,582,583,584,585,586,587,588,589,590,591,592,593,594,595,596,597,598,599,600,601,602,603,604,605,606,607,608,609,610,611,612,613,614,615,616,617,618,619,620,621,622,623,624,625,626,627,628,629,630,631,632,633,634,635,636,637,638,639,640,641,642,643,644,645,646,647,648,649,650,651,652,653,654,655,656,657,658,659,660,661,662,663,664,665,666,667,668,669,670,671,672,673,674,675,676,677,678,679,680,681,682,683,684,685,686,687,688,689,690,691,692,693,694,695,696,697,698,699,700,701,702,703,704,705,706,707,708,709,710,711,712,713,714,715,716,717,718,719,720,721,722,723,724,725,726,727,728,729,730,731,732,733,734,735,736,737,738,739,740,741,742,743,744,745,746,747,748,749,750,751,752,753,754,755,756,757,758,759,760,761,762,763,764,765,766,767,768,769,770,771,772,773,774,775,776,777,778,779,780,781,782,783,784,785,786,787,788,789,790,791,792,793,794,795,796,797,798,799,800,801,802,803,804,805,806,807,808,809,810,811,812,813,814,815,816,817,818,819,820,821,822,823,824,825,826,827,828,829,830,831,832,833,834,835,836,837,838,839,840,841,842,843,844,845,846,847,848,849,850,851,852,853,854,855,856,857,858,859,860,861,862,863,864,865,866,867,868,869,870,871,872,873,874,875,876,877,878,879,880,881,882,883,884,885,886,887,888,889,890,891,892,893,894,895,896,897,898,899,900,901,902,903,904,905,906,907,908,909,910,911,912,913,914,915,916,917,918,919,920,921,922,923,924,925,926,927,928,929,930,931,932,933,934,935,936,937,938,939,940,941,942,943,944,945,946,947,948,949,950,951,952,953,954,955,956,957,958,959,960,961,962,963,964,965,966,967,968,969,970,971,972,973,974,975,976,977,978,979,980,981,982,983,984,985,986,987,988,989,990,991,992,993,994,995,996,997,998,999]
+      }].map(s,
+        int(data.next) + 1 < size(data.links) ? {
+          "state": "reading_link", "data": {
+            "source": data.source, "key": data.key, "verb": data.verb, "author": data.author, "ticket": data.ticket,
+            "comment_id": data.comment_id, "args": data.args, "scope": data.scope,
+            "force": data.force, "created_ms": data.created_ms, "event_id": data.event_id, "accepted_ms": data.accepted_ms,
+            "ingress": data.ingress, "links": data.links, "records": s.records, "next": int(data.next) + 1
+          },
+          "calls": [{"slot": "read", "target": "store.get", "timeout": duration("1m"), "args": {"bucket_alias": "data", "key": data.links[int(data.next) + 1]}}]
+        } :
+        size(s.current) == 0 ? {
+          "state": "replying", "data": data,
+          "calls": [{"slot": "reply", "target": "youtrack.comment", "timeout": duration(string(settings.reply_max_wait)+"s"), "args": {
+            "issue": data.ticket,
+            "text": (data.verb in ["close", "relink"] && s.records.all(x, x.state != "open")) ? "link not open" : "not the current ticket",
+            "marker": "v2:command:" + data.comment_id, "marker_kind": "Comment"
+          }}]
+        } :
+        data.verb in ["status", "refresh"] ? {
+          "state": "reading_enrich", "data": {
+            "source": data.source, "key": data.key, "verb": data.verb, "author": data.author, "ticket": data.ticket,
+            "comment_id": data.comment_id, "args": data.args, "scope": data.scope,
+            "force": data.force, "created_ms": data.created_ms, "event_id": data.event_id, "accepted_ms": data.accepted_ms,
+            "ingress": data.ingress, "links": data.links, "records": s.records, "next": data.next
+          },
+          "calls": [{"slot": "read", "target": "store.get", "timeout": duration("1m"), "args": {
+            "bucket_alias": "proc", "key": "proc.enrich." + sha256("enrich\n" + data.ticket).substring(0, 32)
+          }}]
+        } :
+        data.verb == "check" ? {
+          "state": "done", "data": data, "result": {"outcome": "accepted"},
+          "publish": [{"subject": "aegis.reconcile.request", "msg_id": "rcnreq:cmd:" + data.key, "data": {
+            "scope": data.scope, "mode": data.force ? "force" : "report", "by": data.author,
+            "close_state": data.force ? settings.close.state : null,
+            "relink_state": data.force ? settings.relink.state : null,
+            "relink_link_type": data.force ? settings.relink.link_type : null,
+            "reply_to": {"source": "youtrack", "issue": data.ticket, "comment_id": data.comment_id}
+          }}]
+        } :
+        data.verb in ["snooze", "unsnooze"] ? [{
+          "until": data.verb == "snooze" ? epoch_ms(ts_ms(int(data.accepted_ms)) + (data.args[0].endsWith("d") ?
+            duration(string(int(data.args[0].substring(0, size(data.args[0]) - 1)) * 24) + "h") : duration(data.args[0]))) : 0
+        }].map(u, {
+          "state": "replying", "data": data,
+          "publish": s.indices.filter(i, i < size(s.current)).map(i, [s.current[i]].map(x, {"subject": "aegis.ticket.snooze", "msg_id": "sig:" + sha256("command\n" + data.key).substring(0, 32) + ":" + data.event_id + ":" + string(i), "data": {
+            "ticket": data.ticket, "link": x.name, "episode": x.episode, "until": u.until, "by": data.author
+          }})[0]),
+          "calls": [{"slot": "reply", "target": "youtrack.comment", "timeout": duration(string(settings.reply_max_wait)+"s"), "args": {
+            "issue": data.ticket, "text": data.verb + " requested", "marker": "v2:command:" + data.comment_id, "marker_kind": "Comment"
+          }}]
+        })[0] :
+        data.verb == "recreate" ? {
+          "state": "replying", "data": data,
+          "publish": s.indices.filter(i, i < size(s.current)).map(i, [s.current[i]].map(x, {"subject": "aegis.sig.ticket", "msg_id": "sig:" + sha256("command\n" + data.key).substring(0, 32) + ":" + data.event_id + ":" + string(i), "data": {
+            "signal": "retry_create", "from": "command", "by": data.author, "key": x.name.substring(5) + ":" + x.episode
+          }})[0]),
+          "calls": [{"slot": "reply", "target": "youtrack.comment", "timeout": duration(string(settings.reply_max_wait)+"s"), "args": {
+            "issue": data.ticket, "text": "recreate request accepted", "marker": "v2:command:" + data.comment_id, "marker_kind": "Comment"
+          }}]
+        } :
+        data.verb == "close" ? {
+          "state": "group", "data": data,
+          "group": {"op": "grp:" + sha256("command\n" + data.key).substring(0, 32) + ":" + event.id, "kind": "close", "ticket": data.ticket,
+            "steps": s.current.map(x, {"key": x.name.substring(5), "signal": {"signal": "close", "key": x.name.substring(5), "ticket": data.ticket, "episode": x.episode, "from": "command", "reply_key": data.key}}),
+            "write": [{"slot": "write_state", "target": "youtrack.set_state", "timeout": duration(string(settings.reply_max_wait)+"s"), "args": {"issue": data.ticket, "state": settings.close.state}}]}
+        } :
+        data.verb == "relink" ? {
+          "state": "group", "data": data,
+          "group": {"op": "grp:" + sha256("command\n" + data.key).substring(0, 32) + ":" + event.id, "kind": "relink", "ticket": data.ticket,
+            "steps": s.current.map(x, {"key": x.name.substring(5), "signal": {"signal": "relink", "key": x.name.substring(5), "from": "command", "ticket": data.ticket, "to": data.args[0], "episode": x.episode, "by": data.author, "reply_key": data.key}}),
+            "write": [
+              {"slot": "write_link", "target": "youtrack.link_issues", "timeout": duration(string(settings.reply_max_wait)+"s"), "args": {"issue": data.ticket, "other": data.args[0], "link_type": settings.relink.link_type, "direction": "outward"}},
+              {"slot": "write_state", "target": "youtrack.set_state", "timeout": duration(string(settings.reply_max_wait)+"s"), "args": {"issue": data.ticket, "state": settings.relink.state}}
+            ]}
+        } : {"state": "done", "data": data, "result": {"outcome": "accepted"}}
+      )[0])[0])[0]
+  reading_enrich:
+    "signal": '{"state": state, "data": data}'
+    "result": |-
+      result.status != "ok" ? {"state": "done", "data": data, "outcome": "command read failed", "result": {"outcome": "read_failed"}} :
+      [{
+        "active": result.output.outcome == "found" && has(result.output.value.status) && !(result.output.value.status in ["closed", "completed", "failed", "expired", "cancelled"]),
+        "state": result.output.outcome == "found" && has(result.output.value.state) ? result.output.value.state : "inactive"
+      }].map(v,
+        data.verb == "refresh" && !v.active ? {
+          "state": "replying", "data": data,
+          "calls": [{"slot": "reply", "target": "youtrack.comment", "timeout": duration(string(settings.reply_max_wait)+"s"), "args": {
+            "issue": data.ticket, "text": "enrichment not active", "marker": "v2:command:" + data.comment_id, "marker_kind": "Comment"
+          }}]
+        } :
+        data.verb == "refresh" ? {
+          "state": "replying", "data": data,
+          "publish": [{"subject": "aegis.enrich.refresh", "msg_id": "sig:" + sha256("command\n" + data.key).substring(0, 32) + ":" + data.event_id + ":0", "data": {"ticket": data.ticket, "by": data.author}}],
+          "calls": [{"slot": "reply", "target": "youtrack.comment", "timeout": duration(string(settings.reply_max_wait)+"s"), "args": {
+            "issue": data.ticket, "text": "refresh requested", "marker": "v2:command:" + data.comment_id, "marker_kind": "Comment"
+          }}]
+        } : {
+          "state": "replying", "data": data,
+          "calls": [{"slot": "reply", "target": "youtrack.comment", "timeout": duration(string(settings.reply_max_wait)+"s"), "args": {
+            "issue": data.ticket,
+            "text": data.records.map(x, x.name + ": episode " + x.episode + " -> " + x.ticket).join("\n") + "\nenrichment: " + (v.active ? v.state : "inactive"),
+            "marker": "v2:command:" + data.comment_id, "marker_kind": "Comment"
+          }}]
+        }
+      )[0]
+  "group":
+    "signal": '{"state": state, "data": data}'
+    "group": |-
+      event.data.outcome == "committed" ? {
+        "state": "replying", "data": data,
+        "publish": has(event.data.changed_at) ? [{"subject": "aegis.in.youtrack.state", "msg_id": "cmdclose:" + data.key, "data": {
+          "v": 1, "kind": "hook", "source": "youtrack", "type": "state",
+          "dedup_key": "yts:" + sha256(data.ticket + "\ntrue\n" + string(event.data.changed_at)).substring(0, 40),
+          "received_at": string(event.at), "ingress": data.ingress, "principal": "aegis",
+          "body": {"issue": data.ticket, "ticket": data.ticket, "resolved": true,
+            "changed_at": event.data.changed_at,
+            "state": data.verb == "close" ? settings.close.state : settings.relink.state,
+            "by": data.author, "source": "command", "comment_id": data.comment_id}
+        }}] : [],
+        "calls": [{"slot": "reply", "target": "youtrack.comment", "timeout": duration(string(settings.reply_max_wait)+"s"), "args": {
+          "issue": data.ticket,
+          "text": data.verb == "close" ? "closed as " + settings.close.state : "relinked to " + data.args[0],
+          "marker": "v2:command:" + data.comment_id, "marker_kind": "Comment"
+        }}]
+      } : {
+        "state": "replying", "data": data,
+        "calls": [{"slot": "reply", "target": "youtrack.comment", "timeout": duration(string(settings.reply_max_wait)+"s"), "args": {
+          "issue": data.ticket,
+          "text": event.data.outcome == "skipped" ? data.verb + " skipped: " + event.data.reason :
+            data.verb + " failed" + (has(event.data.reason) && event.data.reason != "" ? ": " + event.data.reason : ""),
+          "marker": "v2:command:" + data.comment_id, "marker_kind": "Comment"
+        }}]
+      }
+  replying:
+    "signal": '{"state": state, "data": data}'
+    "result": |-
+      result.status == "ok" ? {"state": "done", "data": data, "result": {"outcome": "accepted"}} :
+      result.status == "expired" || (has(result.error) && result.error.class == "expired") ?
+        {"state": "done", "data": data, "note": "reply_skipped", "result": {"outcome": "reply_skipped"}} :
+        {"state": "done", "data": data, "outcome": "reply failed", "result": {"outcome": "reply_failed"}}
+  done:
+    terminal: true

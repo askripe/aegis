@@ -3,6 +3,7 @@ package procedure
 import (
 	"errors"
 	"fmt"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -38,6 +39,7 @@ var nameArgs = map[string]map[string]bool{
 	DoStoreGet:     {"store": true, "absent": true},
 	DoStorePut:     {"store": true, "mode": true},
 	DoPublishEvent: {"subject": true},
+	DoEmit:         {"subject": true},
 	DoCreateTicket: {"project": true},
 	DoComment:      {},
 	DoGetTicket:    {},
@@ -54,6 +56,7 @@ var celArgs = map[string][]string{
 	DoStoreGet:     {"key", "in_progress", "error"},
 	DoStorePut:     {"key", "value", "in_progress", "error"},
 	DoPublishEvent: {"data", "raw", "in_progress", "error"},
+	DoEmit:         {"key", "msg_id", "data", "in_progress", "error"},
 	DoCreateTicket: {"summary", "description", "in_progress_resolve", "in_progress"},
 	DoComment:      {"issue", "text", "in_progress"},
 	DoGetTicket:    {"issue", "in_progress"},
@@ -74,6 +77,7 @@ var requiredArgs = map[string][]string{
 	DoStoreGet:     {"store", "key"},
 	DoStorePut:     {"store", "mode", "key", "value"},
 	DoPublishEvent: {"subject"},
+	DoEmit:         {"key", "subject", "msg_id", "data"},
 	DoCreateTicket: {"project", "summary", "description"},
 	DoComment:      {"issue", "text"},
 	DoGetTicket:    {"issue"},
@@ -85,7 +89,7 @@ var requiredArgs = map[string][]string{
 }
 
 var noName = map[string]bool{DoAssert: true, DoIf: true, DoStop: true, DoReturn: true}
-var noLoop = map[string]bool{DoAssert: true, DoIf: true, DoStop: true, DoReturn: true, DoCall: true}
+var noLoop = map[string]bool{DoAssert: true, DoIf: true, DoStop: true, DoReturn: true, DoCall: true, DoEmit: true}
 var causeArgs = map[string]bool{"error": true, "in_progress": true, "in_progress_resolve": true}
 
 var topLevel = map[string]bool{"name": true, "listen": true, "use": true, "error_prefix": true, "payload_error": true, "require": true, "steps": true}
@@ -110,10 +114,23 @@ var identRe = regexp.MustCompile(`^[a-z_][a-z0-9_]*$`)
 var nameRe = regexp.MustCompile(`^[a-z0-9_-]+$`)
 
 // Load reads dir and dir/modules, validates every file and compiles every
-// expression. On any error it returns nil and an error wrapping ErrInvalid
-// whose text names the file or the directory.
-// See openspec/specs/procedure-runtime/design.md, "Load boundary".
+// expression. It preserves the v1 migration behavior, including HTTP handlers.
 func Load(dir string) (*Set, error) {
+	return load(dir, false, nil)
+}
+
+// LoadHost loads the v2 host's ordered procedures. HTTP-only files are parsed
+// far enough to identify their trigger, then skipped with the required warning;
+// they are never compiled into runnable procedures. Invalid bus files remain
+// fatal before any external connection.
+func LoadHost(dir string, logger *slog.Logger) (*Set, error) {
+	if logger == nil {
+		logger = slog.Default()
+	}
+	return load(dir, true, logger)
+}
+
+func load(dir string, retireHTTP bool, logger *slog.Logger) (*Set, error) {
 	env, err := celenv.New()
 	if err != nil {
 		return nil, fmt.Errorf("%w: CEL environment: %v", ErrInvalid, err)
@@ -156,6 +173,10 @@ func Load(dir string) (*Set, error) {
 		top, err := readYAML(f)
 		if err != nil {
 			return nil, err
+		}
+		if retireHTTP && httpOnly(top) {
+			logger.Warn("procedure retired", "file", f)
+			continue
 		}
 		p, err := l.procedure(f, top)
 		if err != nil {
@@ -215,6 +236,16 @@ func readYAML(f string) (map[string]any, error) {
 	return top, nil
 }
 
+func httpOnly(top map[string]any) bool {
+	listen, ok := top["listen"].(map[string]any)
+	if !ok {
+		return false
+	}
+	_, http := listen["http"]
+	_, subject := listen["subject"]
+	return http && !subject
+}
+
 func fileErr(f, format string, a ...any) error {
 	return fmt.Errorf("%w: %s: %s", ErrInvalid, f, fmt.Sprintf(format, a...))
 }
@@ -248,15 +279,16 @@ type loader struct {
 // and remain visible after a branch that declares them.
 // See openspec/specs/procedure-runtime/spec.md, PRC-5.
 type scope struct {
-	file     string
-	root     string
-	fields   []string
-	names    []string
-	seen     map[string]bool
-	inAction bool
-	own      string          // the module of an action or a named check
-	use      map[string]bool // the modules of use (a procedure)
-	publish  []string        // subjects of publish_event steps
+	file         string
+	root         string
+	fields       []string
+	names        []string
+	seen         map[string]bool
+	inAction     bool
+	own          string          // the module of an action or a named check
+	use          map[string]bool // the modules of use (a procedure)
+	publish      []string        // subjects of publish_event and emit steps
+	publishEvent bool            // whether the one publish_event was declared
 }
 
 func (s *scope) fail(format string, a ...any) error { return fileErr(s.file, format, a...) }
@@ -418,6 +450,9 @@ func (l *loader) procedure(f string, top map[string]any) (*Procedure, error) {
 	if !ok || !nameRe.MatchString(name) {
 		return nil, fileErr(f, "procedure name %q is not of the form [a-z0-9_-]+", name)
 	}
+	if strings.HasPrefix(name, "proc-") || strings.HasPrefix(name, "eff-") {
+		return nil, fileErr(f, "procedure name %q uses a reserved consumer prefix", name)
+	}
 	p.Name = name
 	lis, ok := top["listen"].(map[string]any)
 	if !ok {
@@ -435,7 +470,7 @@ func (l *loader) procedure(f string, top map[string]any) (*Procedure, error) {
 		return nil, fileErr(f, "listen needs exactly one of subject and http")
 	case hasSubject:
 		s, ok := text(lis["subject"])
-		if !ok || !validSubject(s) {
+		if !ok || !validListenSubject(s) {
 			return nil, fileErr(f, "listen.subject %q is not a subject under aegis.", s)
 		}
 		p.Subject = s
@@ -508,6 +543,18 @@ func (l *loader) procedure(f string, top map[string]any) (*Procedure, error) {
 // See openspec/specs/procedure-runtime/spec.md, PRC-4.
 func validSubject(s string) bool {
 	return strings.HasPrefix(s, "aegis.") && len(s) > len("aegis.")
+}
+
+func validListenSubject(s string) bool {
+	if !validSubject(s) {
+		return false
+	}
+	for _, prefix := range []string{"aegis.cmd.", "aegis.res.", "aegis.timer.", "aegis.sig.", "aegis.dlq."} {
+		if strings.HasPrefix(s, prefix) {
+			return false
+		}
+	}
+	return true
 }
 
 // ref resolves <module>.<name> of a call or a named check entry.
@@ -655,7 +702,7 @@ func (l *loader) step(s *scope, at string, raw map[string]any) (*Step, error) {
 	}
 	at = at + " (" + do + ")"
 	st := &Step{Do: do}
-	if s.inAction && (do == DoStop || do == DoCall || do == DoPublishEvent) {
+	if s.inAction && (do == DoStop || do == DoCall || do == DoPublishEvent || do == DoEmit) {
 		return nil, s.fail("%s: %s inside an action", at, do)
 	}
 	if !s.inAction && do == DoReturn {
@@ -671,6 +718,7 @@ func (l *loader) step(s *scope, at string, raw map[string]any) (*Step, error) {
 		case do == DoAssert && k == "checks":
 		case do == DoIf && (k == "then" || k == "else"):
 		case do == DoCall && k == "with":
+		case do == DoEmit && (k == "guard" || k == "bound"):
 		default:
 			return nil, s.fail("%s: unknown argument %s", at, k)
 		}
@@ -778,6 +826,8 @@ func (l *loader) step(s *scope, at string, raw map[string]any) (*Step, error) {
 			st.Value = prg
 		case "data":
 			st.Data = prg
+		case "msg_id":
+			st.MsgID = prg
 		case "raw":
 			st.Raw = prg
 		case "summary":
@@ -818,9 +868,17 @@ func (l *loader) step(s *scope, at string, raw map[string]any) (*Step, error) {
 		if (st.Data == nil) == (st.Raw == nil) {
 			return nil, s.fail("%s: publish_event needs exactly one of data and raw", at)
 		}
-		if len(s.publish) > 0 {
+		if s.publishEvent {
 			return nil, s.fail("%s: more than one publish_event step in the procedure", at)
 		}
+		s.publishEvent = true
+		s.publish = append(s.publish, st.Subject)
+	case DoEmit:
+		guard, bound, err := l.emitStructures(s, at, raw, loop)
+		if err != nil {
+			return nil, err
+		}
+		st.Guard, st.Bound = guard, bound
 		s.publish = append(s.publish, st.Subject)
 	case DoIf:
 		then, err := l.steps(s, at+" then", raw["then"])
@@ -851,4 +909,85 @@ func (l *loader) step(s *scope, at string, raw map[string]any) (*Step, error) {
 		st.Name = name
 	}
 	return st, nil
+}
+
+func (l *loader) emitStructures(s *scope, at string, raw map[string]any, loop bool) (*EmitGuard, *EmitBound, error) {
+	var guard *EmitGuard
+	if value, present := raw["guard"]; present {
+		m, ok := value.(map[string]any)
+		if !ok {
+			return nil, nil, s.fail("%s: guard is not a map", at)
+		}
+		for _, key := range keys(m) {
+			if key != "key" && key != "member" && key != "equals" {
+				return nil, nil, s.fail("%s: unknown guard field %s", at, key)
+			}
+		}
+		guard = &EmitGuard{}
+		for _, key := range []string{"key", "member", "equals"} {
+			if _, present := m[key]; !present {
+				return nil, nil, s.fail("%s: guard without %s", at, key)
+			}
+			program, err := l.expr(s, at+" guard."+key, m[key], loop, false)
+			if err != nil {
+				return nil, nil, err
+			}
+			switch key {
+			case "key":
+				guard.Key = program
+			case "member":
+				guard.Member = program
+			case "equals":
+				guard.Equals = program
+			}
+		}
+	}
+	var bound *EmitBound
+	if value, present := raw["bound"]; present {
+		m, ok := value.(map[string]any)
+		if !ok {
+			return nil, nil, s.fail("%s: bound is not a map", at)
+		}
+		for _, key := range keys(m) {
+			if key != "member" && key != "value_max_bytes" && key != "total_max_bytes" {
+				return nil, nil, s.fail("%s: unknown bound field %s", at, key)
+			}
+		}
+		bound = &EmitBound{}
+		member, ok := text(m["member"])
+		if !ok || member == "" {
+			return nil, nil, s.fail("%s: bound.member is not a non-empty literal", at)
+		}
+		bound.Member = member
+		for _, key := range []string{"value_max_bytes", "total_max_bytes"} {
+			n, ok := literalPositiveInt(m[key])
+			if !ok {
+				return nil, nil, s.fail("%s: bound.%s is not a positive integer literal", at, key)
+			}
+			if key == "value_max_bytes" {
+				bound.ValueMaxBytes = n
+			} else {
+				bound.TotalMaxBytes = n
+			}
+		}
+	}
+	return guard, bound, nil
+}
+
+func literalPositiveInt(value any) (int64, bool) {
+	var n int64
+	switch v := value.(type) {
+	case int:
+		n = int64(v)
+	case int64:
+		n = v
+	case uint64:
+		if v > uint64(^uint64(0)>>1) {
+			return 0, false
+		}
+		n = int64(v)
+	default:
+		return 0, false
+	}
+	return n, n > 0
 }

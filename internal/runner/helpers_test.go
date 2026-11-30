@@ -133,6 +133,38 @@ func (s *fakeStore) Put(ctx context.Context, k string, v []byte) (uint64, error)
 	return 1, nil
 }
 
+func (s *fakeStore) Update(ctx context.Context, k string, v []byte, revision uint64) (uint64, error) {
+	if err := s.call(ctx, "update", k); err != nil {
+		return 0, err
+	}
+	if revision != 1 {
+		return 0, store.ErrRevision
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if _, ok := s.m[k]; !ok {
+		return 0, store.ErrNotFound
+	}
+	s.m[k] = append([]byte(nil), v...)
+	return 1, nil
+}
+
+func (s *fakeStore) Delete(ctx context.Context, k string, revision uint64) error {
+	if err := s.call(ctx, "delete", k); err != nil {
+		return err
+	}
+	if revision != 1 {
+		return store.ErrRevision
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if _, ok := s.m[k]; !ok {
+		return store.ErrNotFound
+	}
+	delete(s.m, k)
+	return nil
+}
+
 func (s *fakeStore) set(k, v string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -339,6 +371,7 @@ type env struct {
 	data    *fakeStore
 	bus     *fakeBus
 	yt      *fakeYT
+	outbox  *fakeOutbox
 	logs    *logBuf
 	rn      *Runner
 }
@@ -347,8 +380,10 @@ func newEnv(t *testing.T, set *procedure.Set) *env {
 	t.Helper()
 	r := &recorder{}
 	e := &env{t: t, set: set, r: r, records: newFakeStore("records", r), data: newFakeStore("data", r),
-		bus: &fakeBus{r: r}, yt: &fakeYT{r: r, id: "SRE-1", err: map[string]error{}}, logs: &logBuf{}}
-	e.rn = New(set, Deps{Records: e.records, Data: e.data, Bus: e.bus, YouTrack: e.yt, Logger: newLogger(e.logs)})
+		bus: &fakeBus{r: r}, yt: &fakeYT{r: r, id: "SRE-1", err: map[string]error{}}, logs: &logBuf{}, outbox: newFakeOutbox()}
+	e.outbox.r = r
+	e.rn = New(set, Deps{Records: e.records, Data: e.data, Bus: e.bus, YouTrack: e.yt, Logger: newLogger(e.logs), Outbox: e.outbox,
+		Now: func() time.Time { return time.Date(2026, 11, 22, 10, 0, 0, 0, time.UTC) }})
 	return e
 }
 

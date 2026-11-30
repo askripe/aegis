@@ -32,6 +32,7 @@ func TestEnsureStores(t *testing.T) {
 			"AEGIS":            {[]string{"aegis.>"}, 0},
 			"KV_aegis":         {nil, 0},
 			"KV_aegis_records": {nil, 168 * time.Hour},
+			"KV_aegis_outbox":  {nil, 168 * time.Hour},
 		}
 		before := map[string]jetstream.StreamInfo{}
 		for name, w := range want {
@@ -48,11 +49,11 @@ func TestEnsureStores(t *testing.T) {
 			before[name] = info
 		}
 		ready := lb.find("store ready")
-		if len(ready) != 3 {
-			t.Fatalf("%d store ready lines, want 3:\n%s", len(ready), lb)
+		if len(ready) != 4 {
+			t.Fatalf("%d store ready lines, want 4:\n%s", len(ready), lb)
 		}
 		wantKeys(t, ready, "store", "kind", "created")
-		for i, w := range [][2]string{{"AEGIS", "stream"}, {"aegis", "bucket"}, {"aegis_records", "bucket"}} {
+		for i, w := range [][2]string{{"AEGIS", "stream"}, {"aegis", "bucket"}, {"aegis_records", "bucket"}, {"aegis_outbox", "bucket"}} {
 			if ready[i].String("store") != w[0] || ready[i].String("kind") != w[1] || ready[i].String("created") != "true" {
 				t.Errorf("store ready line %d = %v, want store %s kind %s created true", i, ready[i].Fields, w[0], w[1])
 			}
@@ -76,8 +77,8 @@ func TestEnsureStores(t *testing.T) {
 				t.Errorf("second Open: %v, want created false", l.Fields)
 			}
 		}
-		if n := len(lb2.find("store ready")); n != 3 {
-			t.Errorf("second Open wrote %d store ready lines, want 3", n)
+		if n := len(lb2.find("store ready")); n != 4 {
+			t.Errorf("second Open wrote %d store ready lines, want 4", n)
 		}
 		if d := lb2.find("store property differs"); len(d) != 0 {
 			t.Errorf("second Open wrote %d store property differs lines", len(d))
@@ -97,6 +98,9 @@ func TestEnsureStores(t *testing.T) {
 		{"records_ttl", func(t *testing.T, js jetstream.JetStream) {
 			createKV(t, js, jetstream.KeyValueConfig{Bucket: "aegis_records", TTL: time.Hour, Storage: jetstream.FileStorage})
 		}, "aegis_records", "ttl"},
+		{"outbox_ttl", func(t *testing.T, js jetstream.JetStream) {
+			createKV(t, js, jetstream.KeyValueConfig{Bucket: "aegis_outbox", TTL: time.Hour, Storage: jetstream.FileStorage})
+		}, "aegis_outbox", "ttl"},
 		{"stream_subjects", func(t *testing.T, js jetstream.JetStream) {
 			createStream(t, js, jetstream.StreamConfig{Name: "AEGIS", Subjects: []string{"other.>"}, Storage: jetstream.FileStorage})
 		}, "AEGIS", "subjects"},

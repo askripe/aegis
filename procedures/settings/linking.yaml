@@ -1,0 +1,2 @@
+# Membership compaction stays disabled throughout v1 coexistence and rollback.
+compact_membership: false

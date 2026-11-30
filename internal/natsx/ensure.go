@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/askripe/aegis/internal/store"
 	"github.com/nats-io/nats.go/jetstream"
 )
 
@@ -23,7 +24,7 @@ const (
 	wantHistory = 1
 )
 
-// ensure creates the stream and both buckets when absent. An
+// ensure creates the stream and the legacy buckets when absent. An
 // existing store that differs in storage, subjects (stream) or TTL (buckets)
 // stops the start with an error naming the store and the property; any other
 // listed property that differs is one WARN line "store property differs" and the
@@ -31,6 +32,9 @@ const (
 // See openspec/specs/storage/design.md, "Store separation".
 // See openspec/specs/storage/spec.md, IF-14.
 func (c *Conn) ensure(ctx context.Context, cfg Config) error {
+	if cfg.Role != RoleLegacy {
+		return c.ensureV2(ctx, cfg)
+	}
 	if err := c.ensureStream(ctx, cfg.Stream); err != nil {
 		return err
 	}
@@ -42,8 +46,17 @@ func (c *Conn) ensure(ctx context.Context, cfg Config) error {
 	if err != nil {
 		return err
 	}
-	c.data = &kvStore{bucket: cfg.KVBucket, kv: data}
-	c.records = &kvStore{bucket: cfg.RecordsBucket, kv: records}
+	outbox, err := c.ensureBucket(ctx, "aegis_outbox", ServiceTTL)
+	if err != nil {
+		return err
+	}
+	c.data = &kvStore{bucket: cfg.KVBucket, kv: data, clock: c.clock}
+	c.records = &kvStore{bucket: cfg.RecordsBucket, kv: records, deleteDisabled: true, clock: c.clock}
+	if c.stores != nil {
+		c.stores["data"] = c.data
+		c.stores["records"] = c.records
+		c.stores[store.KindOutbox] = &kvStore{bucket: "aegis_outbox", kv: outbox, clock: c.clock}
+	}
 	return nil
 }
 

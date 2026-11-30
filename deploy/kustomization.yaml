@@ -1,0 +1,10 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ingress.yaml
+  - host.yaml
+  - effectors.yaml
+  - query-effectors.yaml
+  - service.yaml
+  - monitoring.yaml
+  - dashboard-configmap.yaml

@@ -48,7 +48,7 @@ func TestStartOrder(t *testing.T) {
 			}
 			// The listener accepted its first connection: read the server state now.
 			fc := firstConn{failures: fails}
-			for _, name := range []string{"AEGIS", "KV_aegis", "KV_aegis_records"} {
+			for _, name := range []string{"AEGIS", "KV_aegis", "KV_aegis_records", "KV_aegis_outbox"} {
 				_, err := s.Stream(name)
 				fc.streams = append(fc.streams, err)
 			}
@@ -112,8 +112,8 @@ func TestStartOrder(t *testing.T) {
 			ready++
 		}
 	}
-	if ready != 3 {
-		t.Fatalf("%d store ready lines before listening, want 3", ready)
+	if ready != 4 {
+		t.Fatalf("%d store ready lines before listening, want 4", ready)
 	}
 }
 

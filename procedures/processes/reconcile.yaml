@@ -1,0 +1,1150 @@
+kind: process
+name: reconcile
+initial: scan_links
+start:
+  - subject: aegis.reconcile.run
+    key: >-
+      type(event.data) == map && has(event.data.run) &&
+      type(event.data.run) == string && event.data.run != ""
+      ? event.data.run : "__bad_run__"
+# The synthetic resolution publication of the repair path is declared here
+# (D-27): it authorizes publishing, never subscribing.
+publishes: [aegis.in.youtrack.state]
+targets:
+  - store.scan
+  - store.get
+  - objects.put
+  - youtrack.search_issues
+  - youtrack.get_issue
+  - youtrack.comment
+  - youtrack.set_state
+  - youtrack.link_issues
+settings:
+  file: reconcile.yaml
+  schema: reconcile.yaml
+max_slots: 16
+max_lifetime: 24h
+max_transitions: 1000
+states:
+  scan_links:
+    start: >-
+      !(type(event.data) == map && has(event.data.run) && type(event.data.run) == string &&
+        has(event.data.scope) && type(event.data.scope) == string && event.data.scope != "" &&
+        has(event.data.by) && type(event.data.by) == string && event.data.by != "" && has(event.data.trigger))
+      ? {"decline":"bad_payload"}
+      : has(event.data.mode) && event.data.mode != "report" && event.data.mode != "force"
+      ? {"decline":"bad_mode"}
+      : (has(event.data.mode) ? event.data.mode : "report") == "force" &&
+        !(has(event.data.close_state) && type(event.data.close_state) == string && event.data.close_state != "" &&
+          has(event.data.relink_state) && type(event.data.relink_state) == string && event.data.relink_state != "" &&
+          has(event.data.relink_link_type) && type(event.data.relink_link_type) == string && event.data.relink_link_type != "")
+      ? {"decline":"force_values_required"}
+      : {"state":"scan_links", "data":{
+           "run":event.data.run, "scope":event.data.scope,
+           "mode":has(event.data.mode) ? event.data.mode : "report",
+           "close_state":(has(event.data.mode) ? event.data.mode : "report") == "force" ? event.data.close_state : null,
+           "relink_state":(has(event.data.mode) ? event.data.mode : "report") == "force" ? event.data.relink_state : null,
+           "relink_link_type":(has(event.data.mode) ? event.data.mode : "report") == "force" ? event.data.relink_link_type : null,
+           "by":event.data.by, "trigger":event.data.trigger,
+           "reply_to":has(event.data.reply_to) ? event.data.reply_to : null,
+           "started_at":event.at, "started_ms":epoch_ms(event.at),
+           "partial":false, "cursor":null, "yt_calls":0,
+           "yt_limit":settings.max_yt_calls -
+             (has(event.data.reply_to) ? 1 : 0) - (settings.report.issue != "" ? 1 : 0),
+           "links":[], "indexes":[], "sent_pages":[], "commands":[],
+           "create_states":[], "issues":[], "create_queue":[], "issue_queue":[],
+           "page_retry":false, "work":1, "sink_failure":null, "stopped":null, "done_scanned":false},
+         "calls":[{"slot":"links", "target":"store.scan",
+           "args":{"bucket_alias":"data", "prefix":"link.", "cursor":null, "limit":500},
+           "timeout":duration("5m")}],
+         "outcome":"reconcile started", "note":event.data.run}
+    result: >-
+      result.status != "ok"
+      ? (result.status == "expired" && !data.page_retry && data.work < 400 &&
+         event.at - ts_ms(int(data.started_ms)) < duration(settings.max_run)
+        ? {"state":"scan_links",
+           "data":data.transformMap(k, v, k == "page_retry" ? true : k == "work" ? int(v) + 1 : v),
+           "calls":[{"slot":"links", "target":"store.scan",
+             "args":{"bucket_alias":"data", "prefix":"link.", "cursor":data.cursor, "limit":500},
+             "timeout":duration("5m")}], "note":"retry_expired_page"}
+        : {"state":"finish_facts", "data":data.transformMap(k, v, k == "partial" ? true :
+             k == "stopped" ? {"at":state, "reason":result.status == "expired" && !data.page_retry &&
+               (data.work >= 400 || event.at - ts_ms(int(data.started_ms)) >= duration(settings.max_run))
+               ? (event.at - ts_ms(int(data.started_ms)) >= duration(settings.max_run) ? "max_run" : "collection_budget")
+               : "read_failed"} : v),
+           "timers":[{"name":"finish_facts", "after":duration("1s")}], "note":"links_read_failed"})
+      : event.at - ts_ms(int(data.started_ms)) >= duration(settings.max_run) || data.work >= 400 ||
+        size(json_encode({"links":data.links, "indexes":data.indexes, "sent":data.sent_pages,
+          "commands":data.commands, "create_states":data.create_states, "issues":data.issues})) +
+        size(json_encode(result.output.items.map(v, {
+          "key":v.key, "hash":v.key.substring(5), "state":v.value.state,
+          "episode":has(v.value.episode) ? string(v.value.episode)
+            : has(v.value.data) && has(v.value.data.episode) ? string(v.value.data.episode) : "",
+          "ticket":has(v.value.ticket) && type(v.value.ticket) == string ? v.value.ticket
+            : has(v.value.data) && has(v.value.data.ticket) && type(v.value.data.ticket) == string
+              ? v.value.data.ticket : "",
+          "opened_ms":has(v.value.start_at) ? epoch_ms(timestamp(v.value.start_at))
+            : has(v.value.created_at) ? epoch_ms(timestamp(v.value.created_at)) : data.started_ms,
+          "group_op":has(v.value.data) && has(v.value.data.group_op) ? v.value.data.group_op : null,
+          "group_ms":has(v.value.data) && has(v.value.data.group_op) && has(v.value.data.group_op.at)
+            ? (type(v.value.data.group_op.at) == int || type(v.value.data.group_op.at) == double
+               ? int(v.value.data.group_op.at) : epoch_ms(timestamp(v.value.data.group_op.at)))
+            : data.started_ms}))) > 524288
+      ? {"state":"finish_facts", "data":data.transformMap(k, v, k == "partial" ? true :
+           k == "stopped" ? {"at":state, "reason":event.at - ts_ms(int(data.started_ms)) >= duration(settings.max_run)
+             ? "max_run" : "collection_budget"} : v),
+         "timers":[{"name":"finish_facts", "after":duration("1s")}], "note":"collection_budget"}
+      : {"state":result.output.next_cursor == null ? "scan_tickets" : "scan_links",
+         "data":data.transformMap(k, v,
+           k == "page_retry" ? false : k == "work" ? int(v) + 1 :
+           k == "cursor" ? result.output.next_cursor :
+           k == "links" ? data.links + result.output.items.map(item, {
+             "key":item.key, "hash":item.key.substring(5), "state":item.value.state,
+             "episode":has(item.value.episode) ? string(item.value.episode)
+               : has(item.value.data) && has(item.value.data.episode) ? string(item.value.data.episode) : "",
+             "ticket":has(item.value.ticket) && type(item.value.ticket) == string ? item.value.ticket
+               : has(item.value.data) && has(item.value.data.ticket) && type(item.value.data.ticket) == string
+                 ? item.value.data.ticket : "",
+             "opened_ms":has(item.value.start_at) ? epoch_ms(timestamp(item.value.start_at))
+               : has(item.value.created_at) ? epoch_ms(timestamp(item.value.created_at)) : data.started_ms,
+             "group_op":has(item.value.data) && has(item.value.data.group_op) ? item.value.data.group_op : null,
+             "group_ms":has(item.value.data) && has(item.value.data.group_op) && has(item.value.data.group_op.at)
+               ? (type(item.value.data.group_op.at) == int || type(item.value.data.group_op.at) == double
+                  ? int(item.value.data.group_op.at) : epoch_ms(timestamp(item.value.data.group_op.at)))
+               : data.started_ms}) : v),
+         "calls":result.output.next_cursor != null
+           ? [{"slot":"links", "target":"store.scan",
+               "args":{"bucket_alias":"data", "prefix":"link.", "cursor":result.output.next_cursor, "limit":500},
+               "timeout":duration("5m")}]
+           : [{"slot":"tickets", "target":"store.scan",
+               "args":{"bucket_alias":"data", "prefix":"ticket.", "cursor":null, "limit":500},
+               "timeout":duration("5m")}],
+         "note":"links_page"}
+  scan_tickets:
+    result: >-
+      result.status != "ok"
+      ? (result.status == "expired" && !data.page_retry && data.work < 400 &&
+         event.at - ts_ms(int(data.started_ms)) < duration(settings.max_run)
+        ? {"state":"scan_tickets",
+           "data":data.transformMap(k, v, k == "page_retry" ? true : k == "work" ? int(v) + 1 : v),
+           "calls":[{"slot":"tickets", "target":"store.scan",
+             "args":{"bucket_alias":"data", "prefix":"ticket.", "cursor":data.cursor, "limit":500},
+             "timeout":duration("5m")}], "note":"retry_expired_page"}
+        : {"state":"finish_facts", "data":data.transformMap(k, v, k == "partial" ? true :
+             k == "stopped" ? {"at":state, "reason":result.status == "expired" && !data.page_retry &&
+               (data.work >= 400 || event.at - ts_ms(int(data.started_ms)) >= duration(settings.max_run))
+               ? (event.at - ts_ms(int(data.started_ms)) >= duration(settings.max_run) ? "max_run" : "collection_budget")
+               : "read_failed"} : v),
+           "timers":[{"name":"finish_facts", "after":duration("1s")}], "note":"tickets_read_failed"})
+      : event.at - ts_ms(int(data.started_ms)) >= duration(settings.max_run) || data.work >= 400 ||
+        size(json_encode({"links":data.links, "indexes":data.indexes, "sent":data.sent_pages,
+          "commands":data.commands, "create_states":data.create_states, "issues":data.issues})) +
+        size(json_encode(result.output.items.map(v, {"key":v.key, "ticket":v.key.substring(7),
+          "links":has(v.value.links) ? v.value.links : [v.value.link]}))) > 524288
+      ? {"state":"finish_facts", "data":data.transformMap(k, v, k == "partial" ? true :
+           k == "stopped" ? {"at":state, "reason":event.at - ts_ms(int(data.started_ms)) >= duration(settings.max_run)
+             ? "max_run" : "collection_budget"} : v),
+         "timers":[{"name":"finish_facts", "after":duration("1s")}], "note":"collection_budget"}
+      : {"state":result.output.next_cursor == null ? "scan_sent" : "scan_tickets",
+         "data":data.transformMap(k, v,
+           k == "page_retry" ? false : k == "work" ? int(v) + 1 :
+           k == "cursor" ? result.output.next_cursor :
+           k == "indexes" ? data.indexes + result.output.items.map(item, {
+             "key":item.key, "ticket":item.key.substring(7),
+             "links":has(item.value.links) ? item.value.links : [item.value.link]}) : v),
+         "calls":result.output.next_cursor != null
+           ? [{"slot":"tickets", "target":"store.scan",
+               "args":{"bucket_alias":"data", "prefix":"ticket.", "cursor":result.output.next_cursor, "limit":500},
+               "timeout":duration("5m")}]
+           : [{"slot":"sent", "target":"store.scan",
+               "args":{"bucket_alias":"effects", "prefix":"sent.", "cursor":null, "limit":500},
+               "timeout":duration("5m")}],
+         "note":"tickets_page"}
+  scan_sent:
+    result: >-
+      result.status != "ok"
+      ? (result.status == "expired" && !data.page_retry && data.work < 400 &&
+         event.at - ts_ms(int(data.started_ms)) < duration(settings.max_run)
+        ? {"state":"scan_sent",
+           "data":data.transformMap(k, v, k == "page_retry" ? true : k == "work" ? int(v) + 1 : v),
+           "calls":[{"slot":"sent", "target":"store.scan",
+             "args":{"bucket_alias":"effects", "prefix":"sent.", "cursor":data.cursor, "limit":500},
+             "timeout":duration("5m")}], "note":"retry_expired_page"}
+        : {"state":"finish_facts", "data":data.transformMap(k, v, k == "partial" ? true :
+             k == "stopped" ? {"at":state, "reason":result.status == "expired" && !data.page_retry &&
+               (data.work >= 400 || event.at - ts_ms(int(data.started_ms)) >= duration(settings.max_run))
+               ? (event.at - ts_ms(int(data.started_ms)) >= duration(settings.max_run) ? "max_run" : "collection_budget")
+               : "read_failed"} : v),
+           "timers":[{"name":"finish_facts", "after":duration("1s")}], "note":"sent_read_failed"})
+      : event.at - ts_ms(int(data.started_ms)) >= duration(settings.max_run) || data.work >= 400 ||
+        size(json_encode({"links":data.links, "indexes":data.indexes, "sent":data.sent_pages,
+          "commands":data.commands, "create_states":data.create_states, "issues":data.issues})) +
+        size(json_encode(result.output.items.map(v, {
+          "cmd_id":v.key.substring(5), "target":v.value.target, "op":v.value.op,
+          "issue":has(v.value.issue) ? v.value.issue : "",
+          "sent_ms":has(v.value.sent_at)
+            ? (type(v.value.sent_at) == int || type(v.value.sent_at) == double
+               ? int(v.value.sent_at) : epoch_ms(timestamp(v.value.sent_at)))
+            : has(v.value.created_at)
+              ? (type(v.value.created_at) == int || type(v.value.created_at) == double
+                 ? int(v.value.created_at) : epoch_ms(timestamp(v.value.created_at)))
+              : epoch_ms(timestamp(v.value.at))}))) > 524288
+      ? {"state":"finish_facts", "data":data.transformMap(k, v, k == "partial" ? true :
+           k == "stopped" ? {"at":state, "reason":event.at - ts_ms(int(data.started_ms)) >= duration(settings.max_run)
+             ? "max_run" : "collection_budget"} : v),
+         "timers":[{"name":"finish_facts", "after":duration("1s")}], "note":"collection_budget"}
+      : {"state":result.output.next_cursor == null ? "scan_done" : "scan_sent",
+         "data":data.transformMap(k, v,
+           k == "page_retry" ? false : k == "work" ? int(v) + 1 :
+           k == "cursor" ? result.output.next_cursor :
+           k == "sent_pages" ? data.sent_pages + [result.output.items.map(item, {
+             "cmd_id":item.key.substring(5), "target":item.value.target, "op":item.value.op,
+             "issue":has(item.value.issue) ? item.value.issue : "",
+             "sent_ms":has(item.value.sent_at)
+               ? (type(item.value.sent_at) == int || type(item.value.sent_at) == double
+                  ? int(item.value.sent_at) : epoch_ms(timestamp(item.value.sent_at)))
+               : has(item.value.created_at)
+                 ? (type(item.value.created_at) == int || type(item.value.created_at) == double
+                    ? int(item.value.created_at) : epoch_ms(timestamp(item.value.created_at)))
+                 : epoch_ms(timestamp(item.value.at))}).transformMapEntry(i, s, {s.cmd_id:s})] : v),
+         "calls":result.output.next_cursor != null
+           ? [{"slot":"sent", "target":"store.scan",
+               "args":{"bucket_alias":"effects", "prefix":"sent.", "cursor":result.output.next_cursor, "limit":500},
+               "timeout":duration("5m")}]
+           : [{"slot":"done", "target":"store.scan",
+               "args":{"bucket_alias":"effects", "prefix":"done.", "cursor":null, "limit":500},
+               "timeout":duration("5m")}],
+         "note":"sent_page"}
+    timer: &finish_after_scan >-
+      {"state":"finish_facts", "data":data.transformMap(k, v, k == "partial" ? true :
+         k == "stopped" ? {"at":state, "reason":"max_run"} : v),
+       "timers":[{"name":"finish_facts", "after":duration("1s")}], "note":"max_run"}
+  scan_done:
+    result: >-
+      result.status != "ok"
+      ? (result.status == "expired" && !data.page_retry && data.work < 400 &&
+         event.at - ts_ms(int(data.started_ms)) < duration(settings.max_run)
+        ? {"state":"scan_done",
+           "data":data.transformMap(k, v, k == "page_retry" ? true : k == "work" ? int(v) + 1 : v),
+           "calls":[{"slot":"done", "target":"store.scan",
+             "args":{"bucket_alias":"effects", "prefix":"done.", "cursor":data.cursor, "limit":500},
+             "timeout":duration("5m")}], "note":"retry_expired_page"}
+        : {"state":"finish_facts", "data":data.transformMap(k, v, k == "partial" ? true :
+             k == "stopped" ? {"at":state, "reason":result.status == "expired" && !data.page_retry &&
+               (data.work >= 400 || event.at - ts_ms(int(data.started_ms)) >= duration(settings.max_run))
+               ? (event.at - ts_ms(int(data.started_ms)) >= duration(settings.max_run) ? "max_run" : "collection_budget")
+               : "read_failed"} : v),
+           "timers":[{"name":"finish_facts", "after":duration("1s")}], "note":"done_read_failed"})
+      : event.at - ts_ms(int(data.started_ms)) >= duration(settings.max_run) || data.work >= 400
+      ? {"state":"finish_facts", "data":data.transformMap(k, v, k == "partial" ? true :
+           k == "stopped" ? {"at":state, "reason":event.at - ts_ms(int(data.started_ms)) >= duration(settings.max_run)
+             ? "max_run" : "collection_budget"} : v),
+         "timers":[{"name":"finish_facts", "after":duration("1s")}], "note":"collection_budget"}
+      : {"state":result.output.next_cursor == null ? "scan_commands" : "scan_done",
+         "data":data.transformMap(k, v,
+           k == "page_retry" ? false : k == "work" ? int(v) + 1 :
+           k == "cursor" ? result.output.next_cursor :
+           k == "done_scanned" ? result.output.next_cursor == null :
+           k == "sent_pages" ? data.sent_pages.map(page, page.transformMap(cmd, sent,
+             !(cmd in result.output.items.transformMapEntry(i, done, {done.key.substring(5):true})), sent)) : v),
+         "calls":result.output.next_cursor != null
+           ? [{"slot":"done", "target":"store.scan",
+               "args":{"bucket_alias":"effects", "prefix":"done.", "cursor":result.output.next_cursor, "limit":500},
+               "timeout":duration("5m")}]
+           : [{"slot":"commands", "target":"store.scan",
+               "args":{"bucket_alias":"proc", "prefix":"proc.command.", "cursor":null, "limit":500},
+               "timeout":duration("5m")}],
+         "note":"done_page"}
+    timer: *finish_after_scan
+  scan_commands:
+    result: >-
+      result.status != "ok"
+      ? (result.status == "expired" && !data.page_retry && data.work < 400 &&
+         event.at - ts_ms(int(data.started_ms)) < duration(settings.max_run)
+        ? {"state":"scan_commands",
+           "data":data.transformMap(k, v, k == "page_retry" ? true : k == "work" ? int(v) + 1 : v),
+           "calls":[{"slot":"commands", "target":"store.scan",
+             "args":{"bucket_alias":"proc", "prefix":"proc.command.", "cursor":data.cursor, "limit":500},
+             "timeout":duration("5m")}], "note":"retry_expired_page"}
+        : {"state":"finish_facts", "data":data.transformMap(k, v, k == "partial" ? true :
+             k == "stopped" ? {"at":state, "reason":result.status == "expired" && !data.page_retry &&
+               (data.work >= 400 || event.at - ts_ms(int(data.started_ms)) >= duration(settings.max_run))
+               ? (event.at - ts_ms(int(data.started_ms)) >= duration(settings.max_run) ? "max_run" : "collection_budget")
+               : "read_failed"} : v),
+           "timers":[{"name":"finish_facts", "after":duration("1s")}], "note":"commands_read_failed"})
+      : event.at - ts_ms(int(data.started_ms)) >= duration(settings.max_run) || data.work >= 400 ||
+        size(json_encode({"links":data.links, "indexes":data.indexes, "sent":data.sent_pages,
+          "commands":data.commands, "create_states":data.create_states, "issues":data.issues})) +
+        size(json_encode(result.output.items.filter(v,
+          has(v.value.result) && has(v.value.result.output) &&
+          v.value.result.output.outcome == "compensation_failed" &&
+          has(v.value.result.output.not_undone) && size(v.value.result.output.not_undone) > 0).map(v, {
+            "key":v.key, "ticket":has(v.value.data) && has(v.value.data.ticket) ? v.value.data.ticket : "",
+            "not_undone":v.value.result.output.not_undone}))) +
+        (result.output.next_cursor == null
+          ? size(json_encode(data.links.filter(l, l.state == "open" && l.ticket == ""))) : 0) > 524288
+      ? {"state":"finish_facts", "data":data.transformMap(k, v, k == "partial" ? true :
+           k == "stopped" ? {"at":state, "reason":event.at - ts_ms(int(data.started_ms)) >= duration(settings.max_run)
+             ? "max_run" : "collection_budget"} : v),
+         "timers":[{"name":"finish_facts", "after":duration("1s")}], "note":"collection_budget"}
+      : {"state":result.output.next_cursor != null ? "scan_commands"
+           : data.links.exists(l, l.state == "open" && l.ticket == "") ? "ticket_process"
+           : data.yt_calls < data.yt_limit ? "search" : "finish_facts",
+         "data":data.transformMap(k, v,
+           k == "page_retry" ? false : k == "work" ? int(v) + 1 :
+           k == "partial" ? data.partial ||
+             (result.output.next_cursor == null && !data.links.exists(l, l.state == "open" && l.ticket == "") &&
+              data.yt_calls >= data.yt_limit) :
+           k == "stopped" ? (result.output.next_cursor == null && !data.links.exists(l, l.state == "open" && l.ticket == "") &&
+              data.yt_calls >= data.yt_limit ? {"at":state, "reason":"yt_limit"} : v) :
+           k == "cursor" ? result.output.next_cursor :
+           k == "yt_calls" ? int(data.yt_calls) +
+             (result.output.next_cursor == null && !data.links.exists(l, l.state == "open" && l.ticket == "") &&
+              data.yt_calls < data.yt_limit ? 1 : 0) :
+           k == "commands" ? data.commands + result.output.items.filter(item,
+             has(item.value.result) && has(item.value.result.output) &&
+             item.value.result.output.outcome == "compensation_failed" &&
+             has(item.value.result.output.not_undone) && size(item.value.result.output.not_undone) > 0).map(item, {
+               "key":item.key,
+               "ticket":has(item.value.data) && has(item.value.data.ticket) ? item.value.data.ticket : "",
+               "not_undone":item.value.result.output.not_undone}) :
+           k == "create_queue" ? (result.output.next_cursor == null
+             ? data.links.filter(l, l.state == "open" && l.ticket == "") : []) : v),
+         "calls":result.output.next_cursor != null
+           ? [{"slot":"commands", "target":"store.scan",
+               "args":{"bucket_alias":"proc", "prefix":"proc.command.", "cursor":result.output.next_cursor, "limit":500},
+               "timeout":duration("5m")}]
+           : data.links.exists(l, l.state == "open" && l.ticket == "")
+           ? [{"slot":"ticket_process", "target":"store.get",
+               "args":{"bucket_alias":"data", "key":"tkr." +
+                 data.links.filter(l, l.state == "open" && l.ticket == "")[0].hash + "." +
+                 data.links.filter(l, l.state == "open" && l.ticket == "")[0].episode},
+               "timeout":duration("5m")}]
+           : data.yt_calls < data.yt_limit
+           ? [{"slot":"search", "target":"youtrack.search_issues",
+               "args":{"filter":{"own_only":true,
+                 "updated_since":string(timestamp(data.started_at) - duration(settings.lookback)).substring(0, 10)}, "limit":500},
+               "timeout":duration("5m")}] : [],
+         "timers":result.output.next_cursor == null &&
+           (data.yt_calls >= data.yt_limit) && !data.links.exists(l, l.state == "open" && l.ticket == "")
+           ? [{"name":"finish_facts", "after":duration("1s")}] : [],
+         "note":"commands_page"}
+    timer: *finish_after_scan
+  ticket_process:
+    result: >-
+      result.status != "ok"
+      ? (result.status == "expired" && !data.page_retry && data.work < 400 &&
+         event.at - ts_ms(int(data.started_ms)) < duration(settings.max_run)
+        ? {"state":"ticket_process",
+           "data":data.transformMap(k, v, k == "page_retry" ? true : k == "work" ? int(v) + 1 : v),
+           "calls":[{"slot":"ticket_process", "target":"store.get",
+             "args":{"bucket_alias":"data", "key":"tkr." + data.create_queue[0].hash + "." + data.create_queue[0].episode},
+             "timeout":duration("5m")}], "note":"retry_expired_page"}
+        : {"state":"finish_facts", "data":data.transformMap(k, v, k == "partial" ? true :
+             k == "stopped" ? {"at":state, "reason":result.status == "expired" && !data.page_retry &&
+               (data.work >= 400 || event.at - ts_ms(int(data.started_ms)) >= duration(settings.max_run))
+               ? (event.at - ts_ms(int(data.started_ms)) >= duration(settings.max_run) ? "max_run" : "collection_budget")
+               : "read_failed"} : v),
+           "timers":[{"name":"finish_facts", "after":duration("1s")}], "note":"ticket_process_read_failed"})
+      : event.at - ts_ms(int(data.started_ms)) >= duration(settings.max_run) || data.work >= 400 ||
+        size(json_encode({"links":data.links, "indexes":data.indexes, "sent":data.sent_pages,
+          "commands":data.commands, "create_states":data.create_states, "issues":data.issues,
+          "create_queue":data.create_queue, "issue_queue":data.issue_queue})) > 524288
+      ? {"state":"finish_facts", "data":data.transformMap(k, v, k == "partial" ? true :
+           k == "stopped" ? {"at":state, "reason":event.at - ts_ms(int(data.started_ms)) >= duration(settings.max_run)
+             ? "max_run" : "collection_budget"} : v),
+         "timers":[{"name":"finish_facts", "after":duration("1s")}], "note":"collection_budget"}
+      : {"state":size(data.create_queue) > 1 ? "ticket_process"
+           : data.yt_calls < data.yt_limit ? "search" : "finish_facts",
+         "data":data.transformMap(k, v,
+           k == "page_retry" ? false : k == "work" ? int(v) + 1 :
+           k == "partial" ? data.partial || (size(data.create_queue) <= 1 && data.yt_calls >= data.yt_limit) :
+           k == "stopped" ? (size(data.create_queue) <= 1 && data.yt_calls >= data.yt_limit
+             ? {"at":state, "reason":"yt_limit"} : v) :
+           k == "cursor" ? null :
+           k == "yt_calls" ? int(data.yt_calls) + (size(data.create_queue) <= 1 && data.yt_calls < data.yt_limit ? 1 : 0) :
+           k == "create_queue" ? (size(data.create_queue) > 1 ? data.create_queue.slice(1, size(data.create_queue)) : []) :
+           k == "create_states" ? data.create_states + [{
+             "link":data.create_queue[0].key,
+             "create_state":result.output.outcome == "absent" ? "none"
+               : has(result.output.value.class) && result.output.value.class == "transition_error" ? "failed"
+               : result.output.value.state == "failed" ? "failed"
+               : result.output.value.state == "creating" ? "creating" : "none",
+             "fail_reason":result.output.outcome == "found" && has(result.output.value.class) &&
+               result.output.value.class == "transition_error" ? "transition_error"
+               : result.output.outcome == "found" && has(result.output.value.data) &&
+               has(result.output.value.data.fail_reason) ? result.output.value.data.fail_reason
+               : result.output.outcome == "found" && has(result.output.value.class)
+                 ? result.output.value.class : ""}] : v),
+         "calls":size(data.create_queue) > 1
+           ? [{"slot":"ticket_process", "target":"store.get",
+               "args":{"bucket_alias":"data", "key":"tkr." + data.create_queue[1].hash + "." + data.create_queue[1].episode},
+               "timeout":duration("5m")}]
+           : data.yt_calls < data.yt_limit
+           ? [{"slot":"search", "target":"youtrack.search_issues",
+               "args":{"filter":{"own_only":true,
+                 "updated_since":string(timestamp(data.started_at) - duration(settings.lookback)).substring(0, 10)}, "limit":500},
+               "timeout":duration("5m")}] : [],
+         "timers":size(data.create_queue) <= 1 && data.yt_calls >= data.yt_limit
+           ? [{"name":"finish_facts", "after":duration("1s")}] : [],
+         "note":"ticket_process"}
+  search:
+    result: >-
+      result.status != "ok"
+      ? (result.status == "expired" && result.caller.gen < 2 && data.yt_calls < data.yt_limit && data.work < 400 &&
+         event.at - ts_ms(int(data.started_ms)) < duration(settings.max_run)
+        ? {"state":"search", "data":data.transformMap(k, v,
+             k == "yt_calls" ? int(v) + 1 : k == "work" ? int(v) + 1 : v),
+           "calls":[{"slot":"search", "target":"youtrack.search_issues",
+             "args":{"filter":{"own_only":true,
+               "updated_since":string(timestamp(data.started_at) - duration(settings.lookback)).substring(0, 10)}, "limit":500},
+             "timeout":duration("5m")}], "note":"retry_expired_page"}
+        : {"state":"finish_facts", "data":data.transformMap(k, v, k == "partial" ? true :
+             k == "stopped" ? {"at":state, "reason":result.status == "expired" && result.caller.gen < 2 &&
+               (data.work >= 400 || event.at - ts_ms(int(data.started_ms)) >= duration(settings.max_run))
+               ? (event.at - ts_ms(int(data.started_ms)) >= duration(settings.max_run) ? "max_run" : "collection_budget")
+               : result.status == "expired" && result.caller.gen < 2 && data.yt_calls >= data.yt_limit
+               ? "yt_limit" : "read_failed"} : v),
+           "timers":[{"name":"finish_facts", "after":duration("1s")}], "note":"search_failed"})
+      : event.at - ts_ms(int(data.started_ms)) >= duration(settings.max_run) || data.work >= 400 ||
+        size(json_encode({"links":data.links, "indexes":data.indexes, "sent":data.sent_pages,
+          "commands":data.commands, "create_states":data.create_states, "issues":data.issues,
+          "create_queue":data.create_queue,
+          "issue_queue":data.links.filter(l, l.ticket != "" &&
+            (data.scope == "all" || l.ticket == data.scope)).map(l, l.ticket) +
+            data.indexes.filter(x, data.scope == "all" || x.ticket == data.scope).map(x, x.ticket)})) +
+        size(json_encode((has(result.output.items) && type(result.output.items) == list ? result.output.items : []).map(v, {
+          "issue":v.issue, "resolved":v.resolved, "state":has(v.state) ? v.state : "",
+          "marker":v.marker, "own":v.own, "outcome":"found"}))) > 524288
+      ? {"state":"finish_facts", "data":data.transformMap(k, v, k == "partial" ? true :
+           k == "stopped" ? {"at":state, "reason":event.at - ts_ms(int(data.started_ms)) >= duration(settings.max_run)
+             ? "max_run" : "collection_budget"} : v),
+         "timers":[{"name":"finish_facts", "after":duration("1s")}], "note":"collection_budget"}
+      : {"state":size(data.links.filter(l, l.ticket != "" &&
+               (data.scope == "all" || l.ticket == data.scope)).map(l, l.ticket) +
+             data.indexes.filter(x, data.scope == "all" || x.ticket == data.scope).map(x, x.ticket)) > 0 &&
+             data.yt_calls < data.yt_limit ? "issues" : "finish_facts",
+         "data":data.transformMap(k, v,
+           k == "page_retry" ? false : k == "work" ? int(v) + 1 :
+           k == "partial" ? data.partial || (has(result.output.truncated) && result.output.truncated) ||
+             (size(data.links.filter(l, l.ticket != "" &&
+               (data.scope == "all" || l.ticket == data.scope)).map(l, l.ticket) +
+               data.indexes.filter(x, data.scope == "all" || x.ticket == data.scope).map(x, x.ticket)) > 0 &&
+               data.yt_calls >= data.yt_limit) :
+           k == "stopped" ? (size(data.links.filter(l, l.ticket != "" &&
+               (data.scope == "all" || l.ticket == data.scope)).map(l, l.ticket) +
+               data.indexes.filter(x, data.scope == "all" || x.ticket == data.scope).map(x, x.ticket)) > 0 &&
+               data.yt_calls >= data.yt_limit ? {"at":state, "reason":"yt_limit"} : v) :
+           k == "cursor" ? null :
+           k == "yt_calls" ? int(data.yt_calls) +
+             (size(data.links.filter(l, l.ticket != "" &&
+               (data.scope == "all" || l.ticket == data.scope)).map(l, l.ticket) +
+               data.indexes.filter(x, data.scope == "all" || x.ticket == data.scope).map(x, x.ticket)) > 0 &&
+               data.yt_calls < data.yt_limit ? 1 : 0) :
+           k == "issues" ? data.issues + (has(result.output.items) && type(result.output.items) == list ? result.output.items : []).map(item, {
+             "issue":item.issue, "resolved":item.resolved, "state":has(item.state) ? item.state : "",
+             "marker":item.marker, "own":item.own, "outcome":"found"}) :
+           k == "issue_queue" ? data.links.filter(l, l.ticket != "" &&
+             (data.scope == "all" || l.ticket == data.scope)).map(l, l.ticket) +
+             data.indexes.filter(x, data.scope == "all" || x.ticket == data.scope).map(x, x.ticket) : v),
+         "calls":size(data.links.filter(l, l.ticket != "" &&
+               (data.scope == "all" || l.ticket == data.scope)).map(l, l.ticket) +
+             data.indexes.filter(x, data.scope == "all" || x.ticket == data.scope).map(x, x.ticket)) > 0 &&
+             data.yt_calls < data.yt_limit
+           ? [{"slot":"issues", "target":"youtrack.get_issue",
+               "args":{"issue":(data.links.filter(l, l.ticket != "" &&
+                 (data.scope == "all" || l.ticket == data.scope)).map(l, l.ticket) +
+                 data.indexes.filter(x, data.scope == "all" || x.ticket == data.scope).map(x, x.ticket))[0]},
+               "timeout":duration("5m")}] : [],
+         "timers":size(data.links.filter(l, l.ticket != "" &&
+               (data.scope == "all" || l.ticket == data.scope)).map(l, l.ticket) +
+             data.indexes.filter(x, data.scope == "all" || x.ticket == data.scope).map(x, x.ticket)) == 0 ||
+             data.yt_calls >= data.yt_limit
+           ? [{"name":"finish_facts", "after":duration("1s")}] : [],
+         "note":"search_page"}
+  issues:
+    result: >-
+      result.status != "ok"
+      ? (result.status == "expired" && !data.page_retry && data.yt_calls < data.yt_limit && data.work < 400 &&
+         event.at - ts_ms(int(data.started_ms)) < duration(settings.max_run)
+        ? {"state":"issues", "data":data.transformMap(k, v,
+             k == "page_retry" ? true : k == "yt_calls" ? int(v) + 1 : k == "work" ? int(v) + 1 : v),
+           "calls":[{"slot":"issues", "target":"youtrack.get_issue",
+             "args":{"issue":data.issue_queue[0]}, "timeout":duration("5m")}],
+           "note":"retry_expired_page"}
+        : {"state":"finish_facts", "data":data.transformMap(k, v, k == "partial" ? true :
+             k == "stopped" ? {"at":state, "reason":result.status == "expired" && !data.page_retry &&
+               (data.work >= 400 || event.at - ts_ms(int(data.started_ms)) >= duration(settings.max_run))
+               ? (event.at - ts_ms(int(data.started_ms)) >= duration(settings.max_run) ? "max_run" : "collection_budget")
+               : result.status == "expired" && !data.page_retry && data.yt_calls >= data.yt_limit
+               ? "yt_limit" : "read_failed"} : v),
+           "timers":[{"name":"finish_facts", "after":duration("1s")}], "note":"get_issue_failed"})
+      : event.at - ts_ms(int(data.started_ms)) >= duration(settings.max_run) || data.work >= 400 ||
+        size(json_encode({"links":data.links, "indexes":data.indexes, "sent":data.sent_pages,
+          "commands":data.commands, "create_states":data.create_states, "issues":data.issues,
+          "create_queue":data.create_queue, "issue_queue":data.issue_queue})) > 524288
+      ? {"state":"finish_facts", "data":data.transformMap(k, v, k == "partial" ? true :
+           k == "stopped" ? {"at":state, "reason":event.at - ts_ms(int(data.started_ms)) >= duration(settings.max_run)
+             ? "max_run" : "collection_budget"} : v),
+         "timers":[{"name":"finish_facts", "after":duration("1s")}], "note":"collection_budget"}
+      : {"state":size(data.issue_queue.filter(x, x != data.issue_queue[0])) > 0 &&
+             data.yt_calls < data.yt_limit ? "issues" : "finish_facts",
+         "data":data.transformMap(k, v,
+           k == "page_retry" ? false : k == "work" ? int(v) + 1 :
+           k == "partial" ? data.partial || (size(data.issue_queue.filter(x, x != data.issue_queue[0])) > 0 &&
+             data.yt_calls >= data.yt_limit) :
+           k == "stopped" ? (size(data.issue_queue.filter(x, x != data.issue_queue[0])) > 0 &&
+             data.yt_calls >= data.yt_limit ? {"at":state, "reason":"yt_limit"} : v) :
+           k == "cursor" ? null :
+           k == "yt_calls" ? int(data.yt_calls) +
+             (size(data.issue_queue.filter(x, x != data.issue_queue[0])) > 0 && data.yt_calls < data.yt_limit ? 1 : 0) :
+           k == "issues" ? data.issues.filter(existing, existing.issue != data.issue_queue[0]) + [{
+             "issue":data.issue_queue[0], "resolved":has(result.output.resolved) ? result.output.resolved : null,
+             "state":has(result.output.state) ? result.output.state : "",
+             "marker":has(result.output.marker) ? result.output.marker : null,
+             "own":has(result.output.reporter_own) ? result.output.reporter_own : true,
+             "outcome":result.output.outcome}] :
+           k == "issue_queue" ? data.issue_queue.filter(x, x != data.issue_queue[0]) : v),
+         "calls":size(data.issue_queue.filter(x, x != data.issue_queue[0])) > 0 && data.yt_calls < data.yt_limit
+           ? [{"slot":"issues", "target":"youtrack.get_issue",
+               "args":{"issue":data.issue_queue.filter(x, x != data.issue_queue[0])[0]},
+               "timeout":duration("5m")}] : [],
+         "timers":size(data.issue_queue.filter(x, x != data.issue_queue[0])) == 0 || data.yt_calls >= data.yt_limit
+           ? [{"name":"finish_facts", "after":duration("1s")}] : [],
+         "note":"issue_page"}
+  finish_facts:
+    timer: >-
+      {"state":"finish_findings", "data":{
+         "run":data.run, "scope":data.scope, "mode":data.mode,
+         "close_state":has(data.close_state) ? data.close_state : null,
+         "relink_state":has(data.relink_state) ? data.relink_state : null,
+         "relink_link_type":has(data.relink_link_type) ? data.relink_link_type : null,
+         "by":data.by, "trigger":data.trigger, "reply_to":data.reply_to,
+         "started_at":data.started_at, "started_ms":data.started_ms,
+         "partial":data.partial, "yt_calls":data.yt_calls, "yt_limit":data.yt_limit,
+         "finished_at":event.at,
+         "link_map":data.links.transformMapEntry(i, l, {l.key:l}),
+         "index_map":data.indexes.transformMapEntry(i, x, {x.ticket:x}),
+         "create_map":data.create_states.transformMapEntry(i, c, {c.link:c}),
+         "issue_map":data.issues.transformMapEntry(i, issue, {issue.issue:issue}),
+         "sent":data.sent_pages.transformList(i, page, page.transformList(cmd, sent, sent)).flatten(),
+         "commands":data.commands, "sink_failure":null,
+         "stopped":has(data.stopped) ? data.stopped : null,
+         "done_scanned":has(data.done_scanned) ? data.done_scanned : false},
+       "timers":[{"name":"finish_findings", "after":duration("1s")}], "note":"facts_indexed"}
+  finish_findings:
+    timer: >-
+      {"state":"report_prepare", "data":{
+         "run":data.run, "scope":data.scope, "mode":data.mode,
+         "close_state":has(data.close_state) ? data.close_state : null,
+         "relink_state":has(data.relink_state) ? data.relink_state : null,
+         "relink_link_type":has(data.relink_link_type) ? data.relink_link_type : null,
+         "by":data.by, "trigger":data.trigger, "reply_to":data.reply_to,
+         "started_at":data.started_at, "started_ms":data.started_ms,
+         "partial":data.partial, "yt_calls":data.yt_calls, "yt_limit":data.yt_limit,
+         "finished_at":data.finished_at,
+         "stopped":has(data.stopped) ? data.stopped : null,
+         "all_findings":
+           data.sent.filter(s, has(data.done_scanned) && data.done_scanned &&
+             (data.scope == "all" || s.issue == data.scope) &&
+             timestamp(data.started_at) - ts_ms(int(s.sent_ms)) > duration(settings.grace)).map(s, {
+             "category":"sent_no_done", "cmd_id":s.cmd_id, "target":s.target,
+             "op":s.op, "issue":s.issue, "sent_ms":s.sent_ms}) +
+           data.link_map.transformList(k, l, l).filter(l, data.scope == "all" && l.state == "open" && l.ticket == "" &&
+             timestamp(data.started_at) - ts_ms(int(l.opened_ms)) > duration(settings.grace)).map(l, {
+             "category":"link_no_ticket", "link":l.key, "hash":l.hash, "episode":l.episode,
+             "create_state":l.key in data.create_map ? data.create_map[l.key].create_state : "none",
+             "fail_reason":l.key in data.create_map ? data.create_map[l.key].fail_reason : ""}) +
+           data.issue_map.transformList(k, i, i).filter(i, (data.scope == "all" || i.issue == data.scope) &&
+             i.outcome != "not_found" && i.own && i.marker != null &&
+             aegis_issue_token_parse(i.marker) != null &&
+             !("link." + aegis_issue_token_parse(i.marker).link_hash in data.link_map &&
+               data.link_map["link." + aegis_issue_token_parse(i.marker).link_hash].ticket == i.issue) &&
+             !(i.issue in data.index_map &&
+               "link." + aegis_issue_token_parse(i.marker).link_hash in data.index_map[i.issue].links)).map(i, {
+             "category":"marked_no_link", "issue":i.issue,
+             "hash":aegis_issue_token_parse(i.marker).link_hash,
+             "episode":string(aegis_issue_token_parse(i.marker).episode),
+             "link":"link." + aegis_issue_token_parse(i.marker).link_hash,
+             "marker":i.marker,
+             "link_state":"link." + aegis_issue_token_parse(i.marker).link_hash in data.link_map
+               ? data.link_map["link." + aegis_issue_token_parse(i.marker).link_hash].state : "missing",
+             "current_episode":"link." + aegis_issue_token_parse(i.marker).link_hash in data.link_map
+               ? data.link_map["link." + aegis_issue_token_parse(i.marker).link_hash].episode : "",
+             "current_ticket":"link." + aegis_issue_token_parse(i.marker).link_hash in data.link_map
+               ? data.link_map["link." + aegis_issue_token_parse(i.marker).link_hash].ticket : "",
+             "create_state":"link." + aegis_issue_token_parse(i.marker).link_hash in data.create_map
+               ? data.create_map["link." + aegis_issue_token_parse(i.marker).link_hash].create_state : "none",
+             "fail_reason":"link." + aegis_issue_token_parse(i.marker).link_hash in data.create_map
+               ? data.create_map["link." + aegis_issue_token_parse(i.marker).link_hash].fail_reason : ""}) +
+           data.link_map.transformList(k, l, l).filter(l, (data.scope == "all" || l.ticket == data.scope) &&
+             ((l.state == "open" && l.ticket in data.issue_map &&
+                data.issue_map[l.ticket].outcome != "not_found" && data.issue_map[l.ticket].resolved != null) ||
+              (l.state == "closed" && l.ticket in data.issue_map &&
+                data.issue_map[l.ticket].outcome != "not_found" && data.issue_map[l.ticket].resolved == null &&
+                data.issue_map[l.ticket].marker != null && aegis_issue_token_parse(data.issue_map[l.ticket].marker) != null &&
+                aegis_issue_token_parse(data.issue_map[l.ticket].marker).link_hash == l.hash &&
+                string(aegis_issue_token_parse(data.issue_map[l.ticket].marker).episode) == l.episode) ||
+              (l.group_op != null && timestamp(data.started_at) - ts_ms(int(l.group_ms)) > duration(settings.grace)))).map(l, {
+             "category":"state_mismatch", "link":l.key, "hash":l.hash, "issue":l.ticket,
+             "episode":l.episode, "link_state":l.state,
+             "mismatch":l.group_op != null && timestamp(data.started_at) - ts_ms(int(l.group_ms)) > duration(settings.grace)
+               ? "group_op" : l.state,
+             "group_op":l.group_op,
+             "resolved":l.ticket in data.issue_map && data.issue_map[l.ticket].resolved != null
+               ? data.issue_map[l.ticket].resolved : 0,
+             "partial_item":null}) +
+           data.commands.filter(c, (data.scope == "all" || c.ticket == data.scope) &&
+             size(c.not_undone) > 0).map(c, {
+             "category":"state_mismatch", "link":"", "hash":"", "issue":c.ticket,
+             "episode":"", "link_state":"", "mismatch":"partial_write",
+             "group_op":null, "resolved":0,
+             "partial_item":c.not_undone[0], "partial_items":c.not_undone}) +
+           data.index_map.transformList(k, x, x).filter(x, (data.scope == "all" || x.ticket == data.scope) &&
+             x.ticket in data.issue_map && data.issue_map[x.ticket].outcome != "not_found" &&
+             data.issue_map[x.ticket].resolved == null &&
+             !x.links.exists(key, key in data.link_map && data.link_map[key].ticket == x.ticket)).map(x, {
+             "category":"ticket_unbound", "issue":x.ticket, "index":x.key,
+             "listed_links":x.links,
+             "duplicate":size(x.links.filter(key, key in data.link_map &&
+                 data.link_map[key].ticket != "" && data.link_map[key].ticket != x.ticket)) > 0
+               ? data.link_map[x.links.filter(key, key in data.link_map &&
+                   data.link_map[key].ticket != "" && data.link_map[key].ticket != x.ticket)[0]].ticket
+               : ""})},
+       "timers":[{"name":"report_prepare", "after":duration("1s")}],
+       "note":"findings_computed"}
+  report_prepare:
+    timer: >-
+      {"state":"report_initial", "data":{
+         "run":data.run, "scope":data.scope, "stopped":(has(data.stopped) ? data.stopped : null), "mode":data.mode, "close_state":has(data.close_state) ? data.close_state : null, "relink_state":has(data.relink_state) ? data.relink_state : null, "relink_link_type":has(data.relink_link_type) ? data.relink_link_type : null, "by":data.by,
+         "trigger":data.trigger, "reply_to":data.reply_to,
+         "started_at":data.started_at, "started_ms":data.started_ms,
+         "finished_at":data.finished_at,
+         "partial":data.partial || size(data.all_findings) > settings.max_findings,
+         "yt_calls":data.yt_calls, "yt_limit":data.yt_limit,
+         "counts":{
+           "sent_no_done":size(data.all_findings.filter(f, f.category == "sent_no_done")),
+           "link_no_ticket":size(data.all_findings.filter(f, f.category == "link_no_ticket")),
+           "marked_no_link":size(data.all_findings.filter(f, f.category == "marked_no_link")),
+           "state_mismatch":size(data.all_findings.filter(f, f.category == "state_mismatch")),
+           "ticket_unbound":size(data.all_findings.filter(f, f.category == "ticket_unbound"))},
+         "findings":size(data.all_findings) > settings.max_findings
+           ? data.all_findings.slice(0, settings.max_findings) : data.all_findings,
+         "repairs":[], "repair_queue":[], "current_repair":null, "repaired":0,
+         "sink_failure":null, "pending_sinks":0, "sink_args":{}, "reply_args":{}},
+       "calls":[{"slot":"report", "target":"objects.put",
+         "args":{"name":"reconcile/" + data.run + ".json",
+           "content":{"run":data.run, "scope":data.scope, "mode":data.mode, "stopped":(has(data.stopped) ? data.stopped : null),
+             "started_at":string(data.started_at), "finished_at":string(data.finished_at),
+             "partial":data.partial || size(data.all_findings) > settings.max_findings,
+             "counts":{
+               "sent_no_done":size(data.all_findings.filter(f, f.category == "sent_no_done")),
+               "link_no_ticket":size(data.all_findings.filter(f, f.category == "link_no_ticket")),
+               "marked_no_link":size(data.all_findings.filter(f, f.category == "marked_no_link")),
+               "state_mismatch":size(data.all_findings.filter(f, f.category == "state_mismatch")),
+               "ticket_unbound":size(data.all_findings.filter(f, f.category == "ticket_unbound"))},
+             "findings":size(data.all_findings) > settings.max_findings
+               ? data.all_findings.slice(0, settings.max_findings) : data.all_findings,
+             "repairs":[]}},
+         "timeout":duration("5m")}], "note":"report_store"}
+  report_initial:
+    result: &initial_report_result >-
+      result.status != "ok"
+      ? ((result.status == "expired" || (has(result.error) &&
+           result.error.class in ["transient", "timeout", "expired"])) &&
+         event.at - ts_ms(int(data.started_ms)) < duration(settings.max_run)
+        ? {"state":"report_initial", "data":data,
+           "calls":[{"slot":"report", "target":"objects.put",
+             "args":{"name":"reconcile/" + data.run + ".json",
+               "content":{"run":data.run, "scope":data.scope, "mode":data.mode, "stopped":(has(data.stopped) ? data.stopped : null),
+                 "started_at":string(data.started_at), "finished_at":string(data.finished_at),
+                 "partial":data.partial, "counts":data.counts, "findings":data.findings, "repairs":[]}},
+             "timeout":duration("5m")}], "note":"retry_report_store"}
+        : [{"slot":"report", "class":has(result.error) ? result.error.class : result.status,
+            "code":has(result.error) ? result.error.code : "failed"}].map(fail,
+          ["Reconciliation " + data.run + ": sent_no_done=" + string(data.counts.sent_no_done) +
+             ", link_no_ticket=" + string(data.counts.link_no_ticket) +
+             ", marked_no_link=" + string(data.counts.marked_no_link) +
+             ", state_mismatch=" + string(data.counts.state_mismatch) +
+             ", ticket_unbound=" + string(data.counts.ticket_unbound) +
+             ((has(data.stopped) ? data.stopped : null) != null ? "; collection stopped at " + data.stopped.at + " (" + data.stopped.reason + ")" : "") + "; report reconcile/" + data.run + ".json was not stored."].map(text,
+          [{"subject":"aegis.reconcile.report",
+            "data":{"run":data.run, "scope":data.scope, "mode":data.mode, "stopped":(has(data.stopped) ? data.stopped : null),
+              "started_at":string(data.started_at), "finished_at":string(data.finished_at),
+              "partial":data.partial, "counts":data.counts, "findings":data.findings, "repairs":[]},
+            "msg_id":"rcn:" + data.run}].map(report,
+          (size(data.findings) > 0 || settings.report_empty || type(data.reply_to) == map) &&
+          (settings.report.issue != "" || type(data.reply_to) == map)
+          ? {"state":"sinks", "data":{
+               "run":data.run, "scope":data.scope, "stopped":(has(data.stopped) ? data.stopped : null), "mode":data.mode, "close_state":has(data.close_state) ? data.close_state : null, "relink_state":has(data.relink_state) ? data.relink_state : null, "relink_link_type":has(data.relink_link_type) ? data.relink_link_type : null, "by":data.by,
+               "trigger":data.trigger, "reply_to":data.reply_to,
+               "started_at":data.started_at, "started_ms":data.started_ms,
+               "finished_at":data.finished_at, "partial":true,
+               "yt_calls":data.yt_calls, "yt_limit":data.yt_limit,
+               "counts":data.counts, "findings":data.findings, "repairs":data.repairs,
+               "repair_queue":[], "current_repair":null, "repaired":0,
+               "sink_failure":fail, "pending_sinks":(settings.report.issue != "" ? 1 : 0) + (type(data.reply_to) == map ? 1 : 0),
+               "sink_args":settings.report.issue != ""
+                 ? {"issue":settings.report.issue, "text":text,
+                    "marker":aegis_marker("Comment", ["reconcile", hex16(data.run)]), "marker_kind":"Comment"} : {},
+               "reply_args":type(data.reply_to) == map
+                 ? {"issue":data.reply_to.issue, "text":text,
+                    "marker":aegis_marker("Comment", ["reconcile", hex16(data.run)]), "marker_kind":"Comment"} : {}},
+             "publish":[report],
+             "calls":(settings.report.issue != ""
+                 ? [{"slot":"sink", "target":"youtrack.comment",
+                     "args":{"issue":settings.report.issue, "text":text,
+                       "marker":aegis_marker("Comment", ["reconcile", hex16(data.run)]), "marker_kind":"Comment"},
+                     "timeout":duration("10m")}] : []) +
+               (type(data.reply_to) == map
+                 ? [{"slot":"reply", "target":"youtrack.comment",
+                     "args":{"issue":data.reply_to.issue, "text":text,
+                       "marker":aegis_marker("Comment", ["reconcile", hex16(data.run)]), "marker_kind":"Comment"},
+                     "timeout":duration("10m")}] : []),
+             "note":"report_not_stored"}
+          : {"state":"finished", "data":data.transformMap(k, v,
+               k == "partial" ? true : k == "sink_failure" ? fail : v),
+             "result":{"outcome":"complete", "stopped":(has(data.stopped) ? data.stopped : null), "counts":data.counts, "partial":true, "repaired":0,
+               "sink_failure":fail},
+             "publish":[report, {"subject":"aegis.sig.reconcile_gate",
+               "data":{"run":data.run, "finished_at":string(event.at), "counts":data.counts,
+                 "partial":true, "repaired":0, "sink_failure":fail},
+               "msg_id":"rcn-finished:" + data.run}],
+             "outcome":"reconcile finished", "note":"sink_failure"}
+          )[0])[0])[0])
+      : data.mode == "force"
+      ? {"state":"repair_wait", "data":data,
+         "publish":[{"subject":"aegis.reconcile.report",
+           "data":{"run":data.run, "scope":data.scope, "mode":data.mode, "stopped":(has(data.stopped) ? data.stopped : null),
+             "started_at":string(data.started_at), "finished_at":string(data.finished_at),
+             "partial":data.partial, "counts":data.counts, "findings":data.findings, "repairs":[]},
+           "msg_id":"rcn:" + data.run}],
+         "timers":[{"name":"repair_begin", "after":duration("1s")}],
+         "note":"report_published"}
+      : (size(data.findings) > 0 || settings.report_empty || type(data.reply_to) == map) &&
+        (settings.report.issue != "" || type(data.reply_to) == map)
+      ? {"state":"sinks", "data":{
+           "run":data.run, "scope":data.scope, "stopped":(has(data.stopped) ? data.stopped : null), "mode":data.mode, "close_state":has(data.close_state) ? data.close_state : null, "relink_state":has(data.relink_state) ? data.relink_state : null, "relink_link_type":has(data.relink_link_type) ? data.relink_link_type : null, "by":data.by,
+           "trigger":data.trigger, "reply_to":data.reply_to,
+           "started_at":data.started_at, "started_ms":data.started_ms,
+           "finished_at":data.finished_at, "partial":data.partial,
+           "yt_calls":data.yt_calls, "yt_limit":data.yt_limit,
+           "counts":data.counts, "findings":data.findings, "repairs":data.repairs,
+           "repair_queue":[], "current_repair":null, "repaired":0,
+           "sink_failure":null, "pending_sinks":(settings.report.issue != "" ? 1 : 0) + (type(data.reply_to) == map ? 1 : 0),
+           "sink_args":settings.report.issue != ""
+             ? {"issue":settings.report.issue,
+                "text":"Reconciliation " + data.run + ": sent_no_done=" + string(data.counts.sent_no_done) +
+                  ", link_no_ticket=" + string(data.counts.link_no_ticket) +
+                  ", marked_no_link=" + string(data.counts.marked_no_link) +
+                  ", state_mismatch=" + string(data.counts.state_mismatch) +
+                  ", ticket_unbound=" + string(data.counts.ticket_unbound) +
+                  ((has(data.stopped) ? data.stopped : null) != null ? "; collection stopped at " + data.stopped.at + " (" + data.stopped.reason + ")" : "") + "; report reconcile/" + data.run + ".json is kept for 7 d.",
+                "marker":aegis_marker("Comment", ["reconcile", hex16(data.run)]), "marker_kind":"Comment"}
+             : {},
+           "reply_args":type(data.reply_to) == map
+             ? {"issue":data.reply_to.issue,
+                "text":"Reconciliation " + data.run + ": sent_no_done=" + string(data.counts.sent_no_done) +
+                  ", link_no_ticket=" + string(data.counts.link_no_ticket) +
+                  ", marked_no_link=" + string(data.counts.marked_no_link) +
+                  ", state_mismatch=" + string(data.counts.state_mismatch) +
+                  ", ticket_unbound=" + string(data.counts.ticket_unbound) +
+                  ((has(data.stopped) ? data.stopped : null) != null ? "; collection stopped at " + data.stopped.at + " (" + data.stopped.reason + ")" : "") + "; report reconcile/" + data.run + ".json is kept for 7 d.",
+                "marker":aegis_marker("Comment", ["reconcile", hex16(data.run)]), "marker_kind":"Comment"}
+             : {}},
+         "publish":[{"subject":"aegis.reconcile.report",
+           "data":{"run":data.run, "scope":data.scope, "mode":data.mode, "stopped":(has(data.stopped) ? data.stopped : null),
+             "started_at":string(data.started_at), "finished_at":string(data.finished_at),
+             "partial":data.partial, "counts":data.counts, "findings":data.findings, "repairs":[]},
+           "msg_id":"rcn:" + data.run}],
+         "calls":(settings.report.issue != ""
+             ? [{"slot":"sink", "target":"youtrack.comment",
+                 "args":{"issue":settings.report.issue,
+                   "text":"Reconciliation " + data.run + ": sent_no_done=" + string(data.counts.sent_no_done) +
+                     ", link_no_ticket=" + string(data.counts.link_no_ticket) +
+                     ", marked_no_link=" + string(data.counts.marked_no_link) +
+                     ", state_mismatch=" + string(data.counts.state_mismatch) +
+                     ", ticket_unbound=" + string(data.counts.ticket_unbound) +
+                     ((has(data.stopped) ? data.stopped : null) != null ? "; collection stopped at " + data.stopped.at + " (" + data.stopped.reason + ")" : "") + "; report reconcile/" + data.run + ".json is kept for 7 d.",
+                   "marker":aegis_marker("Comment", ["reconcile", hex16(data.run)]), "marker_kind":"Comment"},
+                 "timeout":duration("10m")}] : []) +
+           (type(data.reply_to) == map
+             ? [{"slot":"reply", "target":"youtrack.comment",
+                 "args":{"issue":data.reply_to.issue,
+                   "text":"Reconciliation " + data.run + ": sent_no_done=" + string(data.counts.sent_no_done) +
+                     ", link_no_ticket=" + string(data.counts.link_no_ticket) +
+                     ", marked_no_link=" + string(data.counts.marked_no_link) +
+                     ", state_mismatch=" + string(data.counts.state_mismatch) +
+                     ", ticket_unbound=" + string(data.counts.ticket_unbound) +
+                     ((has(data.stopped) ? data.stopped : null) != null ? "; collection stopped at " + data.stopped.at + " (" + data.stopped.reason + ")" : "") + "; report reconcile/" + data.run + ".json is kept for 7 d.",
+                   "marker":aegis_marker("Comment", ["reconcile", hex16(data.run)]), "marker_kind":"Comment"},
+                 "timeout":duration("10m")}] : []),
+         "note":"report_published"}
+      : {"state":"finished", "data":data,
+         "result":{"outcome":"complete", "stopped":(has(data.stopped) ? data.stopped : null), "counts":data.counts, "partial":data.partial, "repaired":0},
+         "publish":[{"subject":"aegis.reconcile.report",
+           "data":{"run":data.run, "scope":data.scope, "mode":data.mode, "stopped":(has(data.stopped) ? data.stopped : null),
+             "started_at":string(data.started_at), "finished_at":string(data.finished_at),
+             "partial":data.partial, "counts":data.counts, "findings":data.findings, "repairs":[]},
+           "msg_id":"rcn:" + data.run},
+           {"subject":"aegis.sig.reconcile_gate",
+            "data":{"run":data.run, "finished_at":string(event.at),
+              "counts":data.counts, "partial":data.partial, "repaired":0},
+            "msg_id":"rcn-finished:" + data.run}],
+         "outcome":"reconcile finished", "note":"clean"}
+  repair_wait:
+    timer: >-
+      {"state":"repair_dispatch",
+       "data":{
+         "run":data.run, "scope":data.scope, "stopped":(has(data.stopped) ? data.stopped : null), "mode":data.mode, "close_state":has(data.close_state) ? data.close_state : null, "relink_state":has(data.relink_state) ? data.relink_state : null, "relink_link_type":has(data.relink_link_type) ? data.relink_link_type : null, "by":data.by,
+         "trigger":data.trigger, "reply_to":data.reply_to,
+         "started_at":data.started_at, "started_ms":data.started_ms,
+         "finished_at":event.at, "partial":data.partial || event.at - ts_ms(int(data.started_ms)) >= duration(settings.max_run),
+         "yt_calls":data.yt_calls, "yt_limit":data.yt_limit,
+         "counts":data.counts, "findings":data.findings,
+         "repairs":event.at - ts_ms(int(data.started_ms)) >= duration(settings.max_run)
+           ? data.findings.map(f, {"category":f.category, "action":"none", "result":"unrepaired", "reason":"max_run"})
+           : data.findings.filter(f, (f.category == "link_no_ticket" &&
+                 f.create_state == "none") ||
+               (f.category == "link_no_ticket" && f.create_state == "failed" && f.fail_reason == "transition_error") ||
+               (f.category == "marked_no_link" && f.link_state == "open" &&
+                 f.current_episode == f.episode && f.current_ticket == "" &&
+                 (f.create_state == "none" || (f.create_state == "failed" && f.fail_reason == "transition_error"))) ||
+               (f.category == "state_mismatch" && f.mismatch == "group_op" && f.resolved == 0)).map(f, {
+               "category":f.category, "action":"none", "result":"unrepaired",
+               "reason":f.category == "state_mismatch" ? "group_op_pending" : "no_ticket_process"}) +
+             data.findings.filter(f, f.category == "state_mismatch" && f.mismatch == "partial_write").map(f, {
+               "category":f.category, "action":"none", "result":"unrepaired",
+               "reason":"partial_write", "item":f.partial_item, "items":f.partial_items}),
+         "repair_queue":event.at - ts_ms(int(data.started_ms)) >= duration(settings.max_run) ? []
+           : data.findings.filter(f, f.category == "sent_no_done").map(f, {
+               "category":f.category, "action":"recheck", "target":f.target, "cmd_id":f.cmd_id}) +
+             data.findings.filter(f, (f.category == "link_no_ticket" &&
+                 (f.create_state == "creating" || (f.create_state == "failed" && f.fail_reason != "transition_error"))) ||
+               (f.category == "marked_no_link" && f.link_state == "open" &&
+                 f.current_episode == f.episode && f.current_ticket == "" &&
+                 (f.create_state == "creating" || (f.create_state == "failed" && f.fail_reason != "transition_error")))).map(f, {
+               "category":f.category, "action":"retry_create",
+               "hash":f.hash, "episode":f.episode, "link":f.link}) +
+             data.findings.filter(f, f.category == "state_mismatch" &&
+               (f.mismatch == "open" || f.mismatch == "group_op") && f.resolved != 0).map(f, {
+               "category":f.category, "action":"synthetic_resolution",
+               "issue":f.issue, "resolved":f.resolved}) +
+             data.findings.filter(f, f.category == "state_mismatch" && f.mismatch == "closed" && f.resolved == 0).map(f, {
+               "category":f.category, "issue":f.issue, "action":"set_state", "state":data.close_state, "other":""}) +
+             data.findings.filter(f, f.category == "marked_no_link" &&
+               f.link_state == "open" && f.current_episode == f.episode &&
+               f.current_ticket != "" && f.current_ticket != f.issue).map(f, {
+               "category":f.category, "issue":f.issue, "action":"link_duplicate",
+               "other":f.current_ticket, "state":data.relink_state}) +
+             data.findings.filter(f, f.category == "marked_no_link" &&
+               !(f.link_state == "open" && f.current_episode == f.episode && f.current_ticket == "") &&
+               !(f.link_state == "open" && f.current_episode == f.episode &&
+                 f.current_ticket != "" && f.current_ticket != f.issue)).map(f, {
+               "category":f.category, "issue":f.issue, "action":"set_state", "state":data.close_state, "other":""}) +
+             data.findings.filter(f, f.category == "ticket_unbound" && f.duplicate != "").map(f, {
+               "category":f.category, "issue":f.issue, "action":"link_duplicate",
+               "other":f.duplicate, "state":data.relink_state}) +
+             data.findings.filter(f, f.category == "ticket_unbound" && f.duplicate == "").map(f, {
+               "category":f.category, "issue":f.issue, "action":"set_state", "state":data.close_state, "other":""}),
+         "current_repair":null, "repaired":0,
+         "sink_failure":null, "pending_sinks":0, "sink_args":{}, "reply_args":{}},
+       "timers":[{"name":"repair_dispatch", "after":duration("1s")}],
+       "note":"repair_plan"}
+  repair_dispatch:
+    timer: >-
+      size(data.repair_queue) > 0 && event.at - ts_ms(int(data.started_ms)) < duration(settings.max_run) &&
+      data.repair_queue[0].action in ["recheck", "retry_create", "synthetic_resolution"]
+      ? {"state":"repair_dispatch",
+         "data":{
+           "run":data.run, "scope":data.scope, "stopped":(has(data.stopped) ? data.stopped : null), "mode":data.mode, "close_state":has(data.close_state) ? data.close_state : null, "relink_state":has(data.relink_state) ? data.relink_state : null, "relink_link_type":has(data.relink_link_type) ? data.relink_link_type : null, "by":data.by,
+           "trigger":data.trigger, "reply_to":data.reply_to,
+           "started_at":data.started_at, "started_ms":data.started_ms,
+           "finished_at":data.finished_at, "partial":data.partial,
+           "yt_calls":data.yt_calls, "yt_limit":data.yt_limit,
+           "counts":data.counts, "findings":data.findings,
+           "repairs":data.repairs + [{"category":data.repair_queue[0].category,
+             "action":data.repair_queue[0].action, "result":"requested"}],
+           "repair_queue":data.repair_queue.slice(1, size(data.repair_queue)),
+           "current_repair":null, "repaired":int(data.repaired) + 1,
+           "sink_failure":null, "pending_sinks":0, "sink_args":{}, "reply_args":{}},
+         "publish":data.repair_queue[0].action == "recheck"
+           ? [{"subject":"aegis.effect.recheck." + data.repair_queue[0].target,
+               "data":{"v":1, "kind":"recheck",
+                 "target":data.repair_queue[0].target, "cmd_id":data.repair_queue[0].cmd_id,
+                 "by":data.by,
+                 "at":string(ts_ms(epoch_ms(event.at))).substring(0, 19) + "." +
+                   (epoch_ms(event.at) % 1000 < 10 ? "00" : epoch_ms(event.at) % 1000 < 100 ? "0" : "") +
+                   string(epoch_ms(event.at) % 1000) + "Z"},
+               "msg_id":"recheck:" + data.repair_queue[0].cmd_id}]
+           : data.repair_queue[0].action == "retry_create"
+           ? [{"subject":"aegis.sig.ticket",
+               "data":{"signal":"retry_create", "from":"reconcile", "by":data.by,
+                 "key":data.repair_queue[0].hash + ":" + data.repair_queue[0].episode},
+               "msg_id":"rcn-retry:" + data.repair_queue[0].hash + ":" + data.repair_queue[0].episode}]
+           : [{"subject":"aegis.in.youtrack.state",
+               "data":{"v":1, "kind":"hook", "source":"youtrack", "type":"state",
+                 "dedup_key":"yts:" + sha256(data.repair_queue[0].issue + "\ntrue\n" + string(int(data.repair_queue[0].resolved))).substring(0, 40),
+                 "received_at":string(event.at), "ingress":"reconcile", "principal":"aegis",
+                 "body":{"issue":data.repair_queue[0].issue, "resolved":true, "changed_at":data.repair_queue[0].resolved,
+                   "source":"reconcile", "by":data.by}},
+               "msg_id":"in:yts:" + sha256(data.repair_queue[0].issue + "\ntrue\n" + string(int(data.repair_queue[0].resolved))).substring(0, 40)}],
+         "timers":[{"name":"repair_dispatch", "after":duration("1s")}],
+         "outcome":"reconcile repair", "note":data.repair_queue[0].action}
+      : {"state":size(data.repair_queue) > 0 && data.yt_calls < data.yt_limit &&
+           event.at - ts_ms(int(data.started_ms)) < duration(settings.max_run) ? "repairing" : "report_repairs",
+       "data":{
+         "run":data.run, "scope":data.scope, "stopped":(has(data.stopped) ? data.stopped : null), "mode":data.mode, "close_state":has(data.close_state) ? data.close_state : null, "relink_state":has(data.relink_state) ? data.relink_state : null, "relink_link_type":has(data.relink_link_type) ? data.relink_link_type : null, "by":data.by,
+         "trigger":data.trigger, "reply_to":data.reply_to,
+         "started_at":data.started_at, "started_ms":data.started_ms,
+         "finished_at":event.at, "partial":data.partial ||
+           (size(data.repair_queue) > 0 && (data.yt_calls >= data.yt_limit ||
+            event.at - ts_ms(int(data.started_ms)) >= duration(settings.max_run))),
+         "yt_calls":int(data.yt_calls) + (size(data.repair_queue) > 0 && data.yt_calls < data.yt_limit &&
+           event.at - ts_ms(int(data.started_ms)) < duration(settings.max_run) ? 1 : 0),
+         "yt_limit":data.yt_limit, "counts":data.counts, "findings":data.findings,
+         "repairs":data.repairs + (size(data.repair_queue) > 0 && (data.yt_calls >= data.yt_limit ||
+            event.at - ts_ms(int(data.started_ms)) >= duration(settings.max_run))
+           ? data.repair_queue.map(f, {"category":f.category, "action":f.action,
+               "result":"unrepaired", "reason":event.at - ts_ms(int(data.started_ms)) >= duration(settings.max_run)
+                 ? "max_run" : "max_yt_calls"}) : []),
+         "repair_queue":size(data.repair_queue) > 0 && data.yt_calls < data.yt_limit &&
+           event.at - ts_ms(int(data.started_ms)) < duration(settings.max_run)
+           ? data.repair_queue.slice(1, size(data.repair_queue)) : [],
+         "current_repair":size(data.repair_queue) > 0 && data.yt_calls < data.yt_limit &&
+           event.at - ts_ms(int(data.started_ms)) < duration(settings.max_run)
+           ? data.repair_queue[0] : null,
+         "repaired":data.repaired, "sink_failure":null, "pending_sinks":0, "sink_args":{}, "reply_args":{},
+         "report_finished_at":string(event.at)},
+       "calls":size(data.repair_queue) > 0 && data.yt_calls < data.yt_limit &&
+           event.at - ts_ms(int(data.started_ms)) < duration(settings.max_run)
+         ? [{"slot":"repair",
+             "target":data.repair_queue[0].action == "link_duplicate" ? "youtrack.link_issues" : "youtrack.set_state",
+             "args":data.repair_queue[0].action == "link_duplicate"
+               ? {"issue":data.repair_queue[0].issue, "other":data.repair_queue[0].other,
+                  "link_type":data.relink_link_type, "direction":"outward"}
+               : {"issue":data.repair_queue[0].issue, "state":data.repair_queue[0].state,
+                  "only_if":settings.unresolved_states},
+             "timeout":duration("5m")}]
+         : [{"slot":"repairs_report", "target":"objects.put",
+             "args":{"name":"reconcile/" + data.run + ".repairs.json",
+               "content":{"run":data.run, "scope":data.scope, "mode":data.mode, "stopped":(has(data.stopped) ? data.stopped : null),
+                 "started_at":string(data.started_at), "finished_at":string(event.at),
+                 "partial":data.partial || (size(data.repair_queue) > 0 && (data.yt_calls >= data.yt_limit ||
+                   event.at - ts_ms(int(data.started_ms)) >= duration(settings.max_run))),
+                 "counts":data.counts, "findings":data.findings,
+                 "repairs":data.repairs + (size(data.repair_queue) > 0 && (data.yt_calls >= data.yt_limit ||
+            event.at - ts_ms(int(data.started_ms)) >= duration(settings.max_run))
+                   ? data.repair_queue.map(f, {"category":f.category, "action":f.action,
+                       "result":"unrepaired", "reason":event.at - ts_ms(int(data.started_ms)) >= duration(settings.max_run)
+                 ? "max_run" : "max_yt_calls"}) : [])}},
+             "timeout":duration("5m")}],
+       "note":"repair_dispatch"}
+  repairing:
+    result: >-
+      {"state":"repair_dispatch",
+       "data":{
+         "run":data.run, "scope":data.scope, "stopped":(has(data.stopped) ? data.stopped : null), "mode":data.mode, "close_state":has(data.close_state) ? data.close_state : null, "relink_state":has(data.relink_state) ? data.relink_state : null, "relink_link_type":has(data.relink_link_type) ? data.relink_link_type : null, "by":data.by,
+         "trigger":data.trigger, "reply_to":data.reply_to,
+         "started_at":data.started_at, "started_ms":data.started_ms,
+         "finished_at":data.finished_at, "partial":data.partial,
+         "yt_calls":data.yt_calls, "yt_limit":data.yt_limit,
+         "counts":data.counts, "findings":data.findings,
+         "repairs":data.repairs + [{"category":data.current_repair.category,
+           "action":data.current_repair.action, "result":result.status,
+           "reason":result.status == "ok" ? "" : result.error.code}],
+         "repair_queue":data.current_repair.action == "link_duplicate" && result.status == "ok"
+           ? [{"category":data.current_repair.category, "issue":data.current_repair.issue,
+               "action":"set_state", "state":data.current_repair.state, "other":""}] + data.repair_queue
+           : data.repair_queue,
+         "current_repair":null,
+         "repaired":int(data.repaired) + (result.status == "ok" ? 1 : 0),
+         "sink_failure":null, "pending_sinks":0, "sink_args":{}, "reply_args":{}},
+       "timers":[{"name":"repair_dispatch", "after":duration("1s")}],
+       "outcome":"reconcile repair", "note":data.current_repair.category}
+  report_repairs:
+    result: >-
+      result.status != "ok"
+      ? ((result.status == "expired" || (has(result.error) &&
+           result.error.class in ["transient", "timeout", "expired"])) &&
+         event.at - ts_ms(int(data.started_ms)) < duration(settings.max_run)
+        ? {"state":"report_repairs", "data":data,
+           "calls":[{"slot":"repairs_report", "target":"objects.put",
+             "args":{"name":"reconcile/" + data.run + ".repairs.json",
+               "content":{"run":data.run, "scope":data.scope, "mode":data.mode, "stopped":(has(data.stopped) ? data.stopped : null),
+                 "started_at":string(data.started_at), "finished_at":string(data.finished_at),
+                 "partial":data.partial, "counts":data.counts, "findings":data.findings,
+                 "repairs":data.repairs}},
+             "timeout":duration("5m")}], "note":"retry_repairs_report"}
+        : [{"slot":"repairs_report", "class":has(result.error) ? result.error.class : result.status,
+            "code":has(result.error) ? result.error.code : "failed"}].map(fail,
+          ["Reconciliation " + data.run + ": sent_no_done=" + string(data.counts.sent_no_done) +
+             ", link_no_ticket=" + string(data.counts.link_no_ticket) +
+             ", marked_no_link=" + string(data.counts.marked_no_link) +
+             ", state_mismatch=" + string(data.counts.state_mismatch) +
+             ", ticket_unbound=" + string(data.counts.ticket_unbound) +
+             ", repair_actions=" + string(size(data.repairs)) +
+             ((has(data.stopped) ? data.stopped : null) != null ? "; collection stopped at " + data.stopped.at + " (" + data.stopped.reason + ")" : "") + "; report reconcile/" + data.run + ".repairs.json was not stored."].map(text,
+          (size(data.findings) > 0 || settings.report_empty || type(data.reply_to) == map) &&
+          (settings.report.issue != "" || type(data.reply_to) == map)
+          ? {"state":"sinks", "data":{
+               "run":data.run, "scope":data.scope, "stopped":(has(data.stopped) ? data.stopped : null), "mode":data.mode, "close_state":has(data.close_state) ? data.close_state : null, "relink_state":has(data.relink_state) ? data.relink_state : null, "relink_link_type":has(data.relink_link_type) ? data.relink_link_type : null, "by":data.by,
+               "trigger":data.trigger, "reply_to":data.reply_to,
+               "started_at":data.started_at, "started_ms":data.started_ms,
+               "finished_at":data.finished_at, "partial":true,
+               "yt_calls":data.yt_calls, "yt_limit":data.yt_limit,
+               "counts":data.counts, "findings":data.findings, "repairs":data.repairs,
+               "repair_queue":[], "current_repair":null, "repaired":data.repaired,
+               "sink_failure":fail, "pending_sinks":(settings.report.issue != "" ? 1 : 0) + (type(data.reply_to) == map ? 1 : 0),
+               "sink_args":settings.report.issue != ""
+                 ? {"issue":settings.report.issue, "text":text,
+                    "marker":aegis_marker("Comment", ["reconcile", hex16(data.run)]), "marker_kind":"Comment"} : {},
+               "reply_args":type(data.reply_to) == map
+                 ? {"issue":data.reply_to.issue, "text":text,
+                    "marker":aegis_marker("Comment", ["reconcile", hex16(data.run)]), "marker_kind":"Comment"} : {}},
+             "calls":(settings.report.issue != ""
+                 ? [{"slot":"sink", "target":"youtrack.comment",
+                     "args":{"issue":settings.report.issue, "text":text,
+                       "marker":aegis_marker("Comment", ["reconcile", hex16(data.run)]), "marker_kind":"Comment"},
+                     "timeout":duration("10m")}] : []) +
+               (type(data.reply_to) == map
+                 ? [{"slot":"reply", "target":"youtrack.comment",
+                     "args":{"issue":data.reply_to.issue, "text":text,
+                       "marker":aegis_marker("Comment", ["reconcile", hex16(data.run)]), "marker_kind":"Comment"},
+                     "timeout":duration("10m")}] : []),
+             "note":"repairs_report_not_stored"}
+          : {"state":"finished", "data":data.transformMap(k, v,
+               k == "partial" ? true : k == "sink_failure" ? fail : v),
+             "result":{"outcome":"complete", "stopped":(has(data.stopped) ? data.stopped : null), "counts":data.counts, "partial":true, "repaired":data.repaired,
+               "sink_failure":fail},
+             "publish":[{"subject":"aegis.sig.reconcile_gate",
+               "data":{"run":data.run, "finished_at":string(event.at), "counts":data.counts,
+                 "partial":true, "repaired":data.repaired, "sink_failure":fail},
+               "msg_id":"rcn-finished:" + data.run}],
+             "outcome":"reconcile finished", "note":"sink_failure"}
+          )[0])[0])
+      : (size(data.findings) > 0 || settings.report_empty || type(data.reply_to) == map) &&
+        (settings.report.issue != "" || type(data.reply_to) == map)
+      ? {"state":"sinks", "data":{
+           "run":data.run, "scope":data.scope, "stopped":(has(data.stopped) ? data.stopped : null), "mode":data.mode, "close_state":has(data.close_state) ? data.close_state : null, "relink_state":has(data.relink_state) ? data.relink_state : null, "relink_link_type":has(data.relink_link_type) ? data.relink_link_type : null, "by":data.by,
+           "trigger":data.trigger, "reply_to":data.reply_to,
+           "started_at":data.started_at, "started_ms":data.started_ms,
+           "finished_at":data.finished_at, "partial":data.partial,
+           "yt_calls":data.yt_calls, "yt_limit":data.yt_limit,
+           "counts":data.counts, "findings":data.findings, "repairs":data.repairs,
+           "repair_queue":[], "current_repair":null, "repaired":data.repaired,
+           "sink_failure":null, "pending_sinks":(settings.report.issue != "" ? 1 : 0) + (type(data.reply_to) == map ? 1 : 0),
+           "sink_args":settings.report.issue != ""
+             ? {"issue":settings.report.issue,
+                "text":"Reconciliation " + data.run + ": sent_no_done=" + string(data.counts.sent_no_done) +
+                  ", link_no_ticket=" + string(data.counts.link_no_ticket) +
+                  ", marked_no_link=" + string(data.counts.marked_no_link) +
+                  ", state_mismatch=" + string(data.counts.state_mismatch) +
+                  ", ticket_unbound=" + string(data.counts.ticket_unbound) +
+                  ", repair_actions=" + string(size(data.repairs)) +
+                  ((has(data.stopped) ? data.stopped : null) != null ? "; collection stopped at " + data.stopped.at + " (" + data.stopped.reason + ")" : "") + "; report reconcile/" + data.run + ".repairs.json is kept for 7 d.",
+                "marker":aegis_marker("Comment", ["reconcile", hex16(data.run)]), "marker_kind":"Comment"} : {},
+           "reply_args":type(data.reply_to) == map
+             ? {"issue":data.reply_to.issue,
+                "text":"Reconciliation " + data.run + ": sent_no_done=" + string(data.counts.sent_no_done) +
+                  ", link_no_ticket=" + string(data.counts.link_no_ticket) +
+                  ", marked_no_link=" + string(data.counts.marked_no_link) +
+                  ", state_mismatch=" + string(data.counts.state_mismatch) +
+                  ", ticket_unbound=" + string(data.counts.ticket_unbound) +
+                  ", repair_actions=" + string(size(data.repairs)) +
+                  ((has(data.stopped) ? data.stopped : null) != null ? "; collection stopped at " + data.stopped.at + " (" + data.stopped.reason + ")" : "") + "; report reconcile/" + data.run + ".repairs.json is kept for 7 d.",
+                "marker":aegis_marker("Comment", ["reconcile", hex16(data.run)]), "marker_kind":"Comment"} : {}},
+         "calls":(settings.report.issue != ""
+             ? [{"slot":"sink", "target":"youtrack.comment",
+                 "args":{"issue":settings.report.issue,
+                   "text":"Reconciliation " + data.run + ": sent_no_done=" + string(data.counts.sent_no_done) +
+                     ", link_no_ticket=" + string(data.counts.link_no_ticket) +
+                     ", marked_no_link=" + string(data.counts.marked_no_link) +
+                     ", state_mismatch=" + string(data.counts.state_mismatch) +
+                     ", ticket_unbound=" + string(data.counts.ticket_unbound) +
+                     ", repair_actions=" + string(size(data.repairs)) +
+                     ((has(data.stopped) ? data.stopped : null) != null ? "; collection stopped at " + data.stopped.at + " (" + data.stopped.reason + ")" : "") + "; report reconcile/" + data.run + ".repairs.json is kept for 7 d.",
+                   "marker":aegis_marker("Comment", ["reconcile", hex16(data.run)]), "marker_kind":"Comment"},
+                 "timeout":duration("10m")}] : []) +
+           (type(data.reply_to) == map
+             ? [{"slot":"reply", "target":"youtrack.comment",
+                 "args":{"issue":data.reply_to.issue,
+                   "text":"Reconciliation " + data.run + ": sent_no_done=" + string(data.counts.sent_no_done) +
+                     ", link_no_ticket=" + string(data.counts.link_no_ticket) +
+                     ", marked_no_link=" + string(data.counts.marked_no_link) +
+                     ", state_mismatch=" + string(data.counts.state_mismatch) +
+                     ", ticket_unbound=" + string(data.counts.ticket_unbound) +
+                     ", repair_actions=" + string(size(data.repairs)) +
+                     ((has(data.stopped) ? data.stopped : null) != null ? "; collection stopped at " + data.stopped.at + " (" + data.stopped.reason + ")" : "") + "; report reconcile/" + data.run + ".repairs.json is kept for 7 d.",
+                   "marker":aegis_marker("Comment", ["reconcile", hex16(data.run)]), "marker_kind":"Comment"},
+                 "timeout":duration("10m")}] : []),
+         "note":"repairs_report_stored"}
+      : {"state":"finished", "data":data,
+         "result":{"outcome":"complete", "stopped":(has(data.stopped) ? data.stopped : null), "counts":data.counts,
+           "partial":data.partial, "repaired":data.repaired},
+         "publish":[{"subject":"aegis.sig.reconcile_gate",
+           "data":{"run":data.run, "finished_at":string(event.at),
+             "counts":data.counts, "partial":data.partial, "repaired":data.repaired},
+           "msg_id":"rcn-finished:" + data.run}],
+         "outcome":"reconcile finished", "note":"repairs_complete"}
+  sinks:
+    result: >-
+      result.status != "ok"
+      ? ((result.status == "expired" || (has(result.error) &&
+           result.error.class in ["transient", "timeout", "expired"])) &&
+         event.at - ts_ms(int(data.started_ms)) < duration(settings.max_run) &&
+         int(data.yt_calls) + int(data.pending_sinks) < settings.max_yt_calls
+        ? {"state":"sinks", "data":data.transformMap(k, v, k == "yt_calls" ? int(v) + 1 : v),
+           "calls":slot == "sink"
+             ? [{"slot":"sink", "target":"youtrack.comment", "args":data.sink_args, "timeout":duration("10m")}]
+             : [{"slot":"reply", "target":"youtrack.comment", "args":data.reply_args, "timeout":duration("10m")}],
+           "note":"sink_retry"}
+        : [data.sink_failure != null ? data.sink_failure :
+            {"slot":slot, "class":has(result.error) ? result.error.class : result.status,
+             "code":has(result.error) ? result.error.code : "failed"}].map(fail,
+          data.pending_sinks > 1
+          ? {"state":"sinks", "data":data.transformMap(k, v,
+               k == "partial" ? true : k == "sink_failure" ? fail :
+               k == "pending_sinks" ? int(v) - 1 : v),
+             "note":"sink_failure_wait"}
+          : {"state":"finished", "data":data.transformMap(k, v,
+             k == "partial" ? true : k == "sink_failure" ? fail : v),
+           "result":{"outcome":"complete", "stopped":(has(data.stopped) ? data.stopped : null), "counts":data.counts, "partial":true, "repaired":data.repaired,
+             "sink_failure":fail},
+           "publish":[{"subject":"aegis.sig.reconcile_gate",
+             "data":{"run":data.run, "finished_at":string(event.at), "counts":data.counts,
+               "partial":true, "repaired":data.repaired, "sink_failure":fail},
+             "msg_id":"rcn-finished:" + data.run}],
+           "outcome":"reconcile finished", "note":"sink_failure"})[0])
+      : data.pending_sinks > 1
+      ? {"state":"sinks", "data":{
+           "run":data.run, "scope":data.scope, "stopped":(has(data.stopped) ? data.stopped : null), "mode":data.mode, "close_state":has(data.close_state) ? data.close_state : null, "relink_state":has(data.relink_state) ? data.relink_state : null, "relink_link_type":has(data.relink_link_type) ? data.relink_link_type : null, "by":data.by,
+           "trigger":data.trigger, "reply_to":data.reply_to,
+           "started_at":data.started_at, "started_ms":data.started_ms,
+           "finished_at":data.finished_at, "partial":data.partial,
+           "yt_calls":data.yt_calls, "yt_limit":data.yt_limit,
+           "counts":data.counts, "findings":data.findings, "repairs":data.repairs,
+           "repair_queue":[], "current_repair":null, "repaired":data.repaired,
+           "sink_failure":data.sink_failure, "pending_sinks":int(data.pending_sinks) - 1,
+           "sink_args":data.sink_args, "reply_args":data.reply_args},
+         "note":"sink_sent"}
+      : data.sink_failure != null
+      ? {"state":"finished", "data":data,
+         "result":{"outcome":"complete", "stopped":(has(data.stopped) ? data.stopped : null), "counts":data.counts,
+           "partial":true, "repaired":data.repaired, "sink_failure":data.sink_failure},
+         "publish":[{"subject":"aegis.sig.reconcile_gate",
+           "data":{"run":data.run, "finished_at":string(event.at),
+             "counts":data.counts, "partial":true, "repaired":data.repaired,
+             "sink_failure":data.sink_failure},
+           "msg_id":"rcn-finished:" + data.run}],
+         "outcome":"reconcile finished", "note":"sink_failure"}
+      : {"state":"finished", "data":data,
+         "result":{"outcome":"complete", "stopped":(has(data.stopped) ? data.stopped : null), "counts":data.counts,
+           "partial":data.partial, "repaired":data.repaired},
+         "publish":[{"subject":"aegis.sig.reconcile_gate",
+           "data":{"run":data.run, "finished_at":string(event.at),
+             "counts":data.counts, "partial":data.partial, "repaired":data.repaired},
+           "msg_id":"rcn-finished:" + data.run}],
+         "outcome":"reconcile finished", "note":"complete"}
+  finished:
+    terminal: true

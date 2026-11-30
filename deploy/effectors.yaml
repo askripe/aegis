@@ -1,0 +1,381 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: aegis-effector-youtrack-config
+  labels:
+    app: aegis
+    role: effector-youtrack
+    app.kubernetes.io/name: aegis
+    app.kubernetes.io/component: effector-youtrack
+data:
+  aegis.yaml: |
+    nats:
+      url: nats://nats.nats-aegis.svc:4222
+      user: core
+      stream: AEGIS
+    admin:
+      listen: 0.0.0.0:8081
+    effector:
+      target: youtrack
+    effectors:
+      youtrack:
+        list_attachments:
+          concurrency: 2
+        list_comments:
+          concurrency: 2
+        count_comments:
+          concurrency: 2
+        get_issue:
+          concurrency: 2
+        search_issues:
+          concurrency: 2
+        attach:
+          concurrency: 1
+        comment:
+          concurrency: 1
+        create_issue:
+          concurrency: 1
+        update_fields:
+          concurrency: 1
+        set_state:
+          concurrency: 1
+        link_issues:
+          concurrency: 1
+        delete_comments:
+          concurrency: 1
+        append_comment:
+          concurrency: 1
+    registry:
+      heartbeat: 10s
+      ttl: 30s
+    youtrack:
+      base_url: http://youtrack.youtrack.svc:8080
+      token_file: /etc/aegis/auth/youtrack-token
+      projects:
+        - SRE
+      create_grace: 60s
+      allowed_states:
+        - Done
+        - Duplicate
+      allowed_link_types:
+        - Relates
+        - duplicates
+      writable_fields: []
+      allowed_tags: []
+    telemetry:
+      service_name: aegis
+      traces:
+        exporter: none
+        endpoint: otel-collector.observability.svc:4317
+        protocol: grpc
+        sample_ratio: 1.0
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: aegis-effector-youtrack
+  labels:
+    app: aegis
+    role: effector-youtrack
+    app.kubernetes.io/name: aegis
+    app.kubernetes.io/component: effector-youtrack
+spec:
+  replicas: 1
+  revisionHistoryLimit: 5
+  progressDeadlineSeconds: 300
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      app: aegis
+      role: effector-youtrack
+  template:
+    metadata:
+      labels:
+        app: aegis
+        role: effector-youtrack
+        app.kubernetes.io/name: aegis
+        app.kubernetes.io/component: effector-youtrack
+        app.kubernetes.io/version: v2
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 55
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+        fsGroup: 10001
+        fsGroupChangePolicy: OnRootMismatch
+      containers:
+        - name: aegis
+          image: aegis:v2
+          imagePullPolicy: IfNotPresent
+          args:
+            - --config=/etc/aegis/aegis.yaml
+            - --roles=effector:youtrack
+          env:
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: NATS_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: aegis-core-core-env
+                  key: NATS_PASSWORD
+          ports:
+            - name: admin
+              containerPort: 8081
+              protocol: TCP
+          startupProbe:
+            httpGet:
+              path: /livez
+              port: admin
+              scheme: HTTP
+            periodSeconds: 5
+            timeoutSeconds: 2
+            successThreshold: 1
+            failureThreshold: 36
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: admin
+              scheme: HTTP
+            periodSeconds: 5
+            timeoutSeconds: 2
+            successThreshold: 1
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /livez
+              port: admin
+              scheme: HTTP
+            periodSeconds: 10
+            timeoutSeconds: 2
+            successThreshold: 1
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            runAsGroup: 10001
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+          volumeMounts:
+            - name: config
+              mountPath: /etc/aegis/aegis.yaml
+              subPath: aegis.yaml
+              readOnly: true
+            - name: auth
+              mountPath: /etc/aegis/auth
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: config
+          configMap:
+            name: aegis-effector-youtrack-config
+            defaultMode: 0440
+            items:
+              - key: aegis.yaml
+                path: aegis.yaml
+        - name: auth
+          secret:
+            secretName: aegis-core-core-env
+            defaultMode: 0440
+            items:
+              - key: YOUTRACK_TOKEN
+                path: youtrack-token
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: aegis-effector-grafana-config
+  labels:
+    app: aegis
+    role: effector-grafana
+    app.kubernetes.io/name: aegis
+    app.kubernetes.io/component: effector-grafana
+data:
+  aegis.yaml: |
+    nats:
+      url: nats://nats.nats-aegis.svc:4222
+      user: core
+      stream: AEGIS
+    admin:
+      listen: 0.0.0.0:8081
+    effector:
+      target: grafana
+    effectors:
+      grafana:
+        search:
+          concurrency: 4
+        dashboard:
+          concurrency: 4
+        render_panel:
+          concurrency: 1
+    registry:
+      heartbeat: 10s
+      ttl: 30s
+    grafana:
+      base_url: https://grafana.example
+      org_id: 1
+      token_file: /etc/aegis/auth/grafana-token
+      render_scale: 1
+      datasources:
+        vm:
+          uid: victoria-metrics
+        loki:
+          uid: loki
+    telemetry:
+      service_name: aegis
+      traces:
+        exporter: none
+        endpoint: otel-collector.observability.svc:4317
+        protocol: grpc
+        sample_ratio: 1.0
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: aegis-effector-grafana
+  labels:
+    app: aegis
+    role: effector-grafana
+    app.kubernetes.io/name: aegis
+    app.kubernetes.io/component: effector-grafana
+spec:
+  replicas: 1
+  revisionHistoryLimit: 5
+  progressDeadlineSeconds: 300
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      app: aegis
+      role: effector-grafana
+  template:
+    metadata:
+      labels:
+        app: aegis
+        role: effector-grafana
+        app.kubernetes.io/name: aegis
+        app.kubernetes.io/component: effector-grafana
+        app.kubernetes.io/version: v2
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 55
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+        fsGroup: 10001
+        fsGroupChangePolicy: OnRootMismatch
+      containers:
+        - name: aegis
+          image: aegis:v2
+          imagePullPolicy: IfNotPresent
+          args:
+            - --config=/etc/aegis/aegis.yaml
+            - --roles=effector:grafana
+          env:
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: NATS_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: aegis-core-core-env
+                  key: NATS_PASSWORD
+          ports:
+            - name: admin
+              containerPort: 8081
+              protocol: TCP
+          startupProbe:
+            httpGet:
+              path: /livez
+              port: admin
+              scheme: HTTP
+            periodSeconds: 5
+            timeoutSeconds: 2
+            successThreshold: 1
+            failureThreshold: 36
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: admin
+              scheme: HTTP
+            periodSeconds: 5
+            timeoutSeconds: 2
+            successThreshold: 1
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /livez
+              port: admin
+              scheme: HTTP
+            periodSeconds: 10
+            timeoutSeconds: 2
+            successThreshold: 1
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            runAsGroup: 10001
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+          volumeMounts:
+            - name: config
+              mountPath: /etc/aegis/aegis.yaml
+              subPath: aegis.yaml
+              readOnly: true
+            - name: auth
+              mountPath: /etc/aegis/auth
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: config
+          configMap:
+            name: aegis-effector-grafana-config
+            defaultMode: 0440
+            items:
+              - key: aegis.yaml
+                path: aegis.yaml
+        - name: auth
+          secret:
+            secretName: aegis-core-core-env
+            defaultMode: 0440
+            items:
+              - key: GRAFANA_TOKEN
+                path: grafana-token
+        - name: tmp
+          emptyDir: {}

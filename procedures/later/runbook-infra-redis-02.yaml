@@ -37,7 +37,7 @@ steps:
   - do: comment
     issue: 'input.data.ticket'
     text: >-
-      "Runbook INFRA-REDIS-02 https://yt.ctrader.com/articles/ITI-A-437, Steps 1 and 2 by aegis: pods with redis_up 0: "
+      "Runbook INFRA-REDIS-02 https://yt.example/articles/ITI-A-437, Steps 1 and 2 by aegis: pods with redis_up 0: "
       + (size(down) == 0 ? "none" : down.join(", "))
       + "; masters among them: " + (size(masters_down) == 0 ? "none" : masters_down.join(", "))
       + "; down pods whose role cannot be read: " + (size(role_unread) == 0 ? "none" : role_unread.join(", "))

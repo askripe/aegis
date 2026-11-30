@@ -51,7 +51,10 @@ type Deps struct {
 	Data     store.Store // the store "data" = bucket aegis
 	Bus      bus.Bus
 	YouTrack YouTrack     // may be nil when no loaded procedure has a YouTrack step
+	Outbox   Outbox       // required only by emit steps
 	Logger   *slog.Logger // nil = slog.Default()
+	// Now supplies created_at for newly staged emit entries; nil = time.Now.
+	Now func() time.Time
 	// Entropy is the entropy source of the HTTP trigger's input.id ULID;
 	// nil = crypto/rand.Reader. Tests set it to make the id fail.
 	Entropy io.Reader
@@ -64,8 +67,9 @@ type Runner struct {
 	d   Deps
 	lg  *slog.Logger
 
-	mu       sync.Mutex
-	projects map[string]string // project short name -> internal id after successful resolution
+	mu         sync.Mutex
+	projects   map[string]string // project short name -> internal id after successful resolution
+	retireHTTP bool
 }
 
 // New returns the runner of the set.
@@ -77,7 +81,18 @@ func New(set *procedure.Set, d Deps) *Runner {
 	if d.Entropy == nil {
 		d.Entropy = rand.Reader
 	}
+	if d.Now == nil {
+		d.Now = time.Now
+	}
 	return &Runner{set: set, d: d, lg: lg, projects: map[string]string{}}
+}
+
+// NewHost returns the v2 host runner. Its HTTPHandler is permanently retired;
+// bus execution and the v1 migration path of New remain unchanged.
+func NewHost(set *procedure.Set, d Deps) *Runner {
+	runner := New(set, d)
+	runner.retireHTTP = true
+	return runner
 }
 
 // Error is a failure of a run worded by the procedure (an error-text argument,

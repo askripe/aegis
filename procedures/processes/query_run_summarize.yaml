@@ -1,0 +1,78 @@
+kind: process
+name: query_run_summarize
+layer: low
+calls: [metrics.query, metrics.query_range, logs.query_range]
+callable: true
+initial: running
+targets: [metrics.query, metrics.query_range, logs.query_range]
+max_slots: 1
+max_lifetime: 15m
+max_transitions: 8
+states:
+  running:
+    start: |-
+      [size(params) == 4 && has(params.params) && type(params.params) == map && size(params.params) >= 5 && size(params.params) <= 8 &&
+       has(params.plan_key) && type(params.plan_key) == string && params.plan_key != "" &&
+       has(params.window) && type(params.window) == map && size(params.window) == 2 && has(params.window.from_ms) && (type(params.window.from_ms) in [int, double] && int(params.window.from_ms) == params.window.from_ms) && has(params.window.to_ms) && (type(params.window.to_ms) in [int, double] && int(params.window.to_ms) == params.window.to_ms) && params.window.from_ms < params.window.to_ms &&
+       has(params.budget) && type(params.budget) == map && size(params.budget) == 1 && has(params.budget.max_renders) && (type(params.budget.max_renders) in [int, double] && int(params.budget.max_renders) == params.budget.max_renders) && params.budget.max_renders >= 0 &&
+       has(params.params.template_id) && type(params.params.template_id) == string && params.params.template_id.startsWith("enrich.") &&
+       has(params.params.datasource) && type(params.params.datasource) == string && params.params.datasource != "" &&
+       has(params.params.kind) && type(params.params.kind) == string && params.params.kind in ["metrics_range", "metrics_instant", "logs_range"] &&
+       has(params.params.matchers) && type(params.params.matchers) == map && params.params.matchers.all(k, type(params.params.matchers[k]) == string) && has(params.params.params) && type(params.params.params) == map && params.params.params.all(k, type(params.params.params[k]) in [int, double]) &&
+       (params.params.kind != "metrics_range" || !has(params.params.step_s) || (type(params.params.step_s) in [int, double] && int(params.params.step_s) == params.params.step_s) && params.params.step_s > 0) &&
+       (params.params.kind != "logs_range" || !has(params.params.limit) || (type(params.params.limit) in [int, double] && int(has(params.params.limit) ? params.params.limit : 50) == params.params.limit) && params.params.limit >= 0 && params.params.limit <= 200) &&
+       (!has(params.params.max_series) || (type(params.params.max_series) in [int, double] && int(params.params.max_series) == params.params.max_series) && params.params.max_series >= 1 && params.params.max_series <= 50)
+      ].map(valid, !valid ? {
+        "state": "done", "data": {}, "result": {"status": "failed", "error": {"class": "invalid", "code": "args_schema"}}, "note": "invalid args"
+      } : [{
+        "target": params.params.kind == "metrics_range" ? "metrics.query_range" : params.params.kind == "metrics_instant" ? "metrics.query" : "logs.query_range",
+        "base": {"template_id": params.params.template_id, "datasource": params.params.datasource, "matchers": params.params.matchers, "params": params.params.params}
+      }].map(q, {
+        "state": "running", "data": {"key": "query", "kind": "query"},
+        "calls": [{
+          "slot": "query", "target": q.target, "timeout": not_after - event.at < duration("1s") ? duration("1s") : not_after - event.at,
+          "args": json_decode(bytes(json_encode(q.base).substring(0, size(json_encode(q.base)) - 1) + ',"window":' + json_encode(
+            params.params.kind == "metrics_range" ? {"start_ms": params.window.from_ms, "end_ms": params.window.to_ms, "step_s": has(params.params.step_s) ? params.params.step_s : (int(params.window.to_ms) - int(params.window.from_ms) + 9999999) / 10000000} :
+            params.params.kind == "metrics_instant" ? {"time_ms": params.window.to_ms} : {"start_ms": params.window.from_ms, "end_ms": params.window.to_ms}
+          ) + (params.params.kind == "logs_range" ? ',"limit":' + string(has(params.params.limit) ? params.params.limit : 50) + ',"direction":"backward"' : '') + '}'))
+        }], "note": "query submitted"
+      })[0])[0]
+    result: |-
+      result.status != "ok" ? {
+        "state": "done", "data": data, "result": {"status": "ok", "output": {
+          "outcome": "failed", "items": [{"key": data.key, "kind": data.kind, "outcome": "failed", "error": {"class": result.error.class, "code": result.error.code}}], "cost": {"renders": 0, "calls": 1}
+        }}, "note": "query final failure"
+      } : result.output.outcome == "empty" ? {
+        "state": "done", "data": data, "result": {"status": "ok", "output": {
+          "outcome": "complete", "items": [{"key": data.key, "kind": data.kind, "outcome": "complete", "text": "no data", "note": "no data"}], "cost": {"renders": 0, "calls": 1}
+        }}, "note": "no data"
+      } : params.params.kind == "logs_range" ? [
+        has(result.output.streams) ? result.output.streams : []
+      ].map(streams, [
+        streams.map(st, st.values.map(v, md_text(string(v[1]), 4096)).join("\u001f")).join("\u001f")
+      ].map(joined, [
+        size(streams) == 0 ? [] : joined.split("\u001f").join("\n").split("\n")
+      ].map(lines, [
+        size(lines) > int(has(params.params.limit) ? params.params.limit : 50) ? lines.slice(0, int(has(params.params.limit) ? params.params.limit : 50)) : lines
+      ].map(bounded, {
+        "state": "done", "data": data, "result": {"status": "ok", "output": {
+          "outcome": "complete", "items": [{"key": data.key, "kind": data.kind, "outcome": "complete", "text": size(bounded) > 0 ? bounded.join("\n") : size(lines) > int(has(params.params.limit) ? params.params.limit : 50) ? "" : "no data", "note": size(lines) > int(has(params.params.limit) ? params.params.limit : 50) ? "truncated" : size(bounded) == 0 ? "no data" : ""}],
+          "cost": {"renders": 0, "calls": 1}
+        }}, "note": size(bounded) == 0 && size(lines) <= int(has(params.params.limit) ? params.params.limit : 50) ? "no data" : "logs summarized"
+      })[0])[0])[0])[0] : [
+        has(result.output.series) ? result.output.series : []
+      ].map(series, [
+        has(params.params.max_series) ? int(params.params.max_series) : 10
+      ].map(max_series, [
+        size(series) > max_series ? series.slice(0, max_series) : series
+      ].map(bounded, {
+        "state": "done", "data": data, "result": {"status": "ok", "output": {
+          "outcome": "complete", "items": [{"key": data.key, "kind": data.kind, "outcome": "complete",
+            "text": size(bounded) == 0 ? "no data" : bounded.map(s, [has(s.values) ? s.values : [s.value]].map(points,
+              md_text(json_encode(s.metric), 1024) + ": " + (size(points) == 0 ? "no data" : "first=" + md_text(string(points[0][1]), 128) + " last=" + md_text(string(points[size(points) - 1][1]), 128) + " points=" + string(size(points)))
+            )[0]).join("\n"),
+            "note": size(bounded) == 0 ? "no data" : size(series) > max_series ? "truncated" : ""}],
+          "cost": {"renders": 0, "calls": 1}
+        }}, "note": size(bounded) == 0 ? "no data" : "series summarized"
+      })[0])[0])[0]
+  done: {"terminal": true}

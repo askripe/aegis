@@ -33,13 +33,17 @@ func TestStoreCreateOnce(t *testing.T) {
 	c, s, _ := openTest(t)
 	js := inspect(t, s)
 	ctx := context.Background()
+	outbox, err := c.Store(store.KindOutbox)
+	if err != nil {
+		t.Fatalf("outbox store was not ensured: %v", err)
+	}
 
 	// Each Store maps to one NATS KV bucket.
 	for _, tc := range []struct {
 		name   string
 		st     store.Store
 		bucket string
-	}{{"records", c.Records(), "aegis_records"}, {"data", c.Data(), "aegis"}} {
+	}{{"records", c.Records(), "aegis_records"}, {"data", c.Data(), "aegis"}, {"outbox", outbox, "aegis_outbox"}} {
 		t.Run(tc.name, func(t *testing.T) {
 			key, first, second := "record.bc1-"+tc.name, []byte(`{"n":1}`), []byte(`{"n":2}`)
 			rev, err := tc.st.Create(ctx, key, first)
@@ -89,18 +93,23 @@ func TestStoreCreateOnce(t *testing.T) {
 		}
 	})
 
-	t.Run("no_overwrite_or_delete", func(t *testing.T) {
-		// The Store type and implementation expose exactly Create, Get, and Put;
-		// Put is the one
-		// overwrite method the interface gained for links, and no method
-		// deletes.
-		for _, typ := range []reflect.Type{reflect.TypeFor[store.Store](), reflect.TypeOf(c.Records()), reflect.TypeOf(c.Data())} {
+	t.Run("cas_list_watch_capabilities", func(t *testing.T) {
+		// STR-1/STR-2 expand the base contract; list/watch remain concrete
+		// capabilities so small v1 fakes need only Update/Delete forwarding.
+		for _, tc := range []struct {
+			typ  reflect.Type
+			want []string
+		}{
+			{reflect.TypeFor[store.Store](), []string{"Create", "Delete", "Get", "Put", "Update"}},
+			{reflect.TypeOf(c.Records()), []string{"Create", "Delete", "Get", "List", "Put", "Update", "Watch"}},
+			{reflect.TypeOf(c.Data()), []string{"Create", "Delete", "Get", "List", "Put", "Update", "Watch"}},
+		} {
 			var names []string
-			for i := range typ.NumMethod() {
-				names = append(names, typ.Method(i).Name)
+			for i := range tc.typ.NumMethod() {
+				names = append(names, tc.typ.Method(i).Name)
 			}
-			if !slices.Equal(names, []string{"Create", "Get", "Put"}) {
-				t.Errorf("%s has methods %v, want exactly [Create Get Put]", typ, names)
+			if !slices.Equal(names, tc.want) {
+				t.Errorf("%s has methods %v, want %v", tc.typ, names, tc.want)
 			}
 		}
 	})

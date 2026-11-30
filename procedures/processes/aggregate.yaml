@@ -1,0 +1,453 @@
+kind: process
+name: aggregate
+callable: true
+keyed: true
+depth: transparent
+initial: active
+max_slots: 3
+lifetime: open
+idle_timeout: 144h
+settings:
+  file: aggregate.yaml
+  schema: aggregate.yaml
+signals:
+  - subject: aegis.ticket.closed
+    keys: 'settings.families.filter(family, "append" in settings.families[family]).map(family, family + ":" + event.data.ticket)'
+targets:
+  - youtrack.comment
+  - youtrack.append_comment
+  - youtrack.count_comments
+  - youtrack.delete_comments
+dynamic_targets:
+  - grafana.render_panel
+states:
+  active:
+    start: &item_transition |
+      [event.data.args].map(a,
+        !(("family" in a) && ("key" in a) && ("item_key" in a) && ("payload" in a) && ("sink_args" in a)) ||
+        type(a.family) != string || type(a.key) != string || type(a.item_key) != string || type(a.sink_args) != map ||
+        type(event.data.key) != string || event.data.key != a.key ?
+          {"state":"active","data":data,"note":"added","replies":[{"cmd_id":event.data.cmd_id,"status":"failed","error":{"class":"invalid","code":"bad_args"}}]} :
+        !(a.family in settings.families) ?
+          {"state":"active","data":data,"note":"added","replies":[{"cmd_id":event.data.cmd_id,"status":"failed","error":{"class":"precondition","code":"unknown_family"}}]} :
+        [settings.families[a.family]].map(f,
+          !a.key.startsWith(a.family + ":") || size(a.key) <= size(a.family) + 1 ||
+          (type(a.payload) == map && ("text" in a.payload) && type(a.payload.text) != string) ||
+          (settings.families[a.family].sink.target == "youtrack" && (!("issue" in a.sink_args) || type(a.sink_args.issue) != string || a.sink_args.issue == "")) ?
+            {"state":"active","data":data,"note":"added","replies":[{"cmd_id":event.data.cmd_id,"status":"failed","error":{"class":"invalid","code":"bad_args"}}]} :
+          [a.key.substring(size(a.family) + 1)].map(aggregationKey,
+            [type(a.payload) == string ? a.payload : (type(a.payload) == map && ("text" in a.payload) ? a.payload.text : json_encode(a.payload))].map(plain,
+              [has(data.open) ? data.open : []].map(oldOpen,
+                [has(data.inflight) ? data.inflight : null].map(oldInflight,
+                  [has(data.history) ? data.history : []].map(history,
+                    [has(data.waiters) ? data.waiters : []].map(waiters,
+                      [history.filter(h,h.item_key == a.item_key)].map(previous,
+                        [oldOpen + (oldInflight == null ? [] : oldInflight.items)].map(pending,
+                          [pending.filter(i,i.item_key == a.item_key)].map(duplicate,
+                            [has(data.append_to) ? data.append_to : null].map(appendTo,
+                              !a.key.startsWith(a.family + ":") || size(aggregationKey) == 0 ||
+                              size(a.item_key) == 0 || size(a.item_key) > 128 ||
+                              !aggregationKey.split("").all(c,c in ["A","B","C","D","E","F","G","H","I","J","K","L","M","N","O","P","Q","R","S","T","U","V","W","X","Y","Z","a","b","c","d","e","f","g","h","i","j","k","l","m","n","o","p","q","r","s","t","u","v","w","x","y","z","0","1","2","3","4","5","6","7","8","9",".","_",":","-"]) ||
+                              !a.item_key.split("").all(c,c in ["A","B","C","D","E","F","G","H","I","J","K","L","M","N","O","P","Q","R","S","T","U","V","W","X","Y","Z","a","b","c","d","e","f","g","h","i","j","k","l","m","n","o","p","q","r","s","t","u","v","w","x","y","z","0","1","2","3","4","5","6","7","8","9",".","_",":","-"]) ||
+                              size(bytes(json_encode(a.payload))) > 16384 ?
+                                {"state":"active","data":data,"note":"added","replies":[{"cmd_id":event.data.cmd_id,"status":"failed","error":{"class":"invalid","code":"bad_args"}}]} :
+                              size(previous) != 0 ?
+                                {"state":"active","data":data,"note":"dup_item","timers":appendTo == null ? [{"name":"idle","after":duration("1h")}] : [],
+                                 "replies":[{"cmd_id":event.data.cmd_id,"status":previous[0].status,"output":previous[0].output,"error":previous[0].error}]} :
+                              size(duplicate) != 0 ?
+                                [{"item_key":a.item_key,"cmd_id":event.data.cmd_id,"depth":event.data.caller.depth}].map(waiter,
+                                  {"state":"active","note":"dup_item",
+                                   "data":{
+                                     "family":data.family,"key":data.key,"aggregation_key":data.aggregation_key,"inc":data.inc,
+                                     "next_ord":data.next_ord,"next_batch":data.next_batch,"open":oldOpen,"inflight":oldInflight,
+                                     "history":history,"waiters":waiters + [waiter],"sink_args":data.sink_args,"append_to":appendTo,
+                                     "last_flush":has(data.last_flush) ? data.last_flush : null,"own":has(data.own) ? data.own : 0,
+                                     "expected_start":has(data.expected_start) ? data.expected_start : null},
+                                   "timers":appendTo == null ? [{"name":"idle","after":duration("1h")}] : []}
+                                )[0] :
+                              has(data.sink_args) && json_encode(data.sink_args) != json_encode(a.sink_args) ?
+                                {"state":"active","data":data,"note":"added","replies":[{"cmd_id":event.data.cmd_id,"status":"failed","error":{"class":"invalid","code":"sink_args_mismatch"}}]} :
+                              size(bytes((f.compose == "agg_compose_prepared" ? md_prepared(plain,65536) : md_text(plain,65536)))) > (has(f.max_bytes) ? f.max_bytes : 16384) - 150 ?
+                                {"state":"active","data":data,"note":"added","replies":[{"cmd_id":event.data.cmd_id,"status":"failed","error":{"class":"limit","code":"item_too_large"}}]} :
+                              oldInflight != null && f.mode == "coalesce" && oldInflight.stage == "send" ?
+                                [{"ord":int(data.next_ord),"item_key":a.item_key,"payload":a.payload,"sink_args":a.sink_args,
+                                  "cmd_id":event.data.cmd_id,"depth":event.data.caller.depth,"added_at":string(event.at),
+                                  "deadline_at":duration(has(f.max_wait) ? f.max_wait : "10m") == duration("0s") ? json_decode(bytes("null")) : string(event.at + duration((has(f.max_wait) ? f.max_wait : "10m"))),"reply":f.reply}].map(it,
+                                  size(oldInflight.items) >= 200 || size(bytes(json_encode(pending + [it]))) > 524288 ?
+                                    {"state":"active","data":data,"note":"added","outcome":"aggregate_full","replies":[{"cmd_id":event.data.cmd_id,"status":"failed","error":{"class":"limit","code":"aggregate_full"}}]} :
+                                  {"state":"active","note":"coalesce_join",
+                                   "data":{
+                                     "family":data.family,"key":data.key,"aggregation_key":data.aggregation_key,"inc":data.inc,
+                                     "next_ord":int(data.next_ord) + 1,"next_batch":data.next_batch,"open":oldOpen,
+                                     "inflight":{
+                                       "b":oldInflight.b,"items":oldInflight.items + [it],"text":oldInflight.text,"sink_args":oldInflight.sink_args,
+                                       "marker":oldInflight.marker,"rearms":oldInflight.rearms,"stage":oldInflight.stage,
+                                       "appended":oldInflight.appended,"pending_append":oldInflight.pending_append},
+                                     "history":history,"waiters":waiters,"sink_args":data.sink_args,"append_to":appendTo,
+                                     "last_flush":has(data.last_flush) ? data.last_flush : null,"own":has(data.own) ? data.own : 0,
+                                     "expected_start":has(data.expected_start) ? data.expected_start : null},
+                                   "timers":appendTo == null ? [{"name":"idle","after":duration("1h")}] : []}
+                                )[0] :
+                              size(oldOpen) >= 200 ?
+                                {"state":"active","data":data,"note":"added","outcome":"aggregate_full","replies":[{"cmd_id":event.data.cmd_id,"status":"failed","error":{"class":"limit","code":"aggregate_full"}}]} :
+                                [{"ord":int(has(data.next_ord) ? data.next_ord : 0),"item_key":a.item_key,"payload":a.payload,"sink_args":a.sink_args,
+                                  "cmd_id":event.data.cmd_id,"depth":event.data.caller.depth,"added_at":string(event.at),
+                                  "deadline_at":duration(has(f.max_wait) ? f.max_wait : "10m") == duration("0s") ? json_decode(bytes("null")) : string(event.at + duration((has(f.max_wait) ? f.max_wait : "10m"))),"reply":f.reply}].map(it,
+                                  size(bytes(json_encode(pending + [it]))) > 524288 ?
+                                    {"state":"active","data":data,"note":"added","outcome":"aggregate_full","replies":[{"cmd_id":event.data.cmd_id,"status":"failed","error":{"class":"limit","code":"aggregate_full"}}]} :
+                                  [oldOpen + [it]].map(o,
+                                    [has(data.last_flush) ? data.last_flush : null].map(lastFlush,
+                                      [oldInflight == null && (lastFlush == null ? true : event.at >= timestamp(lastFlush) + duration((has(f.min_gap) ? f.min_gap : "0s")))].map(gapAndFree,
+                                        [(size(o) > (has(f.max_items) ? f.max_items : 20) ? o.slice(0,(has(f.max_items) ? f.max_items : 20)) : o)].map(limitItems,
+                                          [gapAndFree && (f.mode == "leading" || size(o) >= (has(f.max_items) ? f.max_items : 20) ||
+                                            size(bytes(limitItems.map(i,(f.compose == "agg_compose_prepared" ? md_prepared(type(i.payload) == string ? i.payload : (type(i.payload) == map && ("text" in i.payload) ? i.payload.text : json_encode(i.payload)),65536) : md_text(type(i.payload) == string ? i.payload : (type(i.payload) == map && ("text" in i.payload) ? i.payload.text : json_encode(i.payload)),65536))).join("\n"))) >= (has(f.max_bytes) ? f.max_bytes : 16384) - 150)].map(flushNow,
+                                            [(flushNow ? limitItems.filter(x,size(bytes(limitItems.filter(y,int(y.ord) <= int(x.ord)).map(y,(f.compose == "agg_compose_prepared" ? md_prepared(type(y.payload) == string ? y.payload : (type(y.payload) == map && ("text" in y.payload) ? y.payload.text : json_encode(y.payload)),65536) : md_text(type(y.payload) == string ? y.payload : (type(y.payload) == map && ("text" in y.payload) ? y.payload.text : json_encode(y.payload)),65536))).join("\n"))) <= (has(f.max_bytes) ? f.max_bytes : 16384) - 150) : [])].map(fit,
+                                              [o.slice(size(fit),size(o))].map(rest,
+                                                [(flushNow ? (f.compose == "agg_compose_prepared" ? agg_compose_prepared(fit.map(i,i.payload),{"text":"","max_items":(has(f.max_items) ? f.max_items : 20),"max_bytes":(has(f.max_bytes) ? f.max_bytes : 16384)}) : agg_compose_comment(fit.map(i,i.payload),{"text":"","max_items":(has(f.max_items) ? f.max_items : 20),"max_bytes":(has(f.max_bytes) ? f.max_bytes : 16384)})) : {"text":"","used":0,"rest":[]})].map(composed,
+                                                  [int(has(data.next_batch) ? data.next_batch : 1)].map(batchNumber,
+                                                    [has(data.inc) ? data.inc : string(event.data._record_revision)].map(inc,
+                                                      ["v2:agg:" + a.family + "." + hex16(aggregationKey) + "." + inc + "." + string(batchNumber)].map(marker,
+                                                        [(("append" in f) && appendTo == null) ? "count" : ((("append" in f) && appendTo != null) ? "append" : "send")].map(stage,
+                                                          [{"b":batchNumber,"items":fit,"text":composed.text,"sink_args":has(data.sink_args) ? data.sink_args : a.sink_args,
+                                                            "marker":marker,"rearms":0,"stage":stage,"appended":stage == "append","pending_append":null}].map(batch,
+                                                            [{"status":"ok","output":{"outcome":"complete","batch":null,"queued":true},"error":null}].map(accepted,
+                                                              [{"family":a.family,"key":a.key,"aggregation_key":aggregationKey,"inc":inc,
+                                                                "next_ord":it.ord + 1,"next_batch":batchNumber + (flushNow ? 1 : 0),"open":flushNow ? rest : o,
+                                                                "inflight":flushNow ? batch : oldInflight,
+                                                                "history":f.reply == "accepted" ? (size(history) >= 256 ? history.slice(size(history)-255,size(history)) : history) + [{"item_key":a.item_key,"status":"ok","output":accepted.output,"error":null}] : history,
+                                                                "waiters":waiters,"sink_args":has(data.sink_args) ? data.sink_args : a.sink_args,"append_to":appendTo,
+                                                                "last_flush":flushNow ? event.at : lastFlush,"own":has(data.own) ? data.own : 0,
+                                                                "expected_start":has(data.expected_start) ? data.expected_start : null}].map(nextData,
+                                                                {"state":"active","data":nextData,
+                                                                 "note":flushNow ? (f.mode == "leading" ? "flush_leading" : "flush_size") : "added",
+                                                                 "replies":f.reply == "accepted" ? [{"cmd_id":event.data.cmd_id,"status":"ok","output":accepted.output}] : [],
+                                                                 "calls":!flushNow ? [] : stage == "count" ?
+                                                                   [{"slot":"count","callers":batch.items.filter(i,i.cmd_id != "").map(i,{"cmd_id":i.cmd_id,"depth":i.depth}) + waiters.filter(w,batch.items.exists(i,i.item_key == w.item_key)).map(w,{"cmd_id":w.cmd_id,"depth":w.depth}),"target":"youtrack.count_comments","args":{"issue":batch.sink_args.issue,"marker_kind":"Comment","marker_prefix":"v2:agg:" + a.family + "." + hex16(aggregationKey)},"timeout":duration("1m")}] :
+                                                                   stage == "append" ?
+                                                                     [{"slot":"flush","callers":batch.items.filter(i,i.cmd_id != "").map(i,{"cmd_id":i.cmd_id,"depth":i.depth}) + waiters.filter(w,batch.items.exists(i,i.item_key == w.item_key)).map(w,{"cmd_id":w.cmd_id,"depth":w.depth}),"target":"youtrack.append_comment","args":{"issue":batch.sink_args.issue,"comment_id":appendTo.comment_id,"text":batch.text,"part":batch.marker},"timeout":duration("10m")}] :
+                                                                     f.sink.target == "youtrack" ?
+                                                                       [{"slot":"flush","callers":batch.items.filter(i,i.cmd_id != "").map(i,{"cmd_id":i.cmd_id,"depth":i.depth}) + waiters.filter(w,batch.items.exists(i,i.item_key == w.item_key)).map(w,{"cmd_id":w.cmd_id,"depth":w.depth}),"target":"youtrack.comment","args":{"issue":batch.sink_args.issue,"text":batch.text,"marker":batch.marker,"marker_kind":"Comment"},"timeout":duration("10m")}] :
+                                                                       [{"slot":"flush","callers":batch.items.filter(i,i.cmd_id != "").map(i,{"cmd_id":i.cmd_id,"depth":i.depth}) + waiters.filter(w,batch.items.exists(i,i.item_key == w.item_key)).map(w,{"cmd_id":w.cmd_id,"depth":w.depth}),"target":f.sink.target + "." + f.sink.op,"args":batch.sink_args,"timeout":duration("10m")}],
+                                                                 "timers":(appendTo == null ? [{"name":"idle","after":duration("1h")}] : []) +
+                                                                   (flushNow || oldInflight != null ? [] :
+                                                                     size(oldOpen) == 0 && f.mode != "leading" ? [{"name":"flush","after":duration((has(f.window) ? f.window : "10s"))}] :
+                                                                     (lastFlush == null ? false : event.at < timestamp(lastFlush) + duration((has(f.min_gap) ? f.min_gap : "0s"))) ?
+                                                                       [{"name":"flush","after":timestamp(lastFlush) + duration((has(f.min_gap) ? f.min_gap : "0s")) > event.at + duration("1s") ? timestamp(lastFlush) + duration((has(f.min_gap) ? f.min_gap : "0s")) - event.at : duration("1s")}] : [])}
+                                                              )[0]
+                                                            )[0]
+                                                          )[0]
+                                                        )[0]
+                                                      )[0]
+                                                    )[0]
+                                                  )[0]
+                                                )[0]
+                                              )[0]
+                                            )[0]
+                                          )[0]
+                                        )[0]
+                                      )[0]
+                                    )[0]
+                                  )[0]
+                                )[0]
+                            )[0]
+                          )[0]
+                        )[0]
+                      )[0]
+                    )[0]
+                  )[0]
+                )[0]
+              )[0]
+            )[0]
+          )[0]
+        )[0]
+      )[0]
+    call: *item_transition
+    call_cancelled: |
+      [has(data.waiters) ? data.waiters : []].map(waiters,
+        [(has(data.inflight) ? data.inflight : null)].map(inflight,
+          [data.open + (inflight == null ? [] : inflight.items)].map(pending,
+            [pending.filter(i,i.cmd_id == event.data.cmd_id && waiters.exists(w,w.item_key == i.item_key))].map(cancelled,
+              {"state":"active","note":"added",
+               "data":{
+                 "family":data.family,"key":data.key,"aggregation_key":data.aggregation_key,"inc":data.inc,
+                 "next_ord":data.next_ord,"next_batch":data.next_batch,
+                 "open":data.open.map(i,i.cmd_id == event.data.cmd_id ? (waiters.exists(w,w.item_key == i.item_key) ?
+                   {"ord":i.ord,"item_key":i.item_key,"payload":i.payload,"sink_args":i.sink_args,
+                    "cmd_id":waiters.filter(w,w.item_key == i.item_key)[0].cmd_id,"depth":waiters.filter(w,w.item_key == i.item_key)[0].depth,
+                    "added_at":i.added_at,"deadline_at":i.deadline_at,"reply":i.reply} :
+                   {"ord":i.ord,"item_key":i.item_key,"payload":i.payload,"sink_args":i.sink_args,
+                    "cmd_id":"","depth":i.depth,"added_at":i.added_at,"deadline_at":i.deadline_at,"reply":i.reply}) : i),
+                 "inflight":inflight == null ? inflight : {
+                   "b":inflight.b,"items":inflight.items.map(i,i.cmd_id == event.data.cmd_id ? (waiters.exists(w,w.item_key == i.item_key) ?
+                     {"ord":i.ord,"item_key":i.item_key,"payload":i.payload,"sink_args":i.sink_args,
+                      "cmd_id":waiters.filter(w,w.item_key == i.item_key)[0].cmd_id,"depth":waiters.filter(w,w.item_key == i.item_key)[0].depth,
+                      "added_at":i.added_at,"deadline_at":i.deadline_at,"reply":i.reply} :
+                     {"ord":i.ord,"item_key":i.item_key,"payload":i.payload,"sink_args":i.sink_args,
+                      "cmd_id":"","depth":i.depth,"added_at":i.added_at,"deadline_at":i.deadline_at,"reply":i.reply}) : i),
+                   "text":inflight.text,"sink_args":inflight.sink_args,"marker":inflight.marker,"rearms":inflight.rearms,
+                   "stage":inflight.stage,"appended":inflight.appended,"pending_append":inflight.pending_append},
+                 "history":data.history,
+                 "waiters":waiters.filter(w,w.cmd_id != event.data.cmd_id && !(size(cancelled) != 0 && w.cmd_id == waiters.filter(x,x.item_key == cancelled[0].item_key)[0].cmd_id)),
+                 "sink_args":data.sink_args,"append_to":has(data.append_to) ? data.append_to : null,
+                 "last_flush":has(data.last_flush) ? data.last_flush : null,"own":has(data.own) ? data.own : 0,
+                 "expected_start":has(data.expected_start) ? data.expected_start : null}}
+            )[0]
+          )[0]
+        )[0]
+      )[0]
+    signal: |
+      has(data.append_to) && data.append_to != null && event.data.ticket == data.sink_args.issue ?
+        {"state":"done","data":{"family":data.family,"key":data.key,"aggregation_key":data.aggregation_key,"inc":data.inc,
+          "next_ord":data.next_ord,"next_batch":data.next_batch,"open":data.open,"inflight":has(data.inflight) ? data.inflight : null,
+          "history":data.history,"waiters":has(data.waiters) ? data.waiters : [],"sink_args":data.sink_args,"append_to":null,
+          "last_flush":has(data.last_flush) ? data.last_flush : null,"own":has(data.own) ? data.own : 0,"expected_start":null},
+         "result":{"status":"ok","output":{"outcome":"complete"}},"note":"ticket_closed"} :
+        {"state":"active","data":data,"note":"ticket_closed"}
+    result: |
+      [settings.families[data.family]].map(f,
+        [data.inflight].map(b,
+          [has(data.append_to) ? data.append_to : null].map(appendTo,
+            [has(data.history) ? data.history : []].map(history,
+              [has(data.waiters) ? data.waiters : []].map(waiters,
+                event.slot == "count" ?
+                  [has(result.output) && ("items" in result.output) ? result.output.items : []].map(allItems,
+                    [allItems.filter(i,("marker" in i) && i.marker.startsWith("v2:agg:" + data.family + "." + hex16(data.aggregation_key)))].map(items,
+                      [result.status == "ok" && (!has(result.output) || !("truncated" in result.output) || !result.output.truncated) && ("append" in f) && size(items) >= f.append.max_own_comments].map(trim,
+                        [trim ? items.slice(0,size(items)-f.append.keep).map(i,i.comment_id) : []].map(del,
+                          [trim && size(del) == 0].map(direct,
+                            [{"family":data.family,"key":data.key,"aggregation_key":data.aggregation_key,"inc":data.inc,
+                              "next_ord":data.next_ord,"next_batch":data.next_batch,"open":data.open,
+                              "inflight":trim ? {
+                                "b":b.b,"items":b.items,"text":b.text,"sink_args":b.sink_args,"marker":b.marker,
+                                "rearms":b.rearms,"stage":direct ? "append" : b.stage,"appended":direct ? true : b.appended,
+                                "pending_append":{"comment_id":items[size(items)-1].comment_id,"set_at":event.at}} : {
+                                "b":b.b,"items":b.items,"text":b.text,"sink_args":b.sink_args,"marker":b.marker,
+                                "rearms":b.rearms,"stage":result.status == "ok" && (!has(result.output) || !("truncated" in result.output) || !result.output.truncated) ? "send" : "count_failed","appended":false,"pending_append":b.pending_append},
+                              "history":history,"waiters":waiters,"sink_args":data.sink_args,
+                              "append_to":direct ? {"comment_id":items[size(items)-1].comment_id,"set_at":event.at} : appendTo,
+                              "last_flush":has(data.last_flush) ? data.last_flush : null,"own":size(items),
+                              "expected_start":has(data.expected_start) ? data.expected_start : null}].map(nextData,
+                              {"state":"active","data":nextData,"note":direct ? "append_target_set" : (trim ? "trim_comments" : "count_comments"),
+                               "calls":direct ?
+                                 [{"slot":"flush","callers":b.items.filter(i,i.cmd_id != "").map(i,{"cmd_id":i.cmd_id,"depth":i.depth}) + waiters.filter(w,b.items.exists(i,i.item_key == w.item_key)).map(w,{"cmd_id":w.cmd_id,"depth":w.depth}),"target":"youtrack.append_comment","args":{"issue":b.sink_args.issue,"comment_id":items[size(items)-1].comment_id,"text":b.text,"part":b.marker},"timeout":duration("10m")}] :
+                                 trim ?
+                                 [{"slot":"trim","callers":b.items.filter(i,i.cmd_id != "").map(i,{"cmd_id":i.cmd_id,"depth":i.depth}) + waiters.filter(w,b.items.exists(i,i.item_key == w.item_key)).map(w,{"cmd_id":w.cmd_id,"depth":w.depth}),"target":"youtrack.delete_comments","args":{"issue":b.sink_args.issue,"comment_ids":del},"timeout":duration("10m")}] :
+                                 [{"slot":"flush","callers":b.items.filter(i,i.cmd_id != "").map(i,{"cmd_id":i.cmd_id,"depth":i.depth}) + waiters.filter(w,b.items.exists(i,i.item_key == w.item_key)).map(w,{"cmd_id":w.cmd_id,"depth":w.depth}),"target":"youtrack.comment","args":{"issue":b.sink_args.issue,"text":b.text,"marker":b.marker,"marker_kind":"Comment"},"timeout":duration("10m")}]}
+                            )[0]
+                          )[0]
+                        )[0]
+                      )[0]
+                    )[0]
+                  )[0] :
+                event.slot == "trim" ?
+                  {"state":"active","note":result.status == "ok" ? "append_target_set" : "append_target_lost",
+                   "data":{
+                     "family":data.family,"key":data.key,"aggregation_key":data.aggregation_key,"inc":data.inc,
+                     "next_ord":data.next_ord,"next_batch":data.next_batch,"open":data.open,
+                     "inflight":{
+                       "b":b.b,"items":b.items,"text":b.text,"sink_args":b.sink_args,"marker":b.marker,
+                       "rearms":b.rearms,"stage":result.status == "ok" ? "append" : "send","appended":result.status == "ok","pending_append":b.pending_append},
+                     "history":history,"waiters":waiters,"sink_args":data.sink_args,"append_to":result.status == "ok" ? b.pending_append : null,
+                     "last_flush":has(data.last_flush) ? data.last_flush : null,"own":has(data.own) ? data.own : 0,
+                     "expected_start":has(data.expected_start) ? data.expected_start : null},
+                   "calls":result.status == "ok" ?
+                     [{"slot":"flush","callers":b.items.filter(i,i.cmd_id != "").map(i,{"cmd_id":i.cmd_id,"depth":i.depth}) + waiters.filter(w,b.items.exists(i,i.item_key == w.item_key)).map(w,{"cmd_id":w.cmd_id,"depth":w.depth}),"target":"youtrack.append_comment","args":{"issue":b.sink_args.issue,"comment_id":b.pending_append.comment_id,"text":b.text,"part":b.marker},"timeout":duration("10m")}] :
+                     [{"slot":"flush","callers":b.items.filter(i,i.cmd_id != "").map(i,{"cmd_id":i.cmd_id,"depth":i.depth}) + waiters.filter(w,b.items.exists(i,i.item_key == w.item_key)).map(w,{"cmd_id":w.cmd_id,"depth":w.depth}),"target":"youtrack.comment","args":{"issue":b.sink_args.issue,"text":b.text,"marker":b.marker,"marker_kind":"Comment"},"timeout":duration("10m")}]} :
+                [result.status == "expired" || (has(result.error) && result.error != null && result.error.class == "expired")].map(expired,
+                  [b.stage].map(flushTarget,
+                    expired && int(b.rearms) < (has(f.rearms) ? f.rearms : 2) ?
+                      {"state":"active","note":"rearm",
+                       "data":{
+                         "family":data.family,"key":data.key,"aggregation_key":data.aggregation_key,"inc":data.inc,
+                         "next_ord":data.next_ord,"next_batch":data.next_batch,"open":data.open,
+                         "inflight":{
+                           "b":b.b,"items":b.items,"text":b.text,"sink_args":b.sink_args,"marker":b.marker,
+                           "rearms":int(b.rearms) + 1,"stage":b.stage,"appended":b.appended,"pending_append":b.pending_append},
+                         "history":history,"waiters":waiters,"sink_args":data.sink_args,"append_to":appendTo,
+                         "last_flush":has(data.last_flush) ? data.last_flush : null,"own":has(data.own) ? data.own : 0,
+                         "expected_start":has(data.expected_start) ? data.expected_start : null},
+                       "calls":flushTarget == "append" ?
+                         [{"slot":"flush","callers":b.items.filter(i,i.cmd_id != "").map(i,{"cmd_id":i.cmd_id,"depth":i.depth}) + waiters.filter(w,b.items.exists(i,i.item_key == w.item_key)).map(w,{"cmd_id":w.cmd_id,"depth":w.depth}),"target":"youtrack.append_comment","args":{"issue":b.sink_args.issue,"comment_id":appendTo.comment_id,"text":b.text,"part":b.marker},"timeout":duration("10m")}] :
+                         f.sink.target == "youtrack" ?
+                           [{"slot":"flush","callers":b.items.filter(i,i.cmd_id != "").map(i,{"cmd_id":i.cmd_id,"depth":i.depth}) + waiters.filter(w,b.items.exists(i,i.item_key == w.item_key)).map(w,{"cmd_id":w.cmd_id,"depth":w.depth}),"target":"youtrack.comment","args":{"issue":b.sink_args.issue,"text":b.text,"marker":b.marker,"marker_kind":"Comment"},"timeout":duration("10m")}] :
+                           [{"slot":"flush","callers":b.items.filter(i,i.cmd_id != "").map(i,{"cmd_id":i.cmd_id,"depth":i.depth}) + waiters.filter(w,b.items.exists(i,i.item_key == w.item_key)).map(w,{"cmd_id":w.cmd_id,"depth":w.depth}),"target":f.sink.target + "." + f.sink.op,"args":b.sink_args,"timeout":duration("10m")}]} :
+                    !expired && result.status != "ok" && flushTarget == "append" &&
+                      (result.error.code in ["not_found","issue_not_found","not_own_comment","comment_full"]) ?
+                      {"state":"active","note":"append_target_lost",
+                       "data":{"family":data.family,"key":data.key,"aggregation_key":data.aggregation_key,"inc":data.inc,
+                         "next_ord":data.next_ord,"next_batch":data.next_batch,"open":data.open,
+                         "inflight":{
+                           "b":b.b,"items":b.items,"text":b.text,"sink_args":b.sink_args,"marker":b.marker,
+                           "rearms":b.rearms,"stage":"send","appended":false,"pending_append":b.pending_append},
+                         "history":history,"waiters":waiters,"sink_args":data.sink_args,"append_to":null,
+                         "last_flush":has(data.last_flush) ? data.last_flush : null,"own":has(data.own) ? data.own : 0,
+                         "expected_start":has(data.expected_start) ? data.expected_start : null},
+                       "calls":[{"slot":"flush","callers":b.items.filter(i,i.cmd_id != "").map(i,{"cmd_id":i.cmd_id,"depth":i.depth}) + waiters.filter(w,b.items.exists(i,i.item_key == w.item_key)).map(w,{"cmd_id":w.cmd_id,"depth":w.depth}),"target":"youtrack.comment","args":{"issue":b.sink_args.issue,"text":b.text,"marker":b.marker,"marker_kind":"Comment"},"timeout":duration("10m")}]} :
+                    [expired].map(unconfirmed,
+                      [result.status == "ok"].map(succeeded,
+                        [flushTarget == "append"].map(appended,
+                          [appendTo].map(nextAppendTo,
+                            [succeeded ? {
+                              "outcome":"complete","batch":b.b,
+                              "external_id":f.sink.target == "grafana" ? result.output.blob : result.output.comment_id,
+                              "reused":has(result.output) && ("reused" in result.output) ? result.output.reused : false,
+                              "appended":appended} : json_decode(bytes("null"))].map(replyOutput,
+                              [unconfirmed ? {"class":"expired","code":"unconfirmed"} :
+                                (has(result.error) && result.error != null ? {"class":result.error.class,"code":result.error.code} : json_decode(bytes("null")))].map(replyError,
+                                [{"status":succeeded ? "ok" : "failed","output":replyOutput,"error":replyError}].map(answer,
+                                  [b.items.filter(i,i.reply == "delivered" && i.cmd_id != "").map(i,{"cmd_id":i.cmd_id,"status":answer.status,"output":answer.output,"error":answer.error}) +
+                                    waiters.filter(w,b.items.exists(i,i.item_key == w.item_key && i.reply == "delivered")).map(w,{"cmd_id":w.cmd_id,"status":answer.status,"output":answer.output,"error":answer.error})].map(doneReplies,
+                                    [b.items.filter(i,i.reply == "delivered").map(i,{"item_key":i.item_key,"status":answer.status,"output":answer.output,"error":answer.error})].map(additions,
+                                      [(size(history + additions) > 256 ? (history + additions).slice(size(history + additions)-256,size(history + additions)) : history + additions)].map(nextHistory,
+                                        [waiters.filter(w,!b.items.exists(i,i.item_key == w.item_key))].map(nextWaiters,
+                                          [has(data.last_flush) ? data.last_flush : null].map(lastFlush,
+                                            [size(data.open) != 0 && (lastFlush == null ? true : event.at >= timestamp(lastFlush) + duration((has(f.min_gap) ? f.min_gap : "0s")))].map(nextNow,
+                                              [(size(data.open) > (has(f.max_items) ? f.max_items : 20) ? data.open.slice(0,(has(f.max_items) ? f.max_items : 20)) : data.open)].map(limitItems,
+                                                [limitItems.filter(x,size(bytes(limitItems.filter(y,int(y.ord) <= int(x.ord)).map(y,(f.compose == "agg_compose_prepared" ? md_prepared(type(y.payload) == string ? y.payload : (type(y.payload) == map && ("text" in y.payload) ? y.payload.text : json_encode(y.payload)),65536) : md_text(type(y.payload) == string ? y.payload : (type(y.payload) == map && ("text" in y.payload) ? y.payload.text : json_encode(y.payload)),65536))).join("\n"))) <= (has(f.max_bytes) ? f.max_bytes : 16384) - 150)].map(fit,
+                                                  [data.open.slice(size(fit),size(data.open))].map(rest,
+                                                    [(f.compose == "agg_compose_prepared" ? agg_compose_prepared(fit.map(i,i.payload),{"text":"","max_items":(has(f.max_items) ? f.max_items : 20),"max_bytes":(has(f.max_bytes) ? f.max_bytes : 16384)}) : agg_compose_comment(fit.map(i,i.payload),{"text":"","max_items":(has(f.max_items) ? f.max_items : 20),"max_bytes":(has(f.max_bytes) ? f.max_bytes : 16384)}))].map(composed,
+                                                      [(("append" in f) && nextAppendTo == null) ? "count" : ((("append" in f) && nextAppendTo != null) ? "append" : "send")].map(stage,
+                                                        [{"b":int(data.next_batch),"items":fit,"text":composed.text,"sink_args":data.sink_args,
+                                                          "marker":"v2:agg:" + data.family + "." + hex16(data.aggregation_key) + "." + data.inc + "." + string(int(data.next_batch)),
+                                                          "rearms":0,"stage":stage,"appended":stage == "append","pending_append":null}].map(nextBatch,
+                                                          [{"family":data.family,"key":data.key,"aggregation_key":data.aggregation_key,"inc":data.inc,
+                                                            "next_ord":data.next_ord,"next_batch":int(data.next_batch) + (nextNow ? 1 : 0),
+                                                            "open":nextNow ? rest : data.open,"inflight":nextNow ? nextBatch : json_decode(bytes("null")),
+                                                            "history":nextHistory,"waiters":nextWaiters,"sink_args":data.sink_args,"append_to":nextAppendTo,
+                                                            "last_flush":nextNow ? event.at : lastFlush,"own":has(data.own) ? data.own : 0,"expected_start":null}].map(nextData,
+                                                            {"state":"active","data":nextData,"replies":doneReplies,
+                                                             "note":nextNow ? "flush_after_result" : (size(data.open) != 0 ? "gap_wait" : "batch_done"),
+                                                             "calls":!nextNow ? [] : stage == "count" ?
+                                                               [{"slot":"count","callers":nextBatch.items.filter(i,i.cmd_id != "").map(i,{"cmd_id":i.cmd_id,"depth":i.depth}) + nextWaiters.filter(w,nextBatch.items.exists(i,i.item_key == w.item_key)).map(w,{"cmd_id":w.cmd_id,"depth":w.depth}),"target":"youtrack.count_comments","args":{"issue":nextBatch.sink_args.issue,"marker_kind":"Comment","marker_prefix":"v2:agg:" + data.family + "." + hex16(data.aggregation_key)},"timeout":duration("1m")}] :
+                                                               stage == "append" ?
+                                                                 [{"slot":"flush","callers":nextBatch.items.filter(i,i.cmd_id != "").map(i,{"cmd_id":i.cmd_id,"depth":i.depth}) + nextWaiters.filter(w,nextBatch.items.exists(i,i.item_key == w.item_key)).map(w,{"cmd_id":w.cmd_id,"depth":w.depth}),"target":"youtrack.append_comment","args":{"issue":nextBatch.sink_args.issue,"comment_id":nextAppendTo.comment_id,"text":nextBatch.text,"part":nextBatch.marker},"timeout":duration("10m")}] :
+                                                                 f.sink.target == "youtrack" ?
+                                                                   [{"slot":"flush","callers":nextBatch.items.filter(i,i.cmd_id != "").map(i,{"cmd_id":i.cmd_id,"depth":i.depth}) + nextWaiters.filter(w,nextBatch.items.exists(i,i.item_key == w.item_key)).map(w,{"cmd_id":w.cmd_id,"depth":w.depth}),"target":"youtrack.comment","args":{"issue":nextBatch.sink_args.issue,"text":nextBatch.text,"marker":nextBatch.marker,"marker_kind":"Comment"},"timeout":duration("10m")}] :
+                                                                   [{"slot":"flush","callers":nextBatch.items.filter(i,i.cmd_id != "").map(i,{"cmd_id":i.cmd_id,"depth":i.depth}) + nextWaiters.filter(w,nextBatch.items.exists(i,i.item_key == w.item_key)).map(w,{"cmd_id":w.cmd_id,"depth":w.depth}),"target":f.sink.target + "." + f.sink.op,"args":nextBatch.sink_args,"timeout":duration("10m")}],
+                                                             "timers":nextNow ? [] : size(data.open) != 0 ?
+                                                               [{"name":"flush","after":lastFlush != null && timestamp(lastFlush) + duration((has(f.min_gap) ? f.min_gap : "0s")) > event.at + duration("1s") ? timestamp(lastFlush) + duration((has(f.min_gap) ? f.min_gap : "0s")) - event.at : duration("1s")}] :
+                                                               nextAppendTo == null ? [{"name":"idle","after":duration("1h")}] : []}
+                                                          )[0]
+                                                        )[0]
+                                                      )[0]
+                                                    )[0]
+                                                  )[0]
+                                                )[0]
+                                              )[0]
+                                            )[0]
+                                          )[0]
+                                        )[0]
+                                      )[0]
+                                    )[0]
+                                  )[0]
+                                )[0]
+                              )[0]
+                            )[0]
+                          )[0]
+                        )[0]
+                      )[0]
+                    )[0]
+                  )[0]
+                )[0]
+              )[0]
+            )[0]
+          )[0]
+        )[0]
+      )[0]
+    timer: |
+      event.name == "idle" ?
+        (has(data.append_to) && data.append_to != null ?
+          {"state":"active","data":data,"note":"batch_done"} :
+          size(data.open) == 0 && (has(data.inflight) && data.inflight == null) ?
+            {"state":"done","data":data,"result":{"status":"ok","output":{"outcome":"complete"}},"note":"idle_end"} :
+            {"state":"active","data":data,"note":"gap_wait","timers":[{"name":"idle","after":duration("1h")}]}) :
+      event.name != "flush" ? {"state":"active","data":data,"note":"gap_wait"} :
+      [settings.families[data.family]].map(f,
+        [data.open].map(oldOpen,
+          [has(data.expected_start) ? data.expected_start : null].map(expectedStart,
+            [oldOpen.filter(i,(expectedStart == null || i.deadline_at == null) ? false : event.at >= timestamp(i.deadline_at) && timestamp(expectedStart) > timestamp(i.deadline_at))].map(expiredItems,
+              [oldOpen.filter(i,(expectedStart == null || i.deadline_at == null) ? true : !(event.at >= timestamp(i.deadline_at) && timestamp(expectedStart) > timestamp(i.deadline_at)))].map(remaining,
+                [{"status":"failed","output":null,"error":{"class":"expired","code":"wait_exceeded"}}].map(answer,
+                  [has(data.waiters) ? data.waiters : []].map(waiters,
+                    [expiredItems.filter(i,i.reply == "delivered" && i.cmd_id != "").map(i,{"cmd_id":i.cmd_id,"status":answer.status,"output":answer.output,"error":answer.error}) +
+                      waiters.filter(w,expiredItems.exists(i,i.item_key == w.item_key && i.reply == "delivered")).map(w,{"cmd_id":w.cmd_id,"status":answer.status,"output":answer.output,"error":answer.error})].map(expiredReplies,
+                      [(has(data.history) ? data.history : []).filter(h,!expiredItems.exists(i,i.item_key == h.item_key))].map(history,
+                        [expiredItems.map(i,{"item_key":i.item_key,"status":answer.status,"output":answer.output,"error":answer.error})].map(additions,
+                          [(size(history + additions) > 256 ? (history + additions).slice(size(history + additions)-256,size(history + additions)) : history + additions)].map(nextHistory,
+                            [waiters.filter(w,!expiredItems.exists(i,i.item_key == w.item_key))].map(nextWaiters,
+                              [has(data.inflight) ? data.inflight : null].map(oldInflight,
+                                [has(data.last_flush) ? data.last_flush : null].map(lastFlush,
+                                  [oldInflight == null && size(remaining) != 0 && (lastFlush == null ? true : event.at >= timestamp(lastFlush) + duration((has(f.min_gap) ? f.min_gap : "0s")))].map(flushNow,
+                                    [(size(remaining) > (has(f.max_items) ? f.max_items : 20) ? remaining.slice(0,(has(f.max_items) ? f.max_items : 20)) : remaining)].map(limitItems,
+                                      [limitItems.filter(x,size(bytes(limitItems.filter(y,int(y.ord) <= int(x.ord)).map(y,(f.compose == "agg_compose_prepared" ? md_prepared(type(y.payload) == string ? y.payload : (type(y.payload) == map && ("text" in y.payload) ? y.payload.text : json_encode(y.payload)),65536) : md_text(type(y.payload) == string ? y.payload : (type(y.payload) == map && ("text" in y.payload) ? y.payload.text : json_encode(y.payload)),65536))).join("\n"))) <= (has(f.max_bytes) ? f.max_bytes : 16384) - 150)].map(fit,
+                                        [remaining.slice(size(fit),size(remaining))].map(rest,
+                                          [(f.compose == "agg_compose_prepared" ? agg_compose_prepared(fit.map(i,i.payload),{"text":"","max_items":(has(f.max_items) ? f.max_items : 20),"max_bytes":(has(f.max_bytes) ? f.max_bytes : 16384)}) : agg_compose_comment(fit.map(i,i.payload),{"text":"","max_items":(has(f.max_items) ? f.max_items : 20),"max_bytes":(has(f.max_bytes) ? f.max_bytes : 16384)}))].map(composed,
+                                            [has(data.append_to) ? data.append_to : null].map(appendTo,
+                                              [(("append" in f) && appendTo == null) ? "count" : ((("append" in f) && appendTo != null) ? "append" : "send")].map(stage,
+                                                [{"b":int(data.next_batch),"items":fit,"text":composed.text,"sink_args":data.sink_args,
+                                                  "marker":"v2:agg:" + data.family + "." + hex16(data.aggregation_key) + "." + data.inc + "." + string(int(data.next_batch)),
+                                                  "rearms":0,"stage":stage,"appended":stage == "append","pending_append":null}].map(batch,
+                                                  [remaining.filter(i,(expectedStart == null || i.deadline_at == null) ? false : timestamp(expectedStart) > timestamp(i.deadline_at) && remaining.all(j,j.deadline_at == null ? true : timestamp(i.deadline_at) <= timestamp(j.deadline_at)))].map(nextDeadline,
+                                                    [{"family":data.family,"key":data.key,"aggregation_key":data.aggregation_key,"inc":data.inc,
+                                                      "next_ord":data.next_ord,"next_batch":int(data.next_batch) + (flushNow ? 1 : 0),
+                                                      "open":flushNow ? rest : remaining,"inflight":flushNow ? batch : oldInflight,
+                                                      "history":nextHistory,"waiters":nextWaiters,"sink_args":data.sink_args,"append_to":appendTo,
+                                                      "last_flush":flushNow ? event.at : lastFlush,"own":has(data.own) ? data.own : 0,
+                                                      "expected_start":flushNow ? null : expectedStart}].map(nextData,
+                                                      {"state":"active","data":nextData,"replies":expiredReplies,
+                                                       "note":size(expiredItems) != 0 ? "wait_exceeded" : "flush_window",
+                                                       "outcome":size(expiredItems) != 0 ? "wait_exceeded:" + string(size(expiredItems)) : "aggregate_flush",
+                                                       "calls":!flushNow ? [] : stage == "count" ?
+                                                         [{"slot":"count","callers":batch.items.filter(i,i.cmd_id != "").map(i,{"cmd_id":i.cmd_id,"depth":i.depth}) + nextWaiters.filter(w,batch.items.exists(i,i.item_key == w.item_key)).map(w,{"cmd_id":w.cmd_id,"depth":w.depth}),"target":"youtrack.count_comments","args":{"issue":batch.sink_args.issue,"marker_kind":"Comment","marker_prefix":"v2:agg:" + data.family + "." + hex16(data.aggregation_key)},"timeout":duration("1m")}] :
+                                                         stage == "append" ?
+                                                           [{"slot":"flush","callers":batch.items.filter(i,i.cmd_id != "").map(i,{"cmd_id":i.cmd_id,"depth":i.depth}) + nextWaiters.filter(w,batch.items.exists(i,i.item_key == w.item_key)).map(w,{"cmd_id":w.cmd_id,"depth":w.depth}),"target":"youtrack.append_comment","args":{"issue":batch.sink_args.issue,"comment_id":appendTo.comment_id,"text":batch.text,"part":batch.marker},"timeout":duration("10m")}] :
+                                                           f.sink.target == "youtrack" ?
+                                                             [{"slot":"flush","callers":batch.items.filter(i,i.cmd_id != "").map(i,{"cmd_id":i.cmd_id,"depth":i.depth}) + nextWaiters.filter(w,batch.items.exists(i,i.item_key == w.item_key)).map(w,{"cmd_id":w.cmd_id,"depth":w.depth}),"target":"youtrack.comment","args":{"issue":batch.sink_args.issue,"text":batch.text,"marker":batch.marker,"marker_kind":"Comment"},"timeout":duration("10m")}] :
+                                                             [{"slot":"flush","callers":batch.items.filter(i,i.cmd_id != "").map(i,{"cmd_id":i.cmd_id,"depth":i.depth}) + nextWaiters.filter(w,batch.items.exists(i,i.item_key == w.item_key)).map(w,{"cmd_id":w.cmd_id,"depth":w.depth}),"target":f.sink.target + "." + f.sink.op,"args":batch.sink_args,"timeout":duration("10m")}],
+                                                       "timers":flushNow ? [] : size(nextDeadline) != 0 ?
+                                                         [{"name":"flush","after":timestamp(nextDeadline[0].deadline_at) > event.at + duration("1s") ? timestamp(nextDeadline[0].deadline_at) - event.at : duration("1s")}] :
+                                                         size(remaining) == 0 && oldInflight == null ?
+                                                           (appendTo == null ? [{"name":"idle","after":duration("1h")}] : []) :
+                                                           oldInflight != null ? [] :
+                                                             [{"name":"flush","after":lastFlush != null && timestamp(lastFlush) + duration((has(f.min_gap) ? f.min_gap : "0s")) > event.at + duration("1s") ? timestamp(lastFlush) + duration((has(f.min_gap) ? f.min_gap : "0s")) - event.at : duration("1s")}]}
+                                                    )[0]
+                                                  )[0]
+                                                )[0]
+                                              )[0]
+                                            )[0]
+                                          )[0]
+                                        )[0]
+                                      )[0]
+                                    )[0]
+                                  )[0]
+                                )[0]
+                              )[0]
+                            )[0]
+                          )[0]
+                        )[0]
+                      )[0]
+                    )[0]
+                  )[0]
+                )[0]
+              )[0]
+            )[0]
+          )[0]
+        )[0]
+      )[0]
+  done:
+    terminal: true
+on_waiting: |
+  [timestamp(event.waiting.expected_start)].map(expectedStart,
+    [data.open.filter(i,i.deadline_at == null ? false : data.open.all(j,j.deadline_at == null ? true : timestamp(i.deadline_at) <= timestamp(j.deadline_at)))].map(earliest,
+      {"state":"active","note":"waiting_signal",
+       "data":{
+         "family":data.family,"key":data.key,"aggregation_key":data.aggregation_key,"inc":data.inc,
+         "next_ord":data.next_ord,"next_batch":data.next_batch,"open":data.open,"inflight":has(data.inflight) ? data.inflight : null,
+         "history":has(data.history) ? data.history : [],"waiters":has(data.waiters) ? data.waiters : [],
+         "sink_args":data.sink_args,"append_to":has(data.append_to) ? data.append_to : null,
+         "last_flush":has(data.last_flush) ? data.last_flush : null,"own":has(data.own) ? data.own : 0,
+         "expected_start":expectedStart},
+       "timers":size(earliest) != 0 && expectedStart > timestamp(earliest[0].deadline_at) ?
+         [{"name":"flush","after":timestamp(earliest[0].deadline_at) > event.at + duration("1s") ? timestamp(earliest[0].deadline_at) - event.at : duration("1s")}] : []}
+    )[0]
+  )[0]

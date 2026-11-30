@@ -1,0 +1,60 @@
+kind: process
+name: ticket_comment_once
+layer: low
+calls: [aggregate]
+callable: true
+initial: running
+targets: [aggregate]
+max_slots: 1
+max_lifetime: 15m
+max_transitions: 8
+states:
+  running:
+    start: |-
+      [size(params) == 4 && has(params.params) && type(params.params) == map &&
+       has(params.plan_key) && type(params.plan_key) == string && params.plan_key != "" &&
+       has(params.window) && type(params.window) == map && size(params.window) == 2 &&
+       has(params.window.from_ms) && (type(params.window.from_ms) in [int, double] && int(params.window.from_ms) == params.window.from_ms) &&
+       has(params.window.to_ms) && (type(params.window.to_ms) in [int, double] && int(params.window.to_ms) == params.window.to_ms) && params.window.from_ms < params.window.to_ms &&
+       has(params.budget) && type(params.budget) == map && size(params.budget) == 1 &&
+       has(params.budget.max_renders) && (type(params.budget.max_renders) in [int, double] && int(params.budget.max_renders) == params.budget.max_renders) && params.budget.max_renders == 0 &&
+       has(params.params.ticket) && type(params.params.ticket) == string && params.params.ticket != "" &&
+       has(params.params.text) && type(params.params.text) == string && params.params.text != "" &&
+       has(params.params.marker) && type(params.params.marker) == string && params.params.marker != "" &&
+       !params.params.text.split("\n").exists(line, line.lowerAscii() == params.params.marker.lowerAscii())
+      ].map(valid, valid ? [{
+        "key": "yt_slices:" + params.params.ticket,
+        "args": {
+          "family": "yt_slices",
+          "key": "yt_slices:" + params.params.ticket,
+          "item_key": "slice:" + params.params.ticket + ":" + sha256(params.params.marker).substring(0, 32),
+          "payload": {"text": params.params.text, "marker": params.params.marker},
+          "sink_args": {"issue": params.params.ticket}
+        }
+      }].map(c, {
+        "state": "running", "data": {"key": "comment", "kind": "comment"},
+        "calls": [{"slot": "comment", "target": "aggregate", "key": c.key, "timeout": not_after - event.at < duration("1s") ? duration("1s") : not_after - event.at, "args": c.args}],
+        "note": "comment submitted"
+      })[0] : {
+        "state": "done", "data": {},
+        "result": {"status": "failed", "error": {"class": "invalid", "code": "args_schema"}},
+        "note": "invalid args"
+      })[0]
+    result: |-
+      result.status == "ok" && has(result.output.external_id) ? {
+        "state": "done", "data": data,
+        "result": {"status": "ok", "output": {
+          "outcome": "complete", "items": [{"key": data.key, "kind": data.kind, "outcome": "complete"}], "cost": {"renders": 0, "calls": 1}
+        }}, "note": "comment delivered"
+      } : result.status == "ok" ? {
+        "state": "done", "data": data,
+        "result": {"status": "ok", "output": {
+          "outcome": "failed", "items": [{"key": data.key, "kind": data.kind, "outcome": "failed", "error": {"class": "invalid", "code": "bad_answer"}}], "cost": {"renders": 0, "calls": 1}
+        }}, "note": "comment answer has no external id"
+      } : {
+        "state": "done", "data": data,
+        "result": {"status": "ok", "output": {
+          "outcome": "failed", "items": [{"key": data.key, "kind": data.kind, "outcome": "failed", "error": {"class": result.error.class, "code": result.error.code}}], "cost": {"renders": 0, "calls": 1}
+        }}, "note": "comment final failure"
+      }
+  done: {"terminal": true}

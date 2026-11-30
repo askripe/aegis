@@ -77,6 +77,14 @@ steps:
     when: 'tid != input.data.issue'
     message: closure skipped
     fields: '{"state": "other ticket"}'
+  - do: emit
+    key: '"ticket_closed." + tid + "." + link.episode'
+    subject: aegis.ticket.closed
+    msg_id: '"ticket-closed:" + tid + ":" + link.episode'
+    data: '{"schema_version": 1, "ticket": tid, "link": ticket_index.link, "episode": link.episode}'
+    guard: {key: 'ticket_index.link', member: '"state"', equals: '"closed"'}
+    in_progress: '"in progress before the ticket-closed outbox write: " + cause'
+    error: '"write the ticket-closed outbox entry: " + cause'
   - do: store_put
     store: data
     mode: overwrite

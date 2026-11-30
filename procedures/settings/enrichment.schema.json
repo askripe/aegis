@@ -1,0 +1,238 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "enabled": {"type": "boolean"},
+    "render_wait_max": {"$ref": "#/$defs/duration", "default": "5m"},
+    "links": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["grafana_base", "runbook_prefixes"],
+      "properties": {
+        "grafana_base": {"type": "string", "pattern": "^https://"},
+        "runbook_prefixes": {"type": "array", "items": {"type": "string", "pattern": "^https://"}}
+      }
+    },
+    "render": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["mode", "size"],
+      "properties": {
+        "mode": {"enum": ["enabled", "disabled"]},
+        "size": {"enum": ["s", "m", "l"], "default": "l"}
+      }
+    },
+    "defaults": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "window": {"$ref": "#/$defs/window"},
+        "repeat": {"$ref": "#/$defs/repeat"},
+        "limits": {"$ref": "#/$defs/limits"}
+      }
+    },
+    "families": {
+      "type": "object",
+      "additionalProperties": {"$ref": "#/$defs/family"}
+    },
+    "profiles": {
+      "type": "array",
+      "items": {"$ref": "#/$defs/profile"}
+    },
+    "runbooks": {
+      "type": "array",
+      "items": {"$ref": "#/$defs/runbook"}
+    },
+    "pilot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["profiles"],
+      "properties": {
+        "profiles": {"type": "array", "items": {"type": "string"}, "uniqueItems": true}
+      }
+    }
+  },
+  "$defs": {
+    "duration": {
+      "type": "string",
+      "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))+$"
+    },
+    "stringMap": {
+      "type": "object",
+      "additionalProperties": {"type": "string"}
+    },
+    "numberMap": {
+      "type": "object",
+      "additionalProperties": {"type": "number"}
+    },
+    "window": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "before": {"$ref": "#/$defs/duration"},
+        "after": {"$ref": "#/$defs/duration"},
+        "after_cap": {"$ref": "#/$defs/duration"},
+        "max": {"$ref": "#/$defs/duration"}
+      }
+    },
+    "repeat": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "items": {"type": "array", "items": {"$ref": "#/$defs/item"}},
+        "min_interval": {"$ref": "#/$defs/duration"},
+        "max_slices": {"type": "integer", "minimum": 0, "maximum": 18},
+        "on_closed": {"enum": ["finish", "abandon"]},
+        "first_firing_max_age": {"$ref": "#/$defs/duration"}
+      }
+    },
+    "limits": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "run_timeout": {"$ref": "#/$defs/duration"},
+        "comment_timeout": {"$ref": "#/$defs/duration"},
+        "max_renders": {"type": "integer", "minimum": 0, "maximum": 12},
+        "max_renders_total": {"type": "integer", "minimum": 0, "maximum": 30},
+        "max_items": {"type": "integer", "minimum": 1, "maximum": 30},
+        "max_comment_bytes": {"type": "integer", "minimum": 1024, "maximum": 16384},
+        "max_series": {"type": "integer", "minimum": 1, "maximum": 50},
+        "max_log_lines": {"type": "integer", "minimum": 0, "maximum": 200},
+        "max_alerts": {"type": "integer", "minimum": 1, "maximum": 100}
+      }
+    },
+    "match": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["alertnames"],
+      "properties": {
+        "alertnames": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}},
+        "labels": {"$ref": "#/$defs/stringMap"}
+      }
+    },
+    "scope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["clusters", "namespaces", "nonprod"],
+      "properties": {
+        "clusters": {"type": "array", "items": {"type": "string"}},
+        "namespaces": {"type": "array", "items": {"type": "string"}},
+        "nonprod": {"enum": ["skip", "queries_only"]}
+      }
+    },
+    "item": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id"],
+      "properties": {
+        "id": {"type": "string", "pattern": "^[a-z0-9-]{1,40}$"},
+        "window": {"type": "string"},
+        "panel": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["dashboard"],
+          "properties": {
+            "dashboard": {"type": "string", "minLength": 1},
+            "panel_id": {"type": ["integer", "string"]},
+            "title": {"type": "string", "minLength": 1}
+          },
+          "oneOf": [{"required": ["panel_id"]}, {"required": ["title"]}]
+        },
+        "query": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["datasource", "kind", "template", "matchers", "title"],
+          "properties": {
+            "datasource": {"type": "string", "minLength": 1},
+            "kind": {"enum": ["metrics_range", "metrics_instant", "logs_range"]},
+            "template": {"type": "string", "minLength": 1},
+            "matchers": {"type": "array", "items": {"type": "string"}},
+            "params": {"$ref": "#/$defs/numberMap"},
+            "title": {"type": "string", "minLength": 1}
+          }
+        },
+        "active_alerts": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "filter_labels": {"type": "array", "items": {"type": "string"}}
+          }
+        },
+        "explore": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["from"],
+          "properties": {"from": {"type": "string", "pattern": "^[a-z0-9-]{1,40}$"}}
+        },
+        "link": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["dashboard"],
+          "properties": {"dashboard": {"type": "string", "minLength": 1}}
+        },
+        "compare": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["offset", "items"],
+          "properties": {
+            "offset": {"$ref": "#/$defs/duration"},
+            "items": {"type": "array", "minItems": 1, "items": {"type": "string", "pattern": "^[a-z0-9-]{1,40}$"}}
+          }
+        }
+      },
+      "oneOf": [
+        {"required": ["panel"]},
+        {"required": ["query"]},
+        {"required": ["active_alerts"]},
+        {"required": ["explore"]},
+        {"required": ["link"]},
+        {"required": ["compare"]}
+      ]
+    },
+    "family": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["vars", "required_vars", "items"],
+      "properties": {
+        "vars": {"$ref": "#/$defs/stringMap"},
+        "required_vars": {"type": "array", "items": {"type": "string"}, "uniqueItems": true},
+        "items": {"type": "array", "items": {"$ref": "#/$defs/item"}},
+        "repeat": {"$ref": "#/$defs/repeat"},
+        "window": {"type": ["string", "object"]},
+        "limits": {"$ref": "#/$defs/limits"}
+      }
+    },
+    "profile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "extends", "match", "scope"],
+      "properties": {
+        "name": {"type": "string", "minLength": 1},
+        "extends": {"type": "string", "minLength": 1},
+        "enabled": {"type": "boolean"},
+        "match": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/match"}},
+        "scope": {"$ref": "#/$defs/scope"},
+        "params": {"$ref": "#/$defs/stringMap"},
+        "vars": {"$ref": "#/$defs/stringMap"},
+        "required_vars": {"type": "array", "items": {"type": "string"}, "uniqueItems": true},
+        "items": {"type": "array", "items": {"$ref": "#/$defs/item"}},
+        "repeat": {"$ref": "#/$defs/repeat"},
+        "window": {"type": ["string", "object"]},
+        "limits": {"$ref": "#/$defs/limits"}
+      }
+    },
+    "runbook": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["runbook", "catalog_id", "alertnames"],
+      "properties": {
+        "runbook": {"type": "string", "pattern": "^ITI-A-[0-9]+$"},
+        "catalog_id": {"type": "string", "minLength": 1},
+        "alertnames": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}},
+        "profile": {"type": "string", "minLength": 1},
+        "disabled": {"type": "string", "minLength": 1}
+      },
+      "oneOf": [{"required": ["profile"]}, {"required": ["disabled"]}]
+    }
+  }
+}

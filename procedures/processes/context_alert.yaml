@@ -1,0 +1,68 @@
+kind: process
+name: context_alert
+layer: high
+calls: [panel_resolve, panel_render_attach, query_run_summarize]
+callable: true
+initial: running
+targets: [panel_resolve, panel_render_attach, query_run_summarize]
+max_slots: 2
+max_lifetime: 15m
+max_transitions: 10
+states:
+  running:
+    start: |-
+      [size(params) == 4 && has(params.params) && type(params.params) == map &&
+       has(params.plan_key) && type(params.plan_key) == string && params.plan_key != "" &&
+       has(params.window) && type(params.window) == map && size(params.window) == 2 && has(params.window.from_ms) && (type(params.window.from_ms) in [int, double] && int(params.window.from_ms) == params.window.from_ms) && has(params.window.to_ms) && (type(params.window.to_ms) in [int, double] && int(params.window.to_ms) == params.window.to_ms) && params.window.from_ms < params.window.to_ms &&
+       has(params.budget) && type(params.budget) == map && size(params.budget) == 1 && has(params.budget.max_renders) && (type(params.budget.max_renders) in [int, double] && int(params.budget.max_renders) == params.budget.max_renders) && params.budget.max_renders >= 0 &&
+       has(params.params.ticket) && type(params.params.ticket) == string && params.params.ticket != "" &&
+       has(params.params.item) && type(params.params.item) == map && (has(params.params.item.panel) ? 1 : 0) + (has(params.params.item.query) ? 1 : 0) == 1 &&
+       (has(params.params.item.panel) ? type(params.params.item.panel) == map : type(params.params.item.query) == map) &&
+       (!has(params.params.item.id) || type(params.params.item.id) == string && params.params.item.id != "") &&
+       has(params.params.vars) && type(params.params.vars) == map && params.params.vars.all(k, type(params.params.vars[k]) == string) &&
+       (!has(params.params.size) || type(params.params.size) == string && params.params.size != "") &&
+       (!has(params.params.item.panel) || has(params.params.attachment) && type(params.params.attachment) == string && params.params.attachment != "")
+      ].map(valid, !valid ? {
+        "state": "done", "data": {}, "result": {"status": "failed", "error": {"class": "invalid", "code": "args_schema"}}, "note": "invalid args"
+      } : [has(params.params.item.panel)].map(panel,
+        panel && params.budget.max_renders == 0 ? {
+          "state": "done", "data": {}, "result": {"status": "ok", "output": {
+            "outcome": "skipped", "items": [{"key": has(params.params.item.id) ? params.params.item.id : "panel", "kind": "panel", "outcome": "skipped", "error": {"class": "limit", "code": "budget_exceeded"}}], "cost": {"renders": 0, "calls": 0}
+          }}, "note": "render budget exceeded"
+        } : {
+          "state": "running", "data": {"key": has(params.params.item.id) ? params.params.item.id : panel ? "panel" : "query", "kind": panel ? "panel" : "query"},
+          "calls": [{
+            "slot": panel ? "resolve" : "query", "target": panel ? "panel_resolve" : "query_run_summarize", "timeout": not_after - event.at < duration("1s") ? duration("1s") : not_after - event.at,
+            "args": {"params": panel ? params.params.item.panel : params.params.item.query, "plan_key": params.plan_key, "window": params.window, "budget": params.budget}
+          }], "note": panel ? "panel resolve called" : "query module called"
+        })[0])[0]
+    result: |-
+      event.slot == "query" ? (
+        result.status == "ok" ? {"state": "done", "data": data, "result": {"status": "ok", "output": {"outcome": result.output.outcome, "items": result.output.items.map(i, json_decode(bytes(json_encode(i).substring(0, size(json_encode(i)) - 1) + ',"key":' + json_encode(data.key) + '}'))), "cost": result.output.cost}}, "note": "query module complete"} : {
+          "state": "done", "data": data, "result": {"status": "ok", "output": {
+            "outcome": "failed", "items": [{"key": data.key, "kind": data.kind, "outcome": "failed", "error": {"class": result.error.class, "code": result.error.code}}], "cost": {"renders": 0, "calls": 1}
+          }}, "note": "query module final failure"
+        }
+      ) : event.slot == "resolve" ? (
+        result.status != "ok" ? {
+          "state": "done", "data": data, "result": {"status": "ok", "output": {
+            "outcome": "failed", "items": [{"key": data.key, "kind": data.kind, "outcome": "failed", "error": {"class": result.error.class, "code": result.error.code}}], "cost": {"renders": 0, "calls": 1}
+          }}, "note": "resolve module final failure"
+        } : result.output.outcome != "complete" ? {
+          "state": "done", "data": data, "result": {"status": "ok", "output": {"outcome": result.output.outcome, "items": result.output.items.map(i, json_decode(bytes(json_encode(i).substring(0, size(json_encode(i)) - 1) + ',"key":' + json_encode(data.key) + '}'))), "cost": result.output.cost}}, "note": "resolve ended without render"
+        } : [json_decode(bytes(result.output.items[0].text))].map(resolved, {
+          "state": "running", "data": data,
+          "calls": [{"slot": "render", "target": "panel_render_attach", "timeout": not_after - event.at < duration("1s") ? duration("1s") : not_after - event.at, "args": {
+            "params": {"ticket": params.params.ticket, "uid": resolved.uid, "panel_id": resolved.panel_id, "vars": params.params.vars,
+              "size": has(params.params.size) ? params.params.size : "l", "attachment": params.params.attachment},
+            "plan_key": params.plan_key, "window": params.window, "budget": {"max_renders": params.budget.max_renders}
+          }}], "note": "resolved panel render called"
+        })[0]
+      ) : result.status == "ok" ? {
+        "state": "done", "data": data, "result": {"status": "ok", "output": {"outcome": result.output.outcome, "items": result.output.items.map(i, json_decode(bytes(json_encode(i).substring(0, size(json_encode(i)) - 1) + ',"key":' + json_encode(data.key) + '}'))), "cost": {"renders": result.output.cost.renders, "calls": int(result.output.cost.calls) + 1}}}, "note": "panel item complete"
+      } : {
+        "state": "done", "data": data, "result": {"status": "ok", "output": {
+          "outcome": "failed", "items": [{"key": data.key, "kind": data.kind, "outcome": "failed", "error": {"class": result.error.class, "code": result.error.code}}], "cost": {"renders": 0, "calls": 2}
+        }}, "note": "render module final failure"
+      }
+  done: {"terminal": true}

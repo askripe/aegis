@@ -110,7 +110,7 @@ var refusalReasons = map[string]string{
 	"TestLoadStepErrors/two_publish_event_steps":                            "step 2 (publish_event): more than one publish_event step in the procedure",
 	"TestLoadStepErrors/two_publish_event_steps,_one_per_branch":            "step 8 (if) else 2 (if) then 1 (publish_event): more than one publish_event step in the procedure",
 	"TestLoadStepErrors/store_other_than_records_and_data":                  "step 3 (store_get): store \"aegis\" is neither records nor data",
-	"TestLoadStepErrors/mode_other_than_the_three":                          "step 16 (store_put): mode \"replace\" is not overwrite, create or create_or_keep",
+	"TestLoadStepErrors/mode_other_than_the_three":                          "step 17 (store_put): mode \"replace\" is not overwrite, create or create_or_keep",
 	"TestLoadStepErrors/absent_other_than_null_and_error":                   "action read step 1 (store_get): absent \"skip\" is neither null nor error",
 	"TestLoadStepErrors/error_on_log":                                       "step 2 (log): unknown argument error",
 	"TestLoadStepErrors/error_on_create_ticket":                             "step 1 (create_ticket): unknown argument error",

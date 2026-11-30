@@ -1,0 +1,168 @@
+{
+  "type": "object",
+  "required": ["families", "type", "properties"],
+  "properties": {
+    "families": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {"pattern": "^[a-z][a-z0-9_]{0,23}$"},
+      "additionalProperties": {"$ref": "#/$defs/family"}
+    },
+    "type": {"const": "object"},
+    "required": {"type": "array"},
+    "properties": {"type": "object"},
+    "$defs": {"type": "object"}
+  },
+  "$defs": {
+    "zero_duration": {
+      "type": "string",
+      "pattern": "^0(ns|us|µs|ms|s|m|h)$"
+    },
+    "window_duration": {
+      "type": "string",
+      "anyOf": [
+        {"pattern": "^([1-9]|[1-9][0-9]|[1-5][0-9]{2}|600)s$"},
+        {"pattern": "^([1-9]|10)m$"},
+        {"pattern": "^([1-9][0-9]{3}|[1-9][0-9]{4}|[1-5][0-9]{5}|600000)ms$"},
+        {"pattern": "^([1-9][0-9]{6}|[1-9][0-9]{7}|[1-5][0-9]{8}|600000000)(us|µs)$"},
+        {"pattern": "^([1-9][0-9]{9}|[1-9][0-9]{10}|[1-5][0-9]{11}|600000000000)ns$"}
+      ]
+    },
+    "wait_duration": {
+      "type": "string",
+      "anyOf": [
+        {"pattern": "^([1-9][0-9]|[1-9][0-9]{2}|[1-2][0-9]{3}|3[0-5][0-9]{2}|3600)s$"},
+        {"pattern": "^([1-9]|[1-5][0-9]|60)m$"},
+        {"pattern": "^1h$"},
+        {"pattern": "^([1-9][0-9]{4}|[1-9][0-9]{5}|[1-2][0-9]{6}|3[0-5][0-9]{5}|3600000)ms$"},
+        {"pattern": "^([1-9][0-9]{7}|[1-9][0-9]{8}|[1-2][0-9]{9}|3[0-5][0-9]{8}|3600000000)(us|µs)$"},
+        {"pattern": "^([1-9][0-9]{10}|[1-9][0-9]{11}|[1-2][0-9]{12}|3[0-5][0-9]{11}|3600000000000)ns$"}
+      ]
+    },
+    "sink": {
+      "type": "object",
+      "required": ["target", "op"],
+      "additionalProperties": false,
+      "properties": {
+        "target": {"type": "string"},
+        "op": {"type": "string"}
+      },
+      "anyOf": [
+        {"properties": {"target": {"const": "youtrack"}, "op": {"const": "comment"}}},
+        {"properties": {"target": {"const": "grafana"}, "op": {"const": "render_panel"}}}
+      ]
+    },
+    "append": {
+      "type": "object",
+      "required": ["max_own_comments", "keep"],
+      "additionalProperties": false,
+      "properties": {
+        "max_own_comments": {"type": "integer", "minimum": 1, "maximum": 20},
+        "keep": {"type": "integer", "minimum": 1, "maximum": 20}
+      },
+      "anyOf": [
+        {"properties": {"max_own_comments": {"minimum": 1, "maximum": 1}, "keep": {"maximum": 1}}},
+        {"properties": {"max_own_comments": {"minimum": 2, "maximum": 2}, "keep": {"maximum": 2}}},
+        {"properties": {"max_own_comments": {"minimum": 3, "maximum": 3}, "keep": {"maximum": 3}}},
+        {"properties": {"max_own_comments": {"minimum": 4, "maximum": 4}, "keep": {"maximum": 4}}},
+        {"properties": {"max_own_comments": {"minimum": 5, "maximum": 5}, "keep": {"maximum": 5}}},
+        {"properties": {"max_own_comments": {"minimum": 6, "maximum": 6}, "keep": {"maximum": 6}}},
+        {"properties": {"max_own_comments": {"minimum": 7, "maximum": 7}, "keep": {"maximum": 7}}},
+        {"properties": {"max_own_comments": {"minimum": 8, "maximum": 8}, "keep": {"maximum": 8}}},
+        {"properties": {"max_own_comments": {"minimum": 9, "maximum": 9}, "keep": {"maximum": 9}}},
+        {"properties": {"max_own_comments": {"minimum": 10, "maximum": 10}, "keep": {"maximum": 10}}},
+        {"properties": {"max_own_comments": {"minimum": 11, "maximum": 11}, "keep": {"maximum": 11}}},
+        {"properties": {"max_own_comments": {"minimum": 12, "maximum": 12}, "keep": {"maximum": 12}}},
+        {"properties": {"max_own_comments": {"minimum": 13, "maximum": 13}, "keep": {"maximum": 13}}},
+        {"properties": {"max_own_comments": {"minimum": 14, "maximum": 14}, "keep": {"maximum": 14}}},
+        {"properties": {"max_own_comments": {"minimum": 15, "maximum": 15}, "keep": {"maximum": 15}}},
+        {"properties": {"max_own_comments": {"minimum": 16, "maximum": 16}, "keep": {"maximum": 16}}},
+        {"properties": {"max_own_comments": {"minimum": 17, "maximum": 17}, "keep": {"maximum": 17}}},
+        {"properties": {"max_own_comments": {"minimum": 18, "maximum": 18}, "keep": {"maximum": 18}}},
+        {"properties": {"max_own_comments": {"minimum": 19, "maximum": 19}, "keep": {"maximum": 19}}},
+        {"properties": {"max_own_comments": {"minimum": 20, "maximum": 20}, "keep": {"maximum": 20}}}
+      ]
+    },
+    "family": {
+      "type": "object",
+      "required": ["sink", "mode", "compose", "reply"],
+      "additionalProperties": false,
+      "properties": {
+        "sink": {"$ref": "#/$defs/sink"},
+        "mode": {"enum": ["window", "leading", "coalesce"]},
+        "window": {"$ref": "#/$defs/window_duration"},
+        "min_gap": {
+          "anyOf": [
+            {"$ref": "#/$defs/zero_duration"},
+            {"$ref": "#/$defs/window_duration"}
+          ]
+        },
+        "max_items": {"type": "integer", "minimum": 1, "maximum": 50},
+        "max_bytes": {"type": "integer", "minimum": 1, "maximum": 16384},
+        "max_wait": {
+          "anyOf": [
+            {"$ref": "#/$defs/zero_duration"},
+            {"$ref": "#/$defs/wait_duration"}
+          ]
+        },
+        "compose": {"enum": ["agg_compose_comment", "agg_compose_prepared"]},
+        "reply": {"enum": ["accepted", "delivered"]},
+        "rearms": {"type": "integer", "minimum": 0, "maximum": 5},
+        "append": {"$ref": "#/$defs/append"}
+      },
+      "allOf": [
+        {
+          "anyOf": [
+            {"properties": {"mode": {"enum": ["window", "leading"]}}},
+            {"properties": {"mode": {"const": "coalesce"}, "sink": {"properties": {"target": {"const": "grafana"}, "op": {"const": "render_panel"}}}}}
+          ]
+        },
+        {
+          "anyOf": [
+            {"not": {"required": ["append"]}},
+            {"properties": {"sink": {"properties": {"target": {"const": "youtrack"}, "op": {"const": "comment"}}}}}
+          ]
+        }
+      ]
+    }
+  },
+  "families": {
+    "yt_repeat": {
+      "sink": {"target": "youtrack", "op": "comment"},
+      "mode": "window",
+      "window": "30s",
+      "min_gap": "0s",
+      "max_items": 20,
+      "max_bytes": 16384,
+      "max_wait": "10m",
+      "compose": "agg_compose_comment",
+      "reply": "delivered",
+      "rearms": 2,
+      "append": {"max_own_comments": 3, "keep": 1}
+    },
+    "yt_slices": {
+      "sink": {"target": "youtrack", "op": "comment"},
+      "mode": "window",
+      "window": "10s",
+      "min_gap": "0s",
+      "max_items": 20,
+      "max_bytes": 16384,
+      "max_wait": "10m",
+      "compose": "agg_compose_prepared",
+      "reply": "delivered",
+      "rearms": 2
+    },
+    "render_coalesce": {
+      "sink": {"target": "grafana", "op": "render_panel"},
+      "mode": "coalesce",
+      "window": "10s",
+      "min_gap": "0s",
+      "max_items": 50,
+      "max_bytes": 16384,
+      "max_wait": "10m",
+      "compose": "agg_compose_comment",
+      "reply": "delivered",
+      "rearms": 2
+    }
+  }
+}

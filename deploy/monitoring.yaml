@@ -1,0 +1,114 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: aegis-rules
+  labels:
+    app: aegis
+    app.kubernetes.io/name: aegis
+    app.kubernetes.io/component: observability
+spec:
+  groups:
+    - name: aegis.backlog-recording
+      interval: 30s
+      rules:
+        - record: aegis:consumer_pending:max
+          expr: max by (kind, consumer) (aegis_consumer_pending)
+        - record: aegis:consumer_ack_pending:max
+          expr: max by (kind, consumer) (aegis_consumer_ack_pending)
+        - record: aegis:queue_wait_seconds:p99_5m
+          expr: >-
+            histogram_quantile(0.99,
+              sum by (kind, consumer, le) (
+                rate(aegis_queue_wait_seconds_bucket[5m])
+              )
+            )
+        - record: aegis:hook_age_by_consumer_seconds:p99_5m
+          expr: >-
+            label_replace(
+              histogram_quantile(0.99,
+                sum by (kind, unit, le) (
+                  rate(aegis_hook_age_seconds_bucket{kind="host",unit!="ingest",unit!~".*[.].*"}[5m])
+                )
+              ),
+              "consumer", "proc-$1", "unit", "(.+)"
+            )
+            or
+            label_replace(
+              histogram_quantile(0.99,
+                sum by (kind, unit, le) (
+                  rate(aegis_hook_age_seconds_bucket{kind="host",unit="ingest"}[5m])
+                )
+              ),
+              "consumer", "stage-ingest", "unit", "ingest"
+            )
+            or
+            label_replace(
+              histogram_quantile(0.99,
+                sum by (kind, unit, le) (
+                  rate(aegis_hook_age_seconds_bucket{kind="effector"}[5m])
+                )
+              ),
+              "consumer", "eff-$1-$2", "unit", "([a-z][a-z0-9_]*)[.]([a-z][a-z0-9_]*)"
+            )
+            or
+            label_replace(
+              histogram_quantile(0.99,
+                sum by (kind, unit, le) (
+                  rate(aegis_hook_age_seconds_bucket{kind="host",unit=~"store[.](get|scan)|objects[.]put"}[5m])
+                )
+              ),
+              "consumer", "eff-$1-$2", "unit", "([a-z][a-z0-9_]*)[.]([a-z][a-z0-9_]*)"
+            )
+        - record: aegis:hook_final_seconds:p99_5m
+          expr: >-
+            histogram_quantile(0.99,
+              sum by (source, unit, le) (
+                rate(aegis_hook_final_seconds_bucket[5m])
+              )
+            )
+        - record: aegis:store_fill_ratio
+          expr: >-
+            max by (store) (aegis_store_bytes)
+            / on(store)
+            max by (store) (aegis_store_max_bytes)
+    - name: aegis.storm-latency-alerts
+      interval: 30s
+      rules:
+        - alert: AegisQueueWaitP99AboveObjective
+          expr: aegis:queue_wait_seconds:p99_5m > 300
+          labels:
+            severity: warning
+            objective: storm-backlog-5m
+          annotations:
+            summary: Queue wait p99 exceeds 300 seconds for {{ $labels.consumer }}
+            description: The five-minute p99 queue wait is above the storm objective for consumer {{ $labels.consumer }} and kind {{ $labels.kind }}.
+            runbook: docs/v2/runbook.md#9-signals-storage-and-observability
+        - alert: AegisHookFinalP99AboveObjective
+          expr: aegis:hook_final_seconds:p99_5m > 300
+          labels:
+            severity: warning
+            objective: storm-backlog-5m
+          annotations:
+            summary: Hook final latency p99 exceeds 300 seconds for {{ $labels.source }}
+            description: The five-minute p99 hook-to-final latency is above the storm objective for source {{ $labels.source }} and unit {{ $labels.unit }}.
+            runbook: docs/v2/runbook.md#9-signals-storage-and-observability
+    - name: aegis.storage-and-delivery-alerts
+      interval: 30s
+      rules:
+        - alert: AegisStreamCapacityAbove70Percent
+          expr: aegis:store_fill_ratio{store="stream"} > 0.70
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: AEGIS logical stream bytes exceed 70 percent of the configured maximum
+            description: Inspect ingress rejection and consumer backlog panels, then change capacity only through the NATS platform values.
+            runbook: docs/v2/runbook.md#9-signals-storage-and-observability
+        - alert: AegisDeadLettersObserved
+          expr: sum by (kind, family, unit) (increase(aegis_dead_letters_total[5m])) > 0
+          labels:
+            severity: warning
+          annotations:
+            summary: Dead letters observed for {{ $labels.family }}/{{ $labels.unit }}
+            description: Inspect the dead-letter subject and effect records without exposing payloads or credentials; dead letters have no consumer in this change.
+            runbook: docs/v2/runbook.md#9-signals-storage-and-observability

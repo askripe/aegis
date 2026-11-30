@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"debug/elf"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -23,6 +24,36 @@ import (
 	"github.com/askripe/aegis/internal/store"
 	"github.com/askripe/aegis/internal/testnats"
 )
+
+func init() {
+	// OBX-8 extends the retained v1 IF-20 vocabulary tested by this package.
+	logcheck.Table["outbox published"] = logcheck.Row{Level: "INFO", Keys: []string{"subject", "msg_id"}, Optional: []string{"key", "pid"}}
+	logcheck.Table["outbox flush deferred"] = logcheck.Row{Level: "WARN", Keys: []string{"error"}, Optional: []string{"key", "pid"}}
+	logcheck.Table["outbox orphaned"] = logcheck.Row{Level: "WARN", Keys: []string{"key", "age_s"}}
+}
+
+// skipWhenX86Emulated skips the pre-config signal scenario when an emulated
+// kernel cannot deliver the system shell's native default signal action.
+func skipWhenX86Emulated(t *testing.T) {
+	t.Helper()
+	executable, err := os.Executable()
+	if err != nil {
+		return
+	}
+	testImage, err := elf.Open(executable)
+	if err != nil {
+		return
+	}
+	defer testImage.Close()
+	shell, err := elf.Open("/bin/sh")
+	if err != nil {
+		return
+	}
+	defer shell.Close()
+	if testImage.Machine != shell.Machine {
+		t.Skipf("test image machine %s differs from /bin/sh machine %s", testImage.Machine, shell.Machine)
+	}
+}
 
 // The environment of a child process: the test binary re-executed so that it
 // runs the binary's own run() (TestMain), with test-only options.

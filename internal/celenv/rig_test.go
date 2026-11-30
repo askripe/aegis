@@ -49,6 +49,17 @@ func (s *memStore) Put(_ context.Context, k string, v []byte) (uint64, error) {
 	return 1, nil
 }
 
+func (s *memStore) Update(ctx context.Context, k string, v []byte, revision uint64) (uint64, error) {
+	return s.Put(ctx, k, v)
+}
+
+func (s *memStore) Delete(_ context.Context, k string, revision uint64) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	delete(s.m, k)
+	return nil
+}
+
 func (s *memStore) value(k string) string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -127,7 +138,7 @@ func newRig(t *testing.T, dir string) celenv.TestRig {
 		}
 		return a
 	}}))
-	r.rn = runner.New(set, runner.Deps{Records: &memStore{m: map[string][]byte{}}, Data: r.data, Bus: r.bus, Logger: lg})
+	r.rn = runner.New(set, runner.Deps{Records: &memStore{m: map[string][]byte{}}, Data: r.data, Bus: r.bus, Outbox: runner.NewStoreOutbox(r.data, r.bus, lg), Logger: lg})
 	return r
 }
 

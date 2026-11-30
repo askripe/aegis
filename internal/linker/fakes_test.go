@@ -201,6 +201,37 @@ func (s *fakeStore) Put(ctx context.Context, key string, value []byte) (uint64, 
 	return s.rev, nil
 }
 
+func (s *fakeStore) Update(ctx context.Context, key string, value []byte, revision uint64) (uint64, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	current, ok := s.revs[key]
+	if !ok {
+		return 0, store.ErrNotFound
+	}
+	if current != revision {
+		return 0, store.ErrRevision
+	}
+	s.rev++
+	s.keys[key] = bytes.Clone(value)
+	s.revs[key] = s.rev
+	return s.rev, nil
+}
+
+func (s *fakeStore) Delete(_ context.Context, key string, revision uint64) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	current, ok := s.revs[key]
+	if !ok {
+		return store.ErrNotFound
+	}
+	if current != revision {
+		return store.ErrRevision
+	}
+	delete(s.keys, key)
+	delete(s.revs, key)
+	return nil
+}
+
 // errFakeConsume is what the fake bus answers to Consume, which the handler
 // function never calls.
 var errFakeConsume = errors.New("fake bus: consume")

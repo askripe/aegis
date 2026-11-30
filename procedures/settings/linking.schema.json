@@ -1,0 +1,7 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "compact_membership": {"type": "boolean", "default": false}
+  }
+}

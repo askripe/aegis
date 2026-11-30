@@ -1,0 +1,370 @@
+kind: process
+name: link
+initial: open
+start:
+  - subject: aegis.alert
+    key: 'sha256(type(event.data) == map && has(event.data.alertname) && type(event.data.alertname) == string ? event.data.alertname : "")'
+signals:
+  # key not evaluated: routing uses the start key; this entry marks the subject as a signal
+  - subject: aegis.alert
+    key: 'sha256(type(event.data) == map && has(event.data.alertname) && type(event.data.alertname) == string ? event.data.alertname : "")'
+  - subject: aegis.sig.link
+    key: 'type(event.data) == map && has(event.data.key) && type(event.data.key) == string ? event.data.key : ""'
+lifetime: open
+idle_timeout: none
+max_slots: 0
+targets: []
+record:
+  bucket: data
+  key: 'link.{key}'
+  mirror: [episode, ticket]
+settings:
+  file: linking.yaml
+  schema: linking.schema.json
+states:
+  open: {}
+  closed: {}
+transitions:
+  start: |-
+    [has(event.seq) ? event.seq : int(event.id.split("-")[size(event.id.split("-")) - 1])].map(seq,
+    [event.data].map(input,
+      [type(input) == map &&
+       has(input.schema_version) && input.schema_version == 2 &&
+       has(input.record) && type(input.record) == string && input.record != "" &&
+       has(input.alert) && type(input.alert) == int && input.alert >= 0 &&
+       has(input.alertname) && type(input.alertname) == string && input.alertname != "" &&
+       has(input.status) && type(input.status) == string && input.status != "" &&
+       has(input.labels) && type(input.labels) == map && input.labels.all(k, type(input.labels[k]) == string) &&
+       has(input.starts_at) && type(input.starts_at) == string &&
+       (!has(input.runbook_url) || type(input.runbook_url) == string) &&
+       (!has(input.externalURL) || type(input.externalURL) == string) &&
+       type(seq) == int && seq > 0].map(valid,
+        !valid ? {"decline": "bad_payload"} :
+        input.status != "firing" ? {"decline": "not_firing"} :
+        [{"link": "link." + sha256(input.alertname), "episode": string(seq),
+          "opened_seq": seq, "last_seq": seq, "members": 1}].map(nd,
+          {"state": "open", "data": nd,
+           "puts": [{"bucket_alias": "data",
+             "key": "member." + sha256(input.alertname) + "." + string(seq) + "." + input.record + "." + string(input.alert),
+             "value": {"link": nd.link, "episode": nd.episode, "record": input.record, "alert": input.alert},
+             "mode": "create_or_keep"}],
+           "publish": [{"subject": "aegis.link", "msg_id": "linking:" + string(seq),
+             "data": {"link": nd.link, "record": input.record, "alert": input.alert,
+               "episode": nd.episode, "opened": true, "ticket": "", "alertname": input.alertname,
+               "status": input.status, "labels": input.labels, "starts_at": input.starts_at,
+               "runbook_url": has(input.runbook_url) ? input.runbook_url : "",
+                   "externalURL": has(input.externalURL) ? input.externalURL : null}}],
+           "outcome": "alert linked", "note": "opened"}
+        )[0]
+      )[0]
+    )[0]
+    )[0]
+  signal: |-
+    [event.subject.endsWith(".alert") ? (has(event.seq) ? event.seq : int(event.id.split("-")[size(event.id.split("-")) - 1])) : 0].map(seq,
+    [type(event.data) == map ? event.data : {}].map(input,
+    [has(input.op) ? input.op : ""].map(group_op,
+      event.subject.endsWith(".alert") ?
+        [type(input) == map && size(input) > 0 &&
+         has(input.schema_version) && input.schema_version == 2 &&
+         has(input.record) && type(input.record) == string && input.record != "" &&
+         has(input.alert) && type(input.alert) == int && input.alert >= 0 &&
+         has(input.alertname) && type(input.alertname) == string && input.alertname != "" &&
+         has(input.status) && type(input.status) == string && input.status != "" &&
+         has(input.labels) && type(input.labels) == map && input.labels.all(k, type(input.labels[k]) == string) &&
+         has(input.starts_at) && type(input.starts_at) == string &&
+         (!has(input.runbook_url) || type(input.runbook_url) == string) &&
+         (!has(input.externalURL) || type(input.externalURL) == string) &&
+         type(seq) == int && seq > 0].map(valid,
+          !valid ? {"state": state, "data": data,
+             "outcome": "alert not linked", "note": "bad_payload"} :
+          seq <= int(data.last_seq) ?
+            {"state": state, "data": data,
+             "puts": [{"bucket_alias": "data",
+               "key": "member." + data.link.substring(5) + "." + data.episode + "." + input.record + "." + string(input.alert),
+               "value": {"link": data.link, "episode": data.episode, "record": input.record, "alert": input.alert},
+               "mode": "create_or_keep"}],
+             "outcome": "alert not linked", "note": "stale"} :
+          state == "open" ?
+            [has(data.ticket) ?
+              (has(data.group_op) ?
+                {"link": data.link, "episode": data.episode, "ticket": data.ticket,
+                 "opened_seq": int(data.opened_seq), "last_seq": seq, "members": int(data.members) + 1,
+                 "group_op": data.group_op} :
+                {"link": data.link, "episode": data.episode, "ticket": data.ticket,
+                 "opened_seq": int(data.opened_seq), "last_seq": seq, "members": int(data.members) + 1}) :
+              (has(data.group_op) ?
+                {"link": data.link, "episode": data.episode,
+                 "opened_seq": int(data.opened_seq), "last_seq": seq, "members": int(data.members) + 1,
+                 "group_op": data.group_op} :
+                {"link": data.link, "episode": data.episode,
+                 "opened_seq": int(data.opened_seq), "last_seq": seq, "members": int(data.members) + 1})].map(nd,
+              {"state": "open", "data": nd,
+               "puts": [{"bucket_alias": "data",
+                 "key": "member." + data.link.substring(5) + "." + data.episode + "." + input.record + "." + string(input.alert),
+                 "value": {"link": data.link, "episode": data.episode, "record": input.record, "alert": input.alert},
+                 "mode": "create_or_keep"}],
+               "publish": [{"subject": "aegis.link", "msg_id": "linking:" + string(seq),
+                 "data": {"link": data.link, "record": input.record, "alert": input.alert,
+                   "episode": data.episode, "opened": false,
+                   "ticket": has(data.ticket) ? data.ticket : "", "alertname": input.alertname,
+                   "status": input.status, "labels": input.labels, "starts_at": input.starts_at,
+                   "runbook_url": has(input.runbook_url) ? input.runbook_url : "",
+                   "externalURL": has(input.externalURL) ? input.externalURL : null}}],
+               "outcome": "alert linked", "note": "accepted"}
+            )[0] :
+          state == "closed" && input.status == "firing" ?
+            [has(data.group_op) ?
+              {"link": data.link, "episode": string(seq), "opened_seq": seq,
+               "last_seq": seq, "members": 0, "group_op": data.group_op} :
+              {"link": data.link, "episode": string(seq), "opened_seq": seq,
+               "last_seq": seq, "members": 0}].map(nd,
+              {"state": "open", "data": nd,
+               "puts": [{"bucket_alias": "data",
+                 "key": "member." + data.link.substring(5) + "." + string(seq) + "." + input.record + "." + string(input.alert),
+                 "value": {"link": data.link, "episode": string(seq), "record": input.record, "alert": input.alert},
+                 "mode": "create_or_keep"}],
+               "publish": [{"subject": "aegis.link", "msg_id": "linking:" + string(seq),
+                 "data": {"link": data.link, "record": input.record, "alert": input.alert,
+                   "episode": string(seq), "opened": true, "ticket": "", "alertname": input.alertname,
+                   "status": input.status, "labels": input.labels, "starts_at": input.starts_at,
+                   "runbook_url": has(input.runbook_url) ? input.runbook_url : "",
+                   "externalURL": has(input.externalURL) ? input.externalURL : null}}],
+               "outcome": "alert linked", "note": "opened"}
+            )[0] :
+          state == "closed" ?
+            {"state": "closed", "data": data, "outcome": "alert not linked", "note": "not_linked"} :
+          json_decode(bytes("bad_state"))
+        )[0] :
+      !has(input.signal) || type(input.signal) != string || !has(input.from) || type(input.from) != string ?
+        {"state": state, "data": data, "note": "bad_sender"} :
+      input.signal == "attach" ?
+        (input.from != "ticket" ? {"state": state, "data": data, "note": "bad_sender"} :
+        !has(input.ticket) || type(input.ticket) != string || input.ticket == "" ||
+        !has(input.episode) || type(input.episode) != string ||
+        !has(input.alert) || type(input.alert) != map ? json_decode(bytes("bad_attach")) :
+        state == "open" && data.episode == input.episode && has(data.ticket) && data.ticket == input.ticket ?
+          {"state": "open", "data": data,
+           "publish": [{"subject": "aegis.sig.ticket", "msg_id": "sig:" + sha256("link\n" + data.link.substring(5)).substring(0, 32) + ":" + event.id + ":0",
+             "data": {"signal": "attached", "ticket": data.ticket, "link": data.link,
+               "episode": data.episode, "key": data.link.substring(5) + ":" + data.episode}}],
+           "outcome": "ticket attached", "note": "attached"} :
+        state != "open" || data.episode != input.episode ?
+          {"state": state, "data": data,
+           "publish": [{"subject": "aegis.sig.ticket", "msg_id": "sig:" + sha256("link\n" + data.link.substring(5)).substring(0, 32) + ":" + event.id + ":0",
+             "data": {"signal": "rejected", "reason": "stale", "ticket": input.ticket, "link": data.link,
+               "episode": data.episode, "key": data.link.substring(5) + ":" + data.episode}}],
+           "outcome": "attach rejected", "note": "stale"} :
+        has(data.ticket) ?
+          {"state": "open", "data": data,
+           "publish": [{"subject": "aegis.sig.ticket", "msg_id": "sig:" + sha256("link\n" + data.link.substring(5)).substring(0, 32) + ":" + event.id + ":0",
+             "data": {"signal": "rejected", "reason": "other_ticket", "ticket": data.ticket, "link": data.link,
+               "episode": data.episode, "key": data.link.substring(5) + ":" + data.episode}}],
+           "outcome": "attach rejected", "note": "other_ticket"} :
+        [{"schema_version": 1, "ticket": input.ticket, "link": data.link, "episode": data.episode,
+          "record": input.alert.record, "alert": input.alert.alert, "alertname": input.alert.alertname,
+          "starts_at": input.alert.starts_at,
+          "runbook_url": !has(input.alert.runbook_url) || size(bytes(input.alert.runbook_url)) > 2048 ? "" : input.alert.runbook_url,
+          "created_at": string(event.at)}].map(fixed,
+          [json_encode(fixed).substring(0, size(bytes(json_encode(fixed))) - 1)].map(prefix,
+            [input.alert.labels.filter(k, size(bytes(input.alert.labels[k])) <= 1024)].map(filtered,
+              [filtered.filter(k,
+                size(bytes(prefix + ",\"labels\":{" +
+                  filtered.filter(o, o <= k).map(o, json_encode(o) + ":" + json_encode(input.alert.labels[o])).join(",") +
+                  "},\"labels_truncated\":" + string(size(filtered.filter(o, o <= k)) != size(input.alert.labels)) + "}")) <= 16384
+              )].map(kept,
+                [{"ticket_created": json_decode(bytes(prefix + ",\"labels\":{" +
+                    kept.map(o, json_encode(o) + ":" + json_encode(input.alert.labels[o])).join(",") +
+                    "},\"labels_truncated\":" + string(size(kept) != size(input.alert.labels) || has(input.alert.labels_truncated) && input.alert.labels_truncated == true) + "}"))}].map(emitted,
+                  [has(data.group_op) ?
+                    {"link": data.link, "episode": data.episode, "ticket": input.ticket,
+                     "opened_seq": int(data.opened_seq), "last_seq": int(data.last_seq), "members": int(data.members),
+                     "group_op": data.group_op} :
+                    {"link": data.link, "episode": data.episode, "ticket": input.ticket,
+                     "opened_seq": int(data.opened_seq), "last_seq": int(data.last_seq), "members": int(data.members)}].map(nd,
+                    {"state": "open", "data": nd,
+                     "puts": [{"bucket_alias": "data", "key": "ticket." + input.ticket,
+                       "value": {"link": data.link}, "mode": "add_link"}],
+                     "publish": [
+                       {"subject": "aegis.ticket", "msg_id": "ticket-created:" + input.ticket, "data": emitted.ticket_created},
+                       {"subject": "aegis.sig.ticket", "msg_id": "sig:" + sha256("link\n" + data.link.substring(5)).substring(0, 32) + ":" + event.id + ":0",
+                        "data": {"signal": "attached", "ticket": input.ticket, "link": data.link,
+                          "episode": data.episode, "key": data.link.substring(5) + ":" + data.episode}}
+                     ], "outcome": "ticket attached", "note": "attached"}
+                  )[0]
+                )[0]
+              )[0]
+            )[0]
+          )[0]
+        )[0]) :
+      (input.signal == "close" || input.signal == "relink") ?
+        ((input.signal == "close" && !(input.from == "closure" || (input.from == "command" && group_op != "" && type(group_op) == string && group_op != ""))) ||
+        (input.signal == "relink" && input.from != "command") ?
+          {"state": state, "data": data, "note": "bad_sender"} :
+        !has(input.ticket) || type(input.ticket) != string || input.ticket == "" ||
+        (input.signal == "relink" && (!has(input.episode) || type(input.episode) != string ||
+          !has(input.by) || type(input.by) != string || input.by == "")) ||
+        (input.signal == "close" && has(input.episode) && type(input.episode) != string) ||
+        (input.signal == "relink" && (!has(input.to) || type(input.to) != string || input.to == "")) ? json_decode(bytes("bad_step")) :
+        [group_op != "" && has(data.group_op) && data.group_op.op != group_op ?
+          (data.group_op.kind == "close" ?
+            {"link": data.link, "episode": data.group_op.prev.episode, "ticket": data.group_op.prev.ticket,
+             "opened_seq": int(data.group_op.prev.opened_seq), "last_seq": int(data.group_op.prev.last_seq),
+             "members": int(data.group_op.prev.members)} :
+            {"link": data.link, "episode": data.episode, "ticket": data.group_op.prev.ticket,
+             "opened_seq": int(data.opened_seq), "last_seq": int(data.last_seq), "members": int(data.members)}) : data].map(cur,
+          [group_op != "" && has(data.group_op) && data.group_op.op != group_op && data.group_op.kind == "close" ? "open" : state].map(cur_state,
+            [input.from == "command" ? "aegis.sig.command" : "aegis.sig.closure"].map(answer_subject,
+              [has(input.reply_key) && type(input.reply_key) == string ? input.reply_key : input.ticket].map(answer_key,
+                input.signal == "close" ?
+                  (group_op != "" && has(data.group_op) && data.group_op.op == group_op && data.group_op.kind == "close" && state == "closed" ?
+                    {"state": state, "data": data,
+                     "publish": [{"subject": answer_subject, "msg_id": "sig:" + sha256("link\n" + data.link.substring(5)).substring(0, 32) + ":" + event.id + ":0",
+                       "data": {"signal": "close_result", "outcome": "closed", "status": "closed", "ticket": data.ticket,
+                         "link": data.link, "episode": data.episode, "key": group_op != "" ? data.link.substring(5) : answer_key, "reply_key": answer_key, "op": group_op}}],
+                     "outcome": "link closed", "note": "closed"} :
+                  cur_state == "closed" && has(cur.ticket) && cur.ticket == input.ticket ?
+                    {"state": "closed", "data": cur,
+                     "publish": [{"subject": answer_subject, "msg_id": "sig:" + sha256("link\n" + data.link.substring(5)).substring(0, 32) + ":" + event.id + ":0",
+                       "data": group_op != "" ? {"signal": "close_result", "outcome": "rejected", "status": "rejected", "reason": "closed", "ticket": cur.ticket,
+                         "link": cur.link, "episode": cur.episode, "key": data.link.substring(5), "reply_key": answer_key, "op": group_op} :
+                         {"signal": "close_result", "outcome": "rejected", "status": "rejected", "reason": "closed", "ticket": cur.ticket,
+                         "link": cur.link, "episode": cur.episode, "key": answer_key, "reply_key": answer_key}}],
+                     "outcome": "close rejected", "note": "closed"} :
+                  cur_state != "open" || !has(cur.ticket) || cur.ticket != input.ticket || (has(input.episode) && cur.episode != input.episode) ?
+                    {"state": cur_state, "data": cur,
+                     "publish": [{"subject": answer_subject, "msg_id": "sig:" + sha256("link\n" + data.link.substring(5)).substring(0, 32) + ":" + event.id + ":0",
+                       "data": group_op != "" ? {"signal": "close_result", "outcome": "rejected", "status": "rejected", "reason": "stale", "ticket": input.ticket,
+                         "link": cur.link, "episode": cur.episode, "key": data.link.substring(5), "reply_key": answer_key, "op": group_op} :
+                         {"signal": "close_result", "outcome": "rejected", "status": "rejected", "reason": "stale", "ticket": input.ticket,
+                         "link": cur.link, "episode": cur.episode, "key": answer_key, "reply_key": answer_key}}],
+                     "outcome": "close rejected", "note": "stale"} :
+                  [{"op": group_op != "" ? group_op : "", "kind": "close",
+                    "prev": {"state": "open", "ticket": cur.ticket, "episode": cur.episode,
+                      "opened_seq": int(cur.opened_seq), "last_seq": int(cur.last_seq), "members": int(cur.members)}}].map(group,
+                    [group_op != "" ?
+                      {"link": cur.link, "episode": cur.episode, "ticket": cur.ticket,
+                       "opened_seq": int(cur.opened_seq), "last_seq": int(cur.last_seq), "members": int(cur.members),
+                       "group_op": group} :
+                      {"link": cur.link, "episode": cur.episode, "ticket": cur.ticket,
+                       "opened_seq": int(cur.opened_seq), "last_seq": int(cur.last_seq), "members": int(cur.members)}].map(nd,
+                      [{"schema_version": 1, "ticket": cur.ticket, "link": cur.link,
+                        "episode": cur.episode, "created_at": string(event.at)}].map(closed_event,
+                        [{"signal": "close_result", "outcome": "closed", "status": "closed", "ticket": cur.ticket,
+                          "link": cur.link, "episode": cur.episode, "key": group_op != "" ? data.link.substring(5) : answer_key, "reply_key": answer_key}].map(answer_base,
+                          {"state": "closed", "data": nd,
+                           "compact": group_op == "" && settings != null && has(settings.compact_membership) && settings.compact_membership ?
+                             [{"link": cur.link.substring(5), "episode": cur.episode,
+                               "value": {"link": cur.link, "episode": cur.episode, "members": int(cur.members),
+                                 "first_seq": int(cur.opened_seq), "last_seq": int(cur.last_seq)}}] : [],
+                           "publish": (group_op != "" ? [] : [{"subject": "aegis.ticket.closed",
+                             "msg_id": "ticket-closed:" + cur.ticket + ":" + cur.episode, "data": closed_event}]) +
+                             [{"subject": answer_subject,
+                               "msg_id": "sig:" + sha256("link\n" + data.link.substring(5)).substring(0, 32) + ":" + event.id + ":0",
+                               "data": group_op != "" ? {"signal": "close_result", "outcome": "closed", "status": "closed", "ticket": cur.ticket,
+                                 "link": cur.link, "episode": cur.episode, "key": group_op != "" ? data.link.substring(5) : answer_key, "reply_key": answer_key, "op": group_op} : answer_base}],
+                           "outcome": "link closed", "note": "closed"}
+                        )[0]
+                      )[0]
+                    )[0]
+                  )[0]) :
+                group_op != "" && has(data.group_op) && data.group_op.op == group_op && data.group_op.kind == "relink" && has(data.ticket) && data.ticket == input.to ?
+                  {"state": state, "data": data,
+                   "publish": [{"subject": answer_subject, "msg_id": "sig:" + sha256("link\n" + data.link.substring(5)).substring(0, 32) + ":" + event.id + ":0",
+                     "data": {"signal": "relink_result", "outcome": "relinked", "status": "relinked", "ticket": data.ticket, "to": input.to,
+                       "link": data.link, "episode": data.episode, "key": group_op != "" ? data.link.substring(5) : answer_key, "reply_key": answer_key, "op": group_op}}],
+                   "outcome": "link relinked", "note": "relinked"} :
+                cur_state != "open" || !has(cur.ticket) || cur.ticket != input.ticket || cur.episode != input.episode ?
+                  {"state": cur_state, "data": cur,
+                   "publish": [{"subject": answer_subject, "msg_id": "sig:" + sha256("link\n" + data.link.substring(5)).substring(0, 32) + ":" + event.id + ":0",
+                     "data": group_op != "" ? {"signal": "relink_result", "outcome": "rejected", "status": "rejected", "reason": "stale", "ticket": input.ticket,
+                       "to": input.to, "link": cur.link, "episode": cur.episode, "key": data.link.substring(5), "reply_key": answer_key, "op": group_op} :
+                       {"signal": "relink_result", "outcome": "rejected", "status": "rejected", "reason": "stale", "ticket": input.ticket,
+                       "to": input.to, "link": cur.link, "episode": cur.episode, "key": answer_key, "reply_key": answer_key}}],
+                   "outcome": "relink rejected", "note": "stale"} :
+                cur.ticket == input.to ?
+                  {"state": "open", "data": cur,
+                   "publish": [{"subject": answer_subject, "msg_id": "sig:" + sha256("link\n" + data.link.substring(5)).substring(0, 32) + ":" + event.id + ":0",
+                     "data": group_op != "" ? {"signal": "relink_result", "outcome": "relinked", "status": "relinked", "ticket": cur.ticket, "to": input.to,
+                       "link": cur.link, "episode": cur.episode, "key": data.link.substring(5), "reply_key": answer_key, "op": group_op} :
+                       {"signal": "relink_result", "outcome": "relinked", "status": "relinked", "ticket": cur.ticket, "to": input.to,
+                       "link": cur.link, "episode": cur.episode, "key": answer_key, "reply_key": answer_key}}],
+                   "outcome": "link relinked", "note": "relinked"} :
+                [{"op": group_op != "" ? group_op : "", "kind": "relink", "prev": {"ticket": cur.ticket}}].map(group,
+                  [group_op != "" ?
+                    {"link": cur.link, "episode": cur.episode, "ticket": input.to,
+                     "opened_seq": int(cur.opened_seq), "last_seq": int(cur.last_seq), "members": int(cur.members),
+                     "group_op": group} :
+                    {"link": cur.link, "episode": cur.episode, "ticket": input.to,
+                     "opened_seq": int(cur.opened_seq), "last_seq": int(cur.last_seq), "members": int(cur.members)}].map(nd,
+                    [{"signal": "relink_result", "outcome": "relinked", "status": "relinked", "ticket": input.to, "to": input.to,
+                      "link": cur.link, "episode": cur.episode, "key": group_op != "" ? data.link.substring(5) : answer_key, "reply_key": answer_key}].map(answer_base,
+                      {"state": "open", "data": nd,
+                       "puts": [{"bucket_alias": "data", "key": "ticket." + input.to,
+                         "value": {"link": cur.link}, "mode": "add_link"}],
+                       "publish": [{"subject": answer_subject,
+                         "msg_id": "sig:" + sha256("link\n" + data.link.substring(5)).substring(0, 32) + ":" + event.id + ":0",
+                         "data": group_op != "" ? {"signal": "relink_result", "outcome": "relinked", "status": "relinked", "ticket": input.to, "to": input.to,
+                           "link": cur.link, "episode": cur.episode, "key": group_op != "" ? data.link.substring(5) : answer_key, "reply_key": answer_key, "op": group_op} : answer_base}],
+                       "outcome": "link relinked", "note": "relinked"}
+                    )[0]
+                  )[0]
+                )[0]
+              )[0]
+            )[0]
+          )[0]
+        )[0]) :
+      (input.signal == "commit" || input.signal == "undo") ?
+        (!(input.from == "closure" || input.from == "command") ? {"state": state, "data": data, "note": "bad_sender"} :
+        group_op == "" ? json_decode(bytes("bad_group_step")) :
+        [input.from == "command" ? "aegis.sig.command" : "aegis.sig.closure"].map(answer_subject,
+          [has(input.reply_key) && type(input.reply_key) == string ? input.reply_key :
+            (has(data.group_op) && has(data.group_op.prev.ticket) ? data.group_op.prev.ticket :
+              (has(data.ticket) ? data.ticket : ""))].map(answer_key,
+            input.signal == "commit" ?
+              (!has(data.group_op) || data.group_op.op != group_op ?
+                {"state": state, "data": data, "note": "unknown_op"} :
+              [has(data.ticket) ?
+                {"link": data.link, "episode": data.episode, "ticket": data.ticket,
+                 "opened_seq": int(data.opened_seq), "last_seq": int(data.last_seq), "members": int(data.members)} :
+                {"link": data.link, "episode": data.episode,
+                 "opened_seq": int(data.opened_seq), "last_seq": int(data.last_seq), "members": int(data.members)}].map(nd,
+                {"state": state, "data": nd,
+                 "compact": settings != null && has(settings.compact_membership) && settings.compact_membership && data.group_op.kind == "close" ?
+                   [{"link": data.link.substring(5), "episode": data.group_op.prev.episode,
+                     "value": {"link": data.link, "episode": data.group_op.prev.episode,
+                       "members": int(data.group_op.prev.members), "first_seq": int(data.group_op.prev.opened_seq),
+                       "last_seq": int(data.group_op.prev.last_seq)}}] : [],
+                 "publish": data.group_op.kind == "close" ?
+                   [{"subject": "aegis.ticket.closed",
+                     "msg_id": "ticket-closed:" + data.group_op.prev.ticket + ":" + data.group_op.prev.episode,
+                     "data": {"schema_version": 1, "ticket": data.group_op.prev.ticket, "link": data.link,
+                       "episode": data.group_op.prev.episode, "created_at": string(event.at)}}] : [],
+                 "outcome": data.group_op.kind == "close" ? "link closed" : "link relinked", "note": "committed"}
+              )[0]) :
+            !has(data.group_op) || data.group_op.op != group_op ?
+              {"state": state, "data": data,
+               "publish": [{"subject": answer_subject, "msg_id": "sig:" + sha256("link\n" + data.link.substring(5)).substring(0, 32) + ":" + event.id + ":0",
+                 "data": {"signal": "undo_result", "outcome": "undone", "status": "undone", "op": group_op, "key": group_op != "" ? data.link.substring(5) : answer_key, "reply_key": answer_key}}],
+               "outcome": "link step undone", "note": "undone"} :
+            data.group_op.kind == "close" ?
+              [{"link": data.link, "episode": data.group_op.prev.episode, "ticket": data.group_op.prev.ticket,
+                "opened_seq": int(data.group_op.prev.opened_seq), "last_seq": int(data.group_op.prev.last_seq),
+                "members": int(data.group_op.prev.members)}].map(nd,
+                {"state": "open", "data": nd,
+                 "publish": [{"subject": answer_subject, "msg_id": "sig:" + sha256("link\n" + data.link.substring(5)).substring(0, 32) + ":" + event.id + ":0",
+                   "data": {"signal": "undo_result", "outcome": "undone", "status": "undone", "op": group_op, "key": group_op != "" ? data.link.substring(5) : answer_key, "reply_key": answer_key}}],
+                 "outcome": "link step undone", "note": "undone"}
+              )[0] :
+              [{"link": data.link, "episode": data.episode, "ticket": data.group_op.prev.ticket,
+                "opened_seq": int(data.opened_seq), "last_seq": int(data.last_seq), "members": int(data.members)}].map(nd,
+                {"state": "open", "data": nd,
+                 "publish": [{"subject": answer_subject, "msg_id": "sig:" + sha256("link\n" + data.link.substring(5)).substring(0, 32) + ":" + event.id + ":0",
+                   "data": {"signal": "undo_result", "outcome": "undone", "status": "undone", "op": group_op, "key": group_op != "" ? data.link.substring(5) : answer_key, "reply_key": answer_key}}],
+                 "outcome": "link step undone", "note": "undone"}
+              )[0]
+          )[0]
+        )[0]) :
+      {"state": state, "data": data, "note": "bad_sender"}
+    )[0]
+    )[0]
+    )[0]

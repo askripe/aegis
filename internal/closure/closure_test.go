@@ -91,19 +91,26 @@ func TestClosureTable(t *testing.T) {
 				}
 			case r.written:
 				ls := logcheck.Find(e.log.String(), "link closed")
-				if len(msgs) != 1 || len(ls) != 1 {
-					t.Fatalf("lines %s, want one link closed", e.log)
+				published := logcheck.Find(e.log.String(), "outbox published")
+				if len(msgs) != 2 || len(ls) != 1 || len(published) != 1 {
+					t.Fatalf("lines %s, want one link closed and one outbox published", e.log)
 				}
 				l := ls[0]
 				if l.Level != "INFO" || l.String("consumer") != "closure" || l.String("seq") != "42" || l.String("issue") != T1 ||
 					l.String("link") != linkKey || l.String("episode") != "7" || l.String("ticket") != T1 {
 					t.Fatalf("link closed line %v", l.Fields)
 				}
+				p := published[0]
+				if p.Level != "INFO" || p.String("key") != closedOutboxKey || p.String("subject") != "aegis.ticket.closed" || p.String("msg_id") != "ticket-closed:T1:7" {
+					t.Fatalf("outbox published line %v", p.Fields)
+				}
 				v, _ := e.data.value(linkKey)
 				jsonEqual(t, "closed link", v, `{"state":"closed","ticket":"T1","episode":"7"}`)
 			}
 			for _, c := range e.calls.list() {
-				if c.kind == "create" || (c.kind == "put" && !r.written) {
+				if (c.kind == "create" && (!r.written || c.key != closedOutboxKey)) ||
+					(c.kind == "put" && !r.written) ||
+					((c.kind == "update" || c.kind == "delete" || c.kind == "publish") && !r.written) {
 					t.Fatalf("unexpected write %s", c)
 				}
 			}
@@ -122,18 +129,26 @@ func TestClosureWrite(t *testing.T) {
 			if err := e.run(e.message(eventT1, 1)); err != nil {
 				t.Fatalf("handler: %v", err)
 			}
-			var puts int
+			var puts, staged, published int
 			for _, c := range e.calls.list() {
 				switch c.kind {
 				case "put":
 					puts++
 					jsonEqual(t, "put value", c.value, fmt.Sprintf(`{"state":"closed","ticket":"T1","episode":%q}`, ep))
 				case "create":
-					t.Fatalf("a Create call: %s", c)
+					staged++
+					if c.key != "ticket_closed.T1."+ep {
+						t.Fatalf("unexpected Create call: %s", c)
+					}
+				case "publish":
+					published++
+					if c.key != "aegis.ticket.closed" || c.msgID != "ticket-closed:T1:"+ep {
+						t.Fatalf("unexpected publication: %s", c)
+					}
 				}
 			}
-			if puts != 1 {
-				t.Fatalf("%d Put calls, want exactly 1", puts)
+			if puts != 1 || staged != 1 || published != 1 {
+				t.Fatalf("%d Put, %d outbox Create, %d publish calls; want exactly 1 of each", puts, staged, published)
 			}
 		})
 	}
@@ -173,9 +188,10 @@ func TestClosureErrors(t *testing.T) {
 		{"index_get_deadline", "get", indexKey, context.DeadlineExceeded, []call{ipCall, getIndex}},
 		{"link_get_other", "get", linkKey, other, readsOnly},
 		{"link_get_deadline", "get", linkKey, context.DeadlineExceeded, readsOnly},
-		{"put_invalid_key", "put", linkKey, store.ErrInvalidKey, writeRow},
-		{"put_too_large", "put", linkKey, store.ErrTooLarge, writeRow},
-		{"put_other", "put", linkKey, other, writeRow},
+		{"outbox_create_other", "create", closedOutboxKey, other, closeSteps[:6]},
+		{"put_invalid_key", "put", linkKey, store.ErrInvalidKey, closeSteps},
+		{"put_too_large", "put", linkKey, store.ErrTooLarge, closeSteps},
+		{"put_other", "put", linkKey, other, closeSteps},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -209,8 +225,11 @@ func TestClosureInProgress(t *testing.T) {
 	if err := e.run(e.message(eventT1, 1)); err != nil {
 		t.Fatalf("handler: %v", err)
 	}
+	wantCalls(t, e.calls, writeRow)
 	got := e.calls.list()
-	for i, c := range got {
+	// OBX-4 ready/flush work is post-commit and has no procedure progress point;
+	// every ordered step through the close-link write keeps the old assertion.
+	for i, c := range got[:len(closeSteps)] {
 		if c.kind != "in_progress" && (i == 0 || got[i-1].kind != "in_progress") {
 			t.Fatalf("call %s is not directly preceded by InProgress:\n%s", c, e.calls)
 		}
@@ -218,7 +237,7 @@ func TestClosureInProgress(t *testing.T) {
 			t.Fatalf("two InProgress calls in a row:\n%s", e.calls)
 		}
 	}
-	for k := 1; k <= 3; k++ {
+	for k := 1; k <= 4; k++ {
 		t.Run(fmt.Sprintf("fail_at_%d", k), func(t *testing.T) {
 			fail := fmt.Errorf("rb13 in progress %d failed", k)
 			e := newEnv(t)
@@ -229,7 +248,7 @@ func TestClosureInProgress(t *testing.T) {
 			if err := e.run(m); !errors.Is(err, fail) {
 				t.Fatalf("handler error %v, want the InProgress error", err)
 			}
-			wantCalls(t, e.calls, writeRow[:2*k-1])
+			wantCalls(t, e.calls, closeSteps[:2*k-1])
 		})
 	}
 }

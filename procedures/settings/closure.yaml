@@ -1,0 +1,25 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["pending_ttl", "close_wait"],
+  "properties": {
+    "pending_ttl": {
+      "type": "integer",
+      "minimum": 60,
+      "maximum": 86400,
+      "description": "Pending-resolution lifetime in seconds (default 3600 = 1h)."
+    },
+    "close_wait": {
+      "type": "integer",
+      "minimum": 60,
+      "maximum": 3600,
+      "description": "Runtime group-step wait in seconds (default 600 = 10m)."
+    },
+    "type": {},
+    "additionalProperties": {},
+    "required": {},
+    "properties": {}
+  },
+  "pending_ttl": 3600,
+  "close_wait": 600
+}

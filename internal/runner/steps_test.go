@@ -167,7 +167,7 @@ func TestStepStore(t *testing.T) {
 	t.Run("embedded", func(t *testing.T) {
 		em := startEmbedded(t)
 		r := &recorder{}
-		rn := New(set, Deps{Records: em.conn.Records(), Data: em.conn.Data(), Bus: em.conn.Bus(), Logger: newLogger(em.logs)})
+		rn := New(set, Deps{Records: em.conn.Records(), Data: em.conn.Data(), Bus: em.conn.Bus(), Logger: newLogger(em.logs), Outbox: newFakeOutbox()})
 		ctx := context.Background()
 		run := func(seq uint64, payload string) error {
 			return rn.RunBus(ctx, set.Procedure("s"), &fakeMsg{r: r, data: []byte(payload), seq: seq})
@@ -344,7 +344,7 @@ func TestStepPublish(t *testing.T) {
 	t.Run("embedded", func(t *testing.T) {
 		em := startEmbedded(t)
 		r := &recorder{}
-		rn := New(set, Deps{Records: em.conn.Records(), Data: em.conn.Data(), Bus: em.conn.Bus(), Logger: newLogger(em.logs)})
+		rn := New(set, Deps{Records: em.conn.Records(), Data: em.conn.Data(), Bus: em.conn.Bus(), Logger: newLogger(em.logs), Outbox: newFakeOutbox()})
 		ctx := context.Background()
 		if err := rn.RunBus(ctx, set.Procedure("pb"), &fakeMsg{r: r, data: []byte(`{"z":"q"}`), seq: 7}); err != nil {
 			t.Fatal(err)
@@ -763,15 +763,15 @@ func inProgressCases() []inProgressCase {
 				e.records.set(recordKey, goodRecord)
 				e.data.set(linkKey, `{"state":"open","episode":"7"}`)
 			},
-			[]string{"get data " + linkKey, "get records N1", "resolve SRE", "create 0-1", "create data ticket.SRE-1", "put data " + linkKey},
-			[]string{tk("link read"), tk("record read"), tk("resolve"), tk("create"), tk("index write"), tk("link write")}},
+			[]string{"get data " + linkKey, "get records N1", "resolve SRE", "create 0-1", "create data ticket.SRE-1", "stage ticket_created.SRE-1", "put data " + linkKey},
+			[]string{tk("link read"), tk("record read"), tk("resolve"), tk("create"), tk("index write"), tk("ticket-created outbox write"), tk("link write")}},
 		{"ticket, comment", "ticket", linkPayload,
 			func(e *env) {
 				e.records.set(recordKey, goodRecord)
 				e.data.set(linkKey, openLinkT1)
 			},
-			[]string{"get data " + linkKey, "get records N1", "poll T1", "comment T1"},
-			[]string{tk("link read"), tk("record read"), tk("poll"), tk("comment")}},
+			[]string{"get data " + linkKey, "get records N1", "poll T1", "comment T1", "stage ticket_repeat.T1.5"},
+			[]string{tk("link read"), tk("record read"), tk("poll"), tk("comment"), tk("ticket-repeat outbox write")}},
 		{"ticket, closure event", "ticket", linkPayload,
 			func(e *env) {
 				e.records.set(recordKey, goodRecord)
@@ -785,8 +785,8 @@ func inProgressCases() []inProgressCase {
 				e.data.set("ticket.T1", `{"link":"`+linkKey+`"}`)
 				e.data.set(linkKey, openLinkT1)
 			},
-			[]string{"get data ticket.T1", "get data " + linkKey, "put data " + linkKey},
-			[]string{cl("index read"), cl("link read"), cl("link write")}},
+			[]string{"get data ticket.T1", "get data " + linkKey, "stage ticket_closed.T1.7", "put data " + linkKey},
+			[]string{cl("index read"), cl("link read"), cl("ticket-closed outbox write"), cl("link write")}},
 	}
 }
 

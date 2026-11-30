@@ -1,0 +1,62 @@
+# Example variables module (owner answer E-35/E-36 for F-293 and F-295, direction P-47).
+# Shipped modules live in procedures/variables/; this one documents the full shape:
+# datasources and gates by alias, Explore queries in PRIM-24 form, and a dashboard
+# kept by uid, title and path with its variables and panels. Hosts are placeholders.
+kind: variables
+name: cbridge_prod
+values:
+  scope:
+    kubernetes_cluster_name: gk8seu52
+    namespace: prod
+  datasources:
+    vm: {type: prometheus}
+    loki_prod: {type: loki}
+    alerts: vm
+  gates:
+    vm: datasource_vm
+    loki_prod: datasource_loki_prod
+  windows:
+    last_1h: {from: now-1h, to: now}
+    last_24h: {from: now-24h, to: now}
+  explore:
+    gw_redis_saving_latency:
+      title: Gateway mean Redis saving latency per client, data type and pod, last 1 h
+      datasource: vm
+      window: last_1h
+      template: 'cbridge:gw_redis_saving_duration_ms:mean5m{ {{selector}} }'
+      matchers: [kubernetes_cluster_name, namespace, pod]    
+    container_memory_of_limit:
+      title: Container memory usage of limit by container, last 1 h
+      datasource: vm
+      window: last_1h
+      template: |-
+        sum by (container) (
+          container_memory_working_set_bytes{ {{selector}},pod!="",container!="",container!="POD",image!="",metrics_path="/metrics/cadvisor" }
+        )
+        /
+        (
+          sum by (container) (kube_pod_container_resource_limits{ {{selector}},container!="",resource="memory" }) > 0
+        )
+      matchers: [namespace]
+  dashboards:
+    uproxy:
+      uid: smzcvDuik
+      title: uProxy
+      path: Backend/uProxy
+      window: last_24h
+      vars:
+        proxyenv:
+          - proxy-h1.example:10599
+          - proxy-h2.example:10599
+          - proxy-h3.example:10599
+          - proxy-h4.example:10599
+        proxydb: ""
+      panels:
+        producer_connection_count: {panel_id: 94, row: "Kafka producer", title: "Producer_connection_count", datasources: [vm], uses: []}
+        ban_per_instance: {panel_id: 90, row: "OA metrics", title: "Ban per instance", datasources: [vm], uses: [proxyenv]}
+        ban_per_payload: {panel_id: 91, row: "OA metrics", title: "Ban per payload", datasources: [vm], uses: [proxyenv]}
+        clients: {panel_id: 5, row: "Clients", title: "Clients", datasources: [vm], uses: [proxyenv]}
+        main_clients: {panel_id: 56, row: "Clients", title: "Main clients", datasources: [vm], uses: [proxyenv]}
+        per_broker_connections: {panel_id: 51, row: "Per broker", title: "Per broker connections", datasources: [vm], uses: [proxyenv]}
+        combined_connections_by_handsha: {panel_id: 64, row: "Combined handshakes", title: "Combined connections by handshake", datasources: [vm], uses: [proxyenv]}
+        messages_per_batch: {panel_id: 89, row: "Kafka", title: "Messages per batch", datasources: [vm], uses: [proxyenv]}

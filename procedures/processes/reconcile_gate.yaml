@@ -1,0 +1,266 @@
+kind: process
+name: reconcile_gate
+initial: idle
+start:
+  - subject: aegis.reconcile.request
+    key: >-
+      type(event.data) == map && has(event.data.scope) &&
+      type(event.data.scope) == string &&
+      (event.data.scope == "all" ||
+       (size(event.data.scope.split("-")) == 2 &&
+        size(event.data.scope.split("-")[0]) > 0 &&
+        size(event.data.scope.split("-")[1]) > 0 &&
+        size(event.data.scope.split("-")[1]) <= 9 &&
+        event.data.scope.split("-")[0].substring(0, 1) in
+          ["A","B","C","D","E","F","G","H","I","J","K","L","M","N","O","P","Q","R","S","T","U","V","W","X","Y","Z"] &&
+        event.data.scope.split("-")[0].split("").all(c, c in
+          ["A","B","C","D","E","F","G","H","I","J","K","L","M","N","O","P","Q","R","S","T","U","V","W","X","Y","Z",
+           "0","1","2","3","4","5","6","7","8","9","_"]) &&
+        event.data.scope.split("-")[1].split("").all(c, c in
+          ["0","1","2","3","4","5","6","7","8","9"])))
+      ? event.data.scope : "__bad_scope__"
+  - subject: aegis.host.started
+    key: '"all"'
+  - subject: aegis.timer.reconcile_gate
+    key: >-
+      type(event.data) == map && has(event.data.key) &&
+      type(event.data.key) == string && event.data.key != ""
+      ? event.data.key : "all"
+signals:
+  # key not evaluated: routing uses the start key; this entry marks the subject as a signal
+  - subject: aegis.reconcile.request
+    key: >-
+      type(event.data) == map && has(event.data.scope) &&
+      type(event.data.scope) == string &&
+      (event.data.scope == "all" ||
+       (size(event.data.scope.split("-")) == 2 &&
+        size(event.data.scope.split("-")[0]) > 0 &&
+        size(event.data.scope.split("-")[1]) > 0 &&
+        size(event.data.scope.split("-")[1]) <= 9 &&
+        event.data.scope.split("-")[0].substring(0, 1) in
+          ["A","B","C","D","E","F","G","H","I","J","K","L","M","N","O","P","Q","R","S","T","U","V","W","X","Y","Z"] &&
+        event.data.scope.split("-")[0].split("").all(c, c in
+          ["A","B","C","D","E","F","G","H","I","J","K","L","M","N","O","P","Q","R","S","T","U","V","W","X","Y","Z",
+           "0","1","2","3","4","5","6","7","8","9","_"]) &&
+        event.data.scope.split("-")[1].split("").all(c, c in
+          ["0","1","2","3","4","5","6","7","8","9"])))
+      ? event.data.scope : "__bad_scope__"
+  # key not evaluated: routing uses the start key; this entry marks the subject as a signal
+  - subject: aegis.host.started
+    key: '"all"'
+  - subject: aegis.timer.reconcile_gate
+    key: >-
+      type(event.data) == map && has(event.data.key) &&
+      type(event.data.key) == string && event.data.key != ""
+      ? event.data.key : "all"
+  - subject: aegis.sig.reconcile_gate
+    key: >-
+      type(event.data) == map && has(event.data.run) &&
+      type(event.data.run) == string && event.data.run != ""
+      ? event.data.run.split(":")[0] : "__bad_run__"
+targets: [youtrack.comment]
+settings:
+  file: reconcile.yaml
+  schema: reconcile.yaml
+lifetime: open
+idle_timeout: 144h
+max_slots: 64
+schedules:
+  - name: cron
+    cron: 17 */6 * * *
+    key: all
+states:
+  idle:
+    start: &gate_event >-
+      event.subject == "aegis.sig.reconcile_gate" &&
+      type(event.data) == map && has(event.data.run) &&
+      has(data.running) && data.running != "" && event.data.run == data.running
+      ? {"state":"idle", "data":{
+           "scope":data.scope, "running":"",
+           "last_finished_ms":type(event.data.finished_at) == int || type(event.data.finished_at) == double
+             ? int(event.data.finished_at) : epoch_ms(timestamp(event.data.finished_at)),
+           "run_deadline_ms":0,
+           "reply_next":has(data.reply_next) ? data.reply_next : 0},
+         "cancel_timers":["run_watch"],
+         "outcome":"reconcile finished", "note":event.data.run}
+      : event.subject == "aegis.sig.reconcile_gate"
+      ? {"state":state, "data":data, "note":"stale_finished"}
+      : event.subject == "aegis.timer.reconcile_gate" && type(event.data) == map &&
+        has(event.data.name) && event.data.name == "run_watch"
+      ? (has(data.running) && data.running != "" &&
+         epoch_ms(event.at) >= data.run_deadline_ms
+        ? {"state":"idle", "data":{
+             "scope":data.scope, "running":"",
+             "last_finished_ms":data.last_finished_ms,
+             "run_deadline_ms":0,
+             "reply_next":has(data.reply_next) ? data.reply_next : 0},
+           "outcome":"reconcile declined", "note":"lost_run"}
+        : {"state":state, "data":data, "note":"stale_run_watch"})
+      : event.subject == "aegis.host.started" && !settings.on_start
+      ? {"state":state, "data":data,
+         "outcome":"reconcile declined", "note":"on_start_disabled"}
+      : event.subject == "aegis.reconcile.request" &&
+        (!(type(event.data) == map) ||
+         !(has(event.data.scope) && type(event.data.scope) == string &&
+           (event.data.scope == "all" ||
+            (size(event.data.scope.split("-")) == 2 &&
+             size(event.data.scope.split("-")[0]) > 0 &&
+             size(event.data.scope.split("-")[1]) > 0 &&
+             size(event.data.scope.split("-")[1]) <= 9 &&
+             event.data.scope.split("-")[0].substring(0, 1) in
+               ["A","B","C","D","E","F","G","H","I","J","K","L","M","N","O","P","Q","R","S","T","U","V","W","X","Y","Z"] &&
+             event.data.scope.split("-")[0].split("").all(c, c in
+               ["A","B","C","D","E","F","G","H","I","J","K","L","M","N","O","P","Q","R","S","T","U","V","W","X","Y","Z",
+                "0","1","2","3","4","5","6","7","8","9","_"]) &&
+             event.data.scope.split("-")[1].split("").all(c, c in
+               ["0","1","2","3","4","5","6","7","8","9"])))) ||
+         !(has(event.data.by) && type(event.data.by) == string && event.data.by != "") ||
+         (has(event.data.reply_to) &&
+          !(type(event.data.reply_to) == map && has(event.data.reply_to.issue) &&
+            type(event.data.reply_to.issue) == string && event.data.reply_to.issue != "")))
+      ? {"state":state, "data":{
+           "scope":type(event.data) == map && has(event.data.scope) && type(event.data.scope) == string &&
+             (event.data.scope == "all" ||
+              (size(event.data.scope.split("-")) == 2 &&
+               size(event.data.scope.split("-")[0]) > 0 &&
+               size(event.data.scope.split("-")[1]) > 0 &&
+               size(event.data.scope.split("-")[1]) <= 9 &&
+               event.data.scope.split("-")[0].substring(0, 1) in
+                 ["A","B","C","D","E","F","G","H","I","J","K","L","M","N","O","P","Q","R","S","T","U","V","W","X","Y","Z"] &&
+               event.data.scope.split("-")[0].split("").all(c, c in
+                 ["A","B","C","D","E","F","G","H","I","J","K","L","M","N","O","P","Q","R","S","T","U","V","W","X","Y","Z",
+                  "0","1","2","3","4","5","6","7","8","9","_"]) &&
+               event.data.scope.split("-")[1].split("").all(c, c in
+                 ["0","1","2","3","4","5","6","7","8","9"])))
+             ? event.data.scope : "__bad_scope__",
+           "running":has(data.running) ? data.running : "",
+           "last_finished_ms":has(data.last_finished_ms) ? data.last_finished_ms : 0,
+           "run_deadline_ms":has(data.run_deadline_ms) ? data.run_deadline_ms : 0,
+           "reply_next":(has(data.reply_next) ? int(data.reply_next) : 0) + 1},
+         "calls":type(event.data) == map && has(event.data.reply_to) &&
+           type(event.data.reply_to) == map && has(event.data.reply_to.issue) &&
+           type(event.data.reply_to.issue) == string && event.data.reply_to.issue != ""
+           ? [{"slot":"reply." + string((has(data.reply_next) ? int(data.reply_next) : 0) % 64),
+               "target":"youtrack.comment",
+               "args":{"issue":event.data.reply_to.issue,
+                 "text":"Reconciliation declined: bad_payload.",
+                 "marker":aegis_marker("Comment", ["reconcile_gate", hex16(event.id)]),
+                 "marker_kind":"Comment"},
+               "timeout":duration("10m")}] : [],
+         "outcome":"reconcile declined", "note":"bad_payload"}
+      : event.subject == "aegis.reconcile.request" &&
+        (!(type(event.data) == map) ||
+         (has(event.data.mode) && type(event.data.mode) != string) ||
+         (has(event.data.mode) && event.data.mode != "report" && event.data.mode != "force"))
+      ? {"state":state, "data":{
+           "scope":event.data.scope,
+           "running":has(data.running) ? data.running : "",
+           "last_finished_ms":has(data.last_finished_ms) ? data.last_finished_ms : 0,
+           "run_deadline_ms":has(data.run_deadline_ms) ? data.run_deadline_ms : 0,
+           "reply_next":(has(data.reply_next) ? int(data.reply_next) : 0) + 1},
+         "calls":type(event.data) == map && has(event.data.reply_to)
+           ? [{"slot":"reply." + string((has(data.reply_next) ? int(data.reply_next) : 0) % 64),
+               "target":"youtrack.comment",
+               "args":{"issue":event.data.reply_to.issue,
+                 "text":"Reconciliation declined: bad_mode.",
+                 "marker":aegis_marker("Comment", ["reconcile_gate", hex16(event.id)]),
+                 "marker_kind":"Comment"},
+               "timeout":duration("10m")}] : [],
+         "outcome":"reconcile declined", "note":"bad_mode"}
+      : event.subject == "aegis.reconcile.request" &&
+        (has(event.data.mode) ? event.data.mode : "report") == "force" &&
+        !(has(event.data.close_state) && type(event.data.close_state) == string && event.data.close_state != "" &&
+          has(event.data.relink_state) && type(event.data.relink_state) == string && event.data.relink_state != "" &&
+          has(event.data.relink_link_type) && type(event.data.relink_link_type) == string && event.data.relink_link_type != "")
+      ? {"state":state, "data":{
+           "scope":event.data.scope,
+           "running":has(data.running) ? data.running : "",
+           "last_finished_ms":has(data.last_finished_ms) ? data.last_finished_ms : 0,
+           "run_deadline_ms":has(data.run_deadline_ms) ? data.run_deadline_ms : 0,
+           "reply_next":(has(data.reply_next) ? int(data.reply_next) : 0) + 1},
+         "calls":has(event.data.reply_to)
+           ? [{"slot":"reply." + string((has(data.reply_next) ? int(data.reply_next) : 0) % 64),
+               "target":"youtrack.comment",
+               "args":{"issue":event.data.reply_to.issue,
+                 "text":"Reconciliation declined: force_values_required (close_state, relink_state, relink_link_type).",
+                 "marker":aegis_marker("Comment", ["reconcile_gate", hex16(event.id)]),
+                 "marker_kind":"Comment"},
+               "timeout":duration("10m")}] : [],
+         "outcome":"reconcile declined", "note":"force_values_required"}
+      : has(data.running) && data.running != ""
+      ? {"state":state, "data":{
+           "scope":data.scope, "running":data.running,
+           "last_finished_ms":data.last_finished_ms,
+           "run_deadline_ms":data.run_deadline_ms,
+           "reply_next":(has(data.reply_next) ? int(data.reply_next) : 0) + 1},
+         "calls":event.subject == "aegis.reconcile.request" && has(event.data.reply_to)
+           ? [{"slot":"reply." + string((has(data.reply_next) ? int(data.reply_next) : 0) % 64),
+               "target":"youtrack.comment",
+               "args":{"issue":event.data.reply_to.issue,
+                 "text":"Reconciliation declined: already_running (" + data.running + ").",
+                 "marker":aegis_marker("Comment", ["reconcile_gate", hex16(event.id)]),
+                 "marker_kind":"Comment"},
+               "timeout":duration("10m")}] : [],
+         "outcome":"reconcile declined", "note":"already_running"}
+      : event.subject != "aegis.timer.reconcile_gate" &&
+        has(data.last_finished_ms) && data.last_finished_ms > 0 &&
+        event.at - ts_ms(int(data.last_finished_ms)) < duration(settings.min_interval)
+      ? {"state":state, "data":{
+           "scope":has(data.scope) ? data.scope : "all", "running":"",
+           "last_finished_ms":data.last_finished_ms, "run_deadline_ms":0,
+           "reply_next":(has(data.reply_next) ? int(data.reply_next) : 0) + 1},
+         "calls":event.subject == "aegis.reconcile.request" && has(event.data.reply_to)
+           ? [{"slot":"reply." + string((has(data.reply_next) ? int(data.reply_next) : 0) % 64),
+               "target":"youtrack.comment",
+               "args":{"issue":event.data.reply_to.issue,
+                 "text":"Reconciliation declined: recent; the last run is recent.",
+                 "marker":aegis_marker("Comment", ["reconcile_gate", hex16(event.id)]),
+                 "marker_kind":"Comment"},
+               "timeout":duration("10m")}] : [],
+         "outcome":"reconcile declined", "note":"recent"}
+      : {"state":"running", "data":{
+           "scope":event.subject == "aegis.reconcile.request" ? event.data.scope : "all",
+           "running":(event.subject == "aegis.reconcile.request" ? event.data.scope : "all") + ":" +
+             (event.subject == "aegis.timer.reconcile_gate" ? string(epoch_ms(timestamp(event.data.due))) : event.id),
+           "last_finished_ms":has(data.last_finished_ms) ? data.last_finished_ms : 0,
+           "run_deadline_ms":epoch_ms(event.at + duration(settings.max_run) + duration("30m")),
+           "reply_next":has(data.reply_next) ? data.reply_next : 0},
+         "publish":[{"subject":"aegis.reconcile.run",
+           "data":event.subject == "aegis.reconcile.request" && has(event.data.reply_to)
+             ? {"run":event.data.scope + ":" + event.id,
+                "scope":event.data.scope,
+                "mode":has(event.data.mode) ? event.data.mode : "report",
+                "close_state":(has(event.data.mode) ? event.data.mode : "report") == "force" ? event.data.close_state : null,
+                "relink_state":(has(event.data.mode) ? event.data.mode : "report") == "force" ? event.data.relink_state : null,
+                "relink_link_type":(has(event.data.mode) ? event.data.mode : "report") == "force" ? event.data.relink_link_type : null,
+                "by":event.data.by, "trigger":event.id,
+                "reply_to":event.data.reply_to}
+             : event.subject == "aegis.reconcile.request"
+             ? {"run":event.data.scope + ":" + event.id,
+                "scope":event.data.scope,
+                "mode":has(event.data.mode) ? event.data.mode : "report",
+                "close_state":(has(event.data.mode) ? event.data.mode : "report") == "force" ? event.data.close_state : null,
+                "relink_state":(has(event.data.mode) ? event.data.mode : "report") == "force" ? event.data.relink_state : null,
+                "relink_link_type":(has(event.data.mode) ? event.data.mode : "report") == "force" ? event.data.relink_link_type : null,
+                "by":event.data.by, "trigger":event.id}
+             : event.subject == "aegis.host.started"
+             ? {"run":"all:" + event.id, "scope":"all", "mode":"report",
+                "by":"host_start", "trigger":event.id}
+             : {"run":"all:" + string(epoch_ms(timestamp(event.data.due))), "scope":"all",
+                "mode":"report", "by":"cron", "trigger":string(epoch_ms(timestamp(event.data.due)))},
+           "msg_id":"rcn-run:" +
+             (event.subject == "aegis.reconcile.request" ? event.data.scope : "all") + ":" +
+             (event.subject == "aegis.timer.reconcile_gate" ? string(epoch_ms(timestamp(event.data.due))) : event.id)}],
+         "timers":[{"name":"run_watch",
+           "after":duration(settings.max_run) + duration("30m")}],
+         "outcome":"reconcile started",
+         "note":event.subject == "aegis.timer.reconcile_gate" ? "cron" : event.subject}
+    signal: *gate_event
+    timer: *gate_event
+    result: &gate_result >-
+      {"state":state, "data":data, "outcome":"reconcile declined",
+       "note":"reply_" + result.status}
+  running:
+    signal: *gate_event
+    timer: *gate_event
+    result: *gate_result

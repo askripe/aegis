@@ -61,7 +61,7 @@ func TestStepYouTrack(t *testing.T) {
 		yt.Set(pathPoll, testyt.Answer{Body: `{"resolved":null}`})
 		e := newEnv(t, set)
 		e.rn = New(set, Deps{Records: e.records, Data: e.data, Bus: e.bus,
-			YouTrack: ticket.Export(ticket.NewClient(yt.URL(), ytToken)), Logger: newLogger(e.logs)})
+			YouTrack: ticket.Export(ticket.NewClient(yt.URL(), ytToken)), Logger: newLogger(e.logs), Outbox: e.outbox})
 		return yt, e
 	}
 	noToken := func(t *testing.T, e *env, err error) {

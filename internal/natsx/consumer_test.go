@@ -507,3 +507,22 @@ func TestConsumerLoopDetails(t *testing.T) {
 		}
 	})
 }
+
+// TestConnServerVersion pins the connected-server version accessor the host
+// role feeds into effectrt.CheckNATSVersion for the EFR-2 floor (F-183). The
+// embedded test server is 2.11.x, so the accessor must report that version
+// while connected and the empty string after an intentional close.
+func TestConnServerVersion(t *testing.T) {
+	c, s, _ := openTest(t)
+	version := c.ServerVersion()
+	if !strings.HasPrefix(version, "2.") {
+		t.Fatalf("connected server version = %q, want the server's 2.x version", version)
+	}
+	if s == nil {
+		t.Fatal("missing embedded server")
+	}
+	c.Close()
+	if c.ServerVersion() != "" {
+		t.Fatalf("closed connection reported version %q, want the empty string", c.ServerVersion())
+	}
+}

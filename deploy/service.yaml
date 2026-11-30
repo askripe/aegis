@@ -1,0 +1,39 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: aegis-ingress
+  labels:
+    app: aegis
+    role: ingress
+    app.kubernetes.io/name: aegis
+    app.kubernetes.io/component: ingress
+spec:
+  type: ClusterIP
+  selector:
+    app: aegis
+    role: ingress
+  ports:
+    - name: hook
+      port: 8080
+      targetPort: hook
+      protocol: TCP
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: aegis
+  labels:
+    app: aegis
+    app.kubernetes.io/name: aegis
+    app.kubernetes.io/component: observability
+spec:
+  selector:
+    matchLabels:
+      app: aegis
+  podMetricsEndpoints:
+    - port: admin
+      path: /metrics
+      scheme: http
+      interval: 15s
+      scrapeTimeout: 10s
+      honorLabels: false

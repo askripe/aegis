@@ -50,7 +50,7 @@ func newHandler(t testing.TB, records, data store.Store, b bus.Bus, c client, lg
 	if p == nil {
 		t.Fatalf("no procedure %q in %s", ConsumerName, nowDir)
 	}
-	return runner.New(set, runner.Deps{Records: records, Data: data, Bus: b, YouTrack: Export(c), Logger: lg}).BusHandler(p)
+	return runner.New(set, runner.Deps{Records: records, Data: data, Bus: b, YouTrack: Export(c), Outbox: runner.NewStoreOutbox(data, b, lg), Logger: lg}).BusHandler(p)
 }
 
 // expSummary is "test AEGIS-" + the episode padded with

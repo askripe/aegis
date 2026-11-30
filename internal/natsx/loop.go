@@ -2,6 +2,7 @@ package natsx
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
@@ -20,6 +21,9 @@ type loop struct {
 	it         jetstream.MessagesContext
 	h          bus.Handler
 	now        func() time.Time
+	spec       bus.ConsumerSpec
+	ackWait    time.Duration
+	bus        *natsBus
 
 	// State used to rate-limit repeated pull errors.
 	lastErr    string    // text of the last logged pull error; "" after a message
@@ -119,27 +123,151 @@ func (l *loop) handle(ctx context.Context, jm jetstream.Msg) {
 		}
 		return
 	}
-	herr := l.h(ctx, m)
+	// The handler runs on the consumer's work context when one is attached
+	// (HST-6 as amended by P-117): a stop ends the fetching, while the handler
+	// of this already fetched delivery keeps running until the work context
+	// ends. Without one it runs on ctx, as before.
+	workCtx, cancelHandler := bus.HandlerContext(ctx)
+	handlerCtx := workCtx
+	defer cancelHandler()
+	if l.bus != nil && l.bus.v2 {
+		// The handling span is a child of a valid delivered parent. A v1 message
+		// with absent or malformed headers starts a new trace and is still handled.
+		handlerCtx = bus.ContextWithTrace(workCtx, bus.NewTraceContext(m.TraceContext()))
+	}
+	metrics := l.conn.metrics
+	if metrics != nil {
+		metrics.QueueWait(l.name, m.delivered, m.published, l.now())
+	}
+	heartbeatDone := l.startHeartbeat(handlerCtx, m)
+	herr := l.h(handlerCtx, m)
+	l.stopHeartbeat(heartbeatDone)
 	if herr == nil {
 		// The loop owns acknowledgement. A failed Ack is warned and the server
 		// redelivers after the acknowledgement wait.
 		if err := jm.Ack(); err != nil {
 			log.Warn("consumer ack failed", "consumer", l.name, "seq", m.seq, "error", err.Error())
+			return
 		}
+		l.settled(m, "ack")
 		return
 	}
-	if l.stopped(ctx) {
-		// A stop-related handler error is not reported; leave the delivery pending.
+	if errors.Is(herr, bus.ErrTerminate) {
+		// The handler settled this delivery itself (its dead letter is out):
+		// acknowledge terminally so the server stops redelivering (MOD-4,
+		// MOD-11 through the ingest stage's ErrTerminated).
+		if err := jm.Term(); err != nil {
+			log.Warn("consumer term failed", "consumer", l.name, "seq", m.seq, "error", err.Error())
+			return
+		}
+		l.settled(m, "term")
+		return
+	}
+	if l.stopped(workCtx) {
+		// A stop-related handler error is not reported; leave the delivery
+		// pending. With a work context attached, a failure while only the
+		// fetching has stopped is an ordinary IF-11 failure below.
 		return
 	}
 	if m.delivered >= l.maxDeliver {
-		// Terminate an exhausted delivery and record abandonment without a dead letter.
+		// Publish a required dead letter before terminal settlement. Its stable
+		// message id makes a later Term-failure retry deduplicable; publishing
+		// only after a successful Term could instead lose the dead letter forever.
+		if l.spec.DeadLetterSubject != "" && l.bus != nil {
+			// EFR-19 preserves a JSON event as JSON and wraps any other payload as
+			// a string, while the original trace context continues on the dead letter.
+			var eventPayload any = json.RawMessage(m.Data())
+			if !json.Valid(m.Data()) {
+				eventPayload = string(m.Data())
+			}
+			payload, _ := json.Marshal(map[string]any{"event": eventPayload, "subject": m.Subject(), "reason": "exhausted"})
+			_, err := l.bus.PublishMessage(workCtx, bus.Publication{
+				Subject: l.spec.DeadLetterSubject,
+				MsgID:   fmt.Sprintf("dlq:seq:%d", m.seq),
+				Data:    payload,
+				Trace:   m.TraceContext(),
+			})
+			if err != nil {
+				log.Warn("consumer ack failed", "consumer", l.name, "seq", m.seq, "error", err.Error())
+				return
+			}
+		}
 		if err := jm.Term(); err != nil {
 			log.Warn("consumer term failed", "consumer", l.name, "seq", m.seq, "error", err.Error())
+			return
 		}
+		l.settled(m, "term")
 		log.Error("message abandoned", "consumer", l.name, "seq", m.seq, "delivery", m.delivered, "error", herr.Error())
+		if l.spec.OnExhausted != nil {
+			l.spec.OnExhausted(workCtx, m, herr)
+		}
 		return
 	}
-	// Leave a retryable delivery unsettled for server redelivery after AckWait.
+	// Record every failure; delayed-NAK effectors and AckWait procedures differ
+	// only in how the server schedules the next delivery.
 	log.Warn("handler failed, message will be redelivered", "consumer", l.name, "seq", m.seq, "delivery", m.delivered, "error", herr.Error())
+	if l.spec.NakDelay > 0 {
+		if err := jm.NakWithDelay(l.spec.NakDelay); err != nil {
+			log.Warn("consumer ack failed", "consumer", l.name, "seq", m.seq, "error", err.Error())
+			return
+		}
+	}
+	// Without a delay the delivery is left unsettled and redelivered after the
+	// acknowledgement wait; both are a negative settlement of this delivery.
+	if metrics != nil {
+		metrics.Consumed(l.name, "nak")
+	}
+}
+
+type heartbeat struct {
+	stop chan struct{}
+	done chan struct{}
+}
+
+// startHeartbeat returns nil when heartbeat is disabled. Otherwise it starts a
+// goroutine that sends InProgress every AckWait/3 until the handler completes.
+func (l *loop) startHeartbeat(ctx context.Context, m *message) *heartbeat {
+	if !l.spec.Heartbeat || l.ackWait <= 0 {
+		return nil
+	}
+	h := &heartbeat{stop: make(chan struct{}), done: make(chan struct{})}
+	go func() {
+		defer close(h.done)
+		ticker := time.NewTicker(l.ackWait / 3)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-h.stop:
+				return
+			case <-ctx.Done():
+				return
+			case <-ticker.C:
+				if err := m.InProgress(ctx); err != nil && ctx.Err() == nil {
+					l.conn.log.Warn("consumer ack failed", "consumer", l.name, "seq", m.seq, "error", err.Error())
+				} else if err == nil && l.conn.metrics != nil {
+					l.conn.metrics.Consumed(l.name, "in_progress")
+				}
+			}
+		}
+	}()
+	return h
+}
+
+func (l *loop) stopHeartbeat(h *heartbeat) {
+	if h == nil {
+		return
+	}
+	close(h.stop)
+	<-h.done
+}
+
+// settled records a final settlement and, for a message of a hook path, the
+// hook age at the end of its handling (OBS-9, OBS-10).
+func (l *loop) settled(m *message, outcome string) {
+	metrics := l.conn.metrics
+	if metrics == nil {
+		return
+	}
+	metrics.Consumed(l.name, outcome)
+	metrics.HookAge(hookUnit(l.name, m.Subject()), m.jm.Headers().Get(HookAtHeader), l.now())
 }

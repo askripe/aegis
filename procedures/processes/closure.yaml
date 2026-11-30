@@ -1,0 +1,323 @@
+kind: process
+name: closure
+initial: known
+start:
+  - subject: aegis.ticket
+    key: >-
+      type(event.data) == map && has(event.data.ticket) &&
+      type(event.data.ticket) == string && event.data.ticket != ""
+      ? event.data.ticket : "__bad_payload__"
+  - subject: aegis.in.youtrack.state
+    key: >-
+      type(event.data) == map && has(event.data.body) &&
+      type(event.data.body) == map && has(event.data.body.issue) &&
+      type(event.data.body.issue) == string && event.data.body.issue != ""
+      ? event.data.body.issue : "__bad_payload__"
+signals:
+  # key not evaluated: routing uses the start key; this entry marks the subject as a signal
+  - subject: aegis.ticket
+    key: >-
+      type(event.data) == map && has(event.data.ticket) &&
+      type(event.data.ticket) == string && event.data.ticket != ""
+      ? event.data.ticket : "__bad_payload__"
+  # key not evaluated: routing uses the start key; this entry marks the subject as a signal
+  - subject: aegis.in.youtrack.state
+    key: >-
+      type(event.data) == map && has(event.data.body) &&
+      type(event.data.body) == map && has(event.data.body.issue) &&
+      type(event.data.body.issue) == string && event.data.body.issue != ""
+      ? event.data.body.issue : "__bad_payload__"
+  - subject: aegis.ticket.closed
+    key: >-
+      type(event.data) == map && has(event.data.ticket) &&
+      type(event.data.ticket) == string && event.data.ticket != ""
+      ? event.data.ticket : "__bad_payload__"
+  - subject: aegis.sig.closure
+    key: >-
+      type(event.data) == map && has(event.data.ticket) &&
+      type(event.data.ticket) == string && event.data.ticket != ""
+      ? event.data.ticket
+      : type(event.data) == map && has(event.data.reply_key) &&
+        type(event.data.reply_key) == string && event.data.reply_key != ""
+      ? event.data.reply_key : "__bad_payload__"
+targets: [store.get]
+settings:
+  file: closure.yaml
+  schema: closure.yaml
+lifetime: open
+idle_timeout: 144h
+max_slots: 1
+states:
+  known:
+    start: &closure-start >-
+      event.subject == "aegis.ticket"
+      ? (type(event.data) == map && has(event.data.ticket) &&
+         type(event.data.ticket) == string && event.data.ticket != "" &&
+         has(event.data.link) && type(event.data.link) == string &&
+         event.data.link.startsWith("link.") && has(event.data.episode) &&
+         type(event.data.episode) == string
+        ? {"state":"known", "data":{
+             "ticket":event.data.ticket, "link":event.data.link,
+             "episode":event.data.episode, "resolved_seen":false, "index_pending":false,
+             "reopen_seen":false, "source":"", "last_state_ms":null, "groups":{}
+           }, "outcome":"closure skipped", "note":"ticket_known"}
+        : {"decline":"bad_payload"})
+      : !(type(event.data) == map && has(event.data.body) &&
+          type(event.data.body) == map && has(event.data.body.issue) &&
+          type(event.data.body.issue) == string && event.data.body.issue != "" &&
+          has(event.data.body.resolved) && type(event.data.body.resolved) == bool &&
+          (!has(event.data.body.changed_at) || type(event.data.body.changed_at) == int))
+      ? {"decline":"bad_payload"}
+      : !event.data.body.resolved
+      ? {"decline":"reopen_seen"}
+      : {"state":"pending", "data":{
+           "ticket":event.data.body.issue, "link":"", "episode":"",
+           "resolved_seen":true, "index_pending":true, "reopen_seen":false,
+           "source":(!has(event.data.principal) || event.data.principal != "aegis") ? "workflow"
+             : (has(event.data.body.source) && event.data.body.source == "command") ? "command"
+             : (has(event.data.body.source) && event.data.body.source == "reconcile") ? "reconcile"
+             : "poll",
+           "last_state_ms":has(event.data.body.changed_at)
+             ? event.data.body.changed_at : null,
+           "groups":{}
+         },
+         "calls":[{"slot":"index", "target":"store.get",
+           "args":{"bucket_alias":"data", "key":"ticket." + event.data.body.issue},
+           "timeout":duration("1m")}],
+         "timers":[{"name":"pending_expiry", "after":duration(string(settings.pending_ttl) + "s")}],
+         "outcome":"closure pending", "note":"resolved_seen"}
+    signal: >-
+      event.subject == "aegis.ticket"
+      ? (type(event.data) == map && has(event.data.ticket) &&
+         type(event.data.ticket) == string && has(event.data.link) &&
+         type(event.data.link) == string && event.data.link.startsWith("link.") &&
+         has(event.data.episode) && type(event.data.episode) == string
+        ? {"state":"known", "data":{
+             "ticket":event.data.ticket, "link":event.data.link,
+             "episode":event.data.episode, "resolved_seen":false, "index_pending":false,
+             "reopen_seen":has(data.reopen_seen) && data.reopen_seen,
+             "source":"", "last_state_ms":has(data.last_state_ms) ? data.last_state_ms : null,
+             "groups":has(data.groups) ? data.groups : {}
+           }, "outcome":"closure skipped", "note":"ticket_known"}
+        : {"state":"known", "data":data, "outcome":"closure skipped", "note":"bad_payload"})
+      : event.subject == "aegis.in.youtrack.state"
+      ? (!(type(event.data) == map && has(event.data.body) &&
+           type(event.data.body) == map && has(event.data.body.issue) &&
+           type(event.data.body.issue) == string && event.data.body.issue != "" &&
+           has(event.data.body.resolved) && type(event.data.body.resolved) == bool &&
+           (!has(event.data.body.changed_at) || type(event.data.body.changed_at) == int))
+        ? {"state":"known", "data":data, "outcome":"closure skipped", "note":"bad_payload"}
+        : has(event.data.body.changed_at) && has(data.last_state_ms) &&
+          (type(data.last_state_ms) == int || type(data.last_state_ms) == double) &&
+          double(event.data.body.changed_at) <= double(data.last_state_ms)
+        ? {"state":"known", "data":data, "outcome":"closure skipped", "note":"stale_hook"}
+        : !event.data.body.resolved
+        ? {"state":"known", "data":{
+             "ticket":data.ticket, "link":data.link, "episode":data.episode,
+             "resolved_seen":false, "index_pending":has(data.index_pending) && data.index_pending,
+             "reopen_seen":true, "source":has(data.source) ? data.source : "",
+             "last_state_ms":has(event.data.body.changed_at)
+               ? event.data.body.changed_at : data.last_state_ms,
+             "groups":has(data.groups) ? data.groups : {}
+           }, "outcome":"closure skipped", "note":"reopen_seen"}
+        : {"state":"closing", "data":{
+             "ticket":data.ticket, "link":data.link, "episode":data.episode,
+             "resolved_seen":true, "index_pending":true, "reopen_seen":has(data.reopen_seen) && data.reopen_seen,
+             "source":(!has(event.data.principal) || event.data.principal != "aegis") ? "workflow"
+               : (has(event.data.body.source) && event.data.body.source == "command") ? "command"
+               : (has(event.data.body.source) && event.data.body.source == "reconcile") ? "reconcile"
+               : "poll",
+             "last_state_ms":has(event.data.body.changed_at)
+               ? event.data.body.changed_at : data.last_state_ms,
+             "groups":has(data.groups) ? data.groups : {}
+           },
+           "calls":[{"slot":"index", "target":"store.get",
+             "args":{"bucket_alias":"data", "key":"ticket." + data.ticket},
+             "timeout":duration("1m")}],
+           "outcome":"closure requested",
+           "note":(!has(event.data.principal) || event.data.principal != "aegis") ? "workflow"
+             : (has(event.data.body.source) && event.data.body.source == "command") ? "command"
+             : (has(event.data.body.source) && event.data.body.source == "reconcile") ? "reconcile" : "poll"})
+      : {"state":"known", "data":data, "outcome":"closure skipped", "note":"signal_observed"}
+    result: &closure-result >-
+      [{"ticket":data.ticket, "link":data.link, "episode":data.episode,
+        "resolved_seen":data.resolved_seen,
+        "reopen_seen":has(data.reopen_seen) && data.reopen_seen,
+        "source":has(data.source) ? data.source : "",
+        "last_state_ms":has(data.last_state_ms) ? data.last_state_ms : null,
+        "index_pending":result.status != "ok" && data.resolved_seen,
+        "groups":has(data.groups) ? data.groups : {}
+      }].map(nd,
+        slot != "index"
+        ? {"state":state, "data":nd, "outcome":"closure skipped", "note":"unknown_result"}
+        : result.status != "ok"
+        ? {"state":state, "data":nd,
+           "calls":data.resolved_seen ? [{"slot":"index", "target":"store.get",
+             "args":{"bucket_alias":"data", "key":"ticket." + data.ticket},
+             "timeout":duration("1m")}] : [],
+           "outcome":"closure pending", "note":"index_retry"}
+        : !has(result.output.outcome) ||
+          (result.output.outcome != "found" && result.output.outcome != "absent")
+        ? {"state":"skipped", "data":nd, "result":{"outcome":"bad_index"},
+           "outcome":"closure skipped", "note":"bad_index"}
+        : result.output.outcome == "found" &&
+          !(type(result.output.value) == map &&
+            ((has(result.output.value.links) && type(result.output.value.links) == list &&
+              result.output.value.links.all(l, type(l) == string && l.startsWith("link.") && size(l) > 5)) ||
+             (!has(result.output.value.links) && has(result.output.value.link) &&
+              type(result.output.value.link) == string && result.output.value.link.startsWith("link.") &&
+              size(result.output.value.link) > 5)))
+        ? {"state":"skipped", "data":nd, "result":{"outcome":"bad_index"},
+           "outcome":"closure skipped", "note":"bad_index"}
+        : nd.resolved_seen &&
+          (nd.link != "" ||
+           (result.output.outcome == "found" && has(result.output.value.links) &&
+            size(result.output.value.links) > 0) ||
+           (result.output.outcome == "found" && !has(result.output.value.links) &&
+            has(result.output.value.link)))
+        ? {"state":"closing", "data":nd,
+           "group":{
+             "op":"grp:" + sha256("closure\n" + nd.ticket).substring(0, 32) + ":" + event.id,
+             "kind":"close", "ticket":nd.ticket,
+             "steps":(nd.link != ""
+                 ? [{"key":nd.link.substring(5), "signal":{
+                       "signal":"close", "key":nd.link.substring(5),
+                       "ticket":nd.ticket, "episode":nd.episode,
+                       "from":"closure", "source":nd.source}}] : []) +
+               ((result.output.outcome == "found" && has(result.output.value.links)
+                 ? result.output.value.links
+                 : result.output.outcome == "found" && has(result.output.value.link)
+                   ? [result.output.value.link] : [])
+                .filter(l, l != nd.link)
+                .map(l, {"key":l.substring(5), "signal":{
+                  "signal":"close", "key":l.substring(5),
+                  "ticket":nd.ticket, "from":"closure", "source":nd.source}})),
+             "step_wait":duration(string(settings.close_wait) + "s")},
+           "outcome":"closure requested", "note":nd.source}
+        : {"state":state, "data":nd, "outcome":"closure pending", "note":"index_absent"}
+      )[0]
+    timer: &closure-timer >-
+      type(event.data) == map && has(event.data.name) &&
+      event.data.name == "pending_expiry" && state == "pending"
+      ? {"state":"skipped", "data":data, "result":{"outcome":"unknown_ticket"},
+         "outcome":"closure skipped", "note":"unknown_ticket"}
+      : {"state":state, "data":data, "outcome":"closure skipped", "note":"timer_ignored"}
+  pending:
+    signal: >-
+      event.subject == "aegis.ticket"
+      ? (type(event.data) == map && has(event.data.ticket) &&
+         type(event.data.ticket) == string && has(event.data.link) &&
+         type(event.data.link) == string && event.data.link.startsWith("link.") &&
+         has(event.data.episode) && type(event.data.episode) == string
+        ? {"state":"pending", "data":{
+             "ticket":data.ticket, "link":event.data.link,
+             "episode":event.data.episode,
+             "resolved_seen":has(data.resolved_seen) && data.resolved_seen, "index_pending":true,
+             "reopen_seen":has(data.reopen_seen) && data.reopen_seen,
+             "source":has(data.source) ? data.source : "", "last_state_ms":has(data.last_state_ms) ? data.last_state_ms : null,
+             "groups":has(data.groups) ? data.groups : {}
+           },
+           "calls":!has(data.index_pending) || !data.index_pending
+             ? [{"slot":"index", "target":"store.get",
+                 "args":{"bucket_alias":"data", "key":"ticket." + data.ticket},
+                 "timeout":duration("1m")}] : [],
+           "outcome":"closure skipped", "note":"ticket_known"}
+        : {"state":"pending", "data":data, "outcome":"closure skipped", "note":"bad_payload"})
+      : event.subject == "aegis.in.youtrack.state"
+      ? (!(type(event.data) == map && has(event.data.body) &&
+           type(event.data.body) == map && has(event.data.body.issue) &&
+           type(event.data.body.issue) == string && event.data.body.issue != "" &&
+           has(event.data.body.resolved) && type(event.data.body.resolved) == bool &&
+           (!has(event.data.body.changed_at) || type(event.data.body.changed_at) == int))
+        ? {"state":"pending", "data":data, "outcome":"closure skipped", "note":"bad_payload"}
+        : has(event.data.body.changed_at) && has(data.last_state_ms) &&
+          (type(data.last_state_ms) == int || type(data.last_state_ms) == double) &&
+          double(event.data.body.changed_at) <= double(data.last_state_ms)
+        ? {"state":"pending", "data":data, "outcome":"closure skipped", "note":"stale_hook"}
+        : !event.data.body.resolved
+        ? {"state":"pending", "data":{
+             "ticket":data.ticket, "link":data.link, "episode":data.episode,
+             "resolved_seen":false, "index_pending":has(data.index_pending) && data.index_pending,
+             "reopen_seen":true, "source":has(data.source) ? data.source : "",
+             "last_state_ms":has(event.data.body.changed_at)
+               ? event.data.body.changed_at : data.last_state_ms,
+             "groups":has(data.groups) ? data.groups : {}
+           }, "outcome":"closure skipped", "note":"reopen_seen"}
+        : {"state":"pending", "data":{
+             "ticket":data.ticket, "link":data.link, "episode":data.episode,
+             "resolved_seen":true, "index_pending":true, "reopen_seen":has(data.reopen_seen) && data.reopen_seen,
+             "source":(!has(event.data.principal) || event.data.principal != "aegis") ? "workflow"
+               : (has(event.data.body.source) && event.data.body.source == "command") ? "command"
+               : (has(event.data.body.source) && event.data.body.source == "reconcile") ? "reconcile"
+               : "poll",
+             "last_state_ms":has(event.data.body.changed_at)
+               ? event.data.body.changed_at : data.last_state_ms,
+             "groups":has(data.groups) ? data.groups : {}
+           },
+           "calls":!has(data.index_pending) || !data.index_pending
+             ? [{"slot":"index", "target":"store.get",
+                 "args":{"bucket_alias":"data", "key":"ticket." + data.ticket},
+                 "timeout":duration("1m")}] : [],
+           "outcome":"closure pending", "note":"resolution_updated"})
+      : {"state":"pending", "data":data, "outcome":"closure skipped", "note":"signal_observed"}
+    result: *closure-result
+    timer: *closure-timer
+  closing:
+    signal: >-
+      event.subject != "aegis.in.youtrack.state"
+      ? {"state":"closing", "data":data, "outcome":"closure skipped", "note":"close_in_flight"}
+      : !(type(event.data) == map && has(event.data.body) &&
+          type(event.data.body) == map && has(event.data.body.issue) &&
+          type(event.data.body.issue) == string && event.data.body.issue != "" &&
+          has(event.data.body.resolved) && type(event.data.body.resolved) == bool &&
+          (!has(event.data.body.changed_at) || type(event.data.body.changed_at) == int))
+      ? {"state":"closing", "data":data, "outcome":"closure skipped", "note":"bad_payload"}
+      : has(event.data.body.changed_at) && has(data.last_state_ms) &&
+        (type(data.last_state_ms) == int || type(data.last_state_ms) == double) &&
+        double(event.data.body.changed_at) <= double(data.last_state_ms)
+      ? {"state":"closing", "data":data, "outcome":"closure skipped", "note":"stale_hook"}
+      : !event.data.body.resolved
+      ? {"state":"closing", "data":{
+           "ticket":data.ticket, "link":data.link, "episode":data.episode,
+           "resolved_seen":data.resolved_seen, "index_pending":has(data.index_pending) && data.index_pending,
+           "reopen_seen":true,
+           "source":has(data.source) ? data.source : "",
+           "last_state_ms":has(event.data.body.changed_at)
+             ? event.data.body.changed_at : (has(data.last_state_ms) ? data.last_state_ms : null),
+           "groups":has(data.groups) ? data.groups : {}
+         }, "outcome":"closure skipped", "note":"reopen_seen"}
+      : !has(event.data.body.changed_at)
+      ? {"state":"closing", "data":data, "outcome":"closure skipped", "note":"close_in_flight"}
+      : {"state":"closing", "data":{
+           "ticket":data.ticket, "link":data.link, "episode":data.episode,
+           "resolved_seen":data.resolved_seen, "index_pending":has(data.index_pending) && data.index_pending,
+           "reopen_seen":has(data.reopen_seen) && data.reopen_seen,
+           "source":has(data.source) ? data.source : "",
+           "last_state_ms":event.data.body.changed_at,
+           "groups":has(data.groups) ? data.groups : {}
+         }, "outcome":"closure skipped", "note":"close_in_flight"}
+    group: >-
+      event.data.op == "" || event.data.outcome == ""
+      ? {"state":"closing", "data":data, "outcome":"closure skipped", "note":"bad_group"}
+      : event.data.outcome == "committed"
+      ? {"state":"closed", "data":data, "result":{"outcome":"closed"},
+         "outcome":"closure closed", "note":"committed"}
+      : event.data.outcome == "skipped"
+      ? {"state":"closed", "data":data,
+         "result":{"outcome":"rejected:" + event.data.reason,
+                   "reason":event.data.reason},
+         "outcome":"closure rejected", "note":event.data.reason}
+      : event.data.outcome == "compensated" || event.data.outcome == "compensation_failed"
+      ? {"state":"closed", "data":data,
+         "result":{"outcome":"failed:" + event.data.reason,
+                   "failed_step":event.data.failed_step,
+                   "reason":event.data.reason,
+                   "not_undone":has(event.data.not_undone) ? event.data.not_undone : []},
+         "outcome":"closure failed", "note":event.data.reason}
+      : {"state":"closing", "data":data, "outcome":"closure skipped", "note":"bad_group"}
+    result: *closure-result
+    timer: *closure-timer
+  closed:
+    terminal: true
+  skipped:
+    terminal: true

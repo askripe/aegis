@@ -27,10 +27,13 @@ import (
 type memStore struct {
 	mu   sync.Mutex
 	keys map[string][]byte
+	revs map[string]uint64
 	rev  uint64
 }
 
-func newMemStore() *memStore { return &memStore{keys: map[string][]byte{}} }
+func newMemStore() *memStore {
+	return &memStore{keys: map[string][]byte{}, revs: map[string]uint64{}}
+}
 
 func (s *memStore) Create(_ context.Context, key string, value []byte) (uint64, error) {
 	s.mu.Lock()
@@ -40,6 +43,7 @@ func (s *memStore) Create(_ context.Context, key string, value []byte) (uint64, 
 	}
 	s.rev++
 	s.keys[key] = bytes.Clone(value)
+	s.revs[key] = s.rev
 	return s.rev, nil
 }
 
@@ -50,7 +54,7 @@ func (s *memStore) Get(_ context.Context, key string) (store.Entry, error) {
 	if !ok {
 		return store.Entry{}, store.ErrNotFound
 	}
-	return store.Entry{Key: key, Value: bytes.Clone(v)}, nil
+	return store.Entry{Key: key, Value: bytes.Clone(v), Revision: s.revs[key]}, nil
 }
 
 func (s *memStore) Put(_ context.Context, key string, value []byte) (uint64, error) {
@@ -58,7 +62,39 @@ func (s *memStore) Put(_ context.Context, key string, value []byte) (uint64, err
 	defer s.mu.Unlock()
 	s.rev++
 	s.keys[key] = bytes.Clone(value)
+	s.revs[key] = s.rev
 	return s.rev, nil
+}
+
+func (s *memStore) Update(_ context.Context, key string, value []byte, revision uint64) (uint64, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	current, ok := s.revs[key]
+	if !ok {
+		return 0, store.ErrNotFound
+	}
+	if current != revision {
+		return 0, store.ErrRevision
+	}
+	s.rev++
+	s.keys[key] = bytes.Clone(value)
+	s.revs[key] = s.rev
+	return s.rev, nil
+}
+
+func (s *memStore) Delete(_ context.Context, key string, revision uint64) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	current, ok := s.revs[key]
+	if !ok {
+		return store.ErrNotFound
+	}
+	if current != revision {
+		return store.ErrRevision
+	}
+	delete(s.keys, key)
+	delete(s.revs, key)
+	return nil
 }
 
 // memBus is a test bus whose Publish succeeds unless err is set.
@@ -106,7 +142,7 @@ func TestReverseChannelLogLines(t *testing.T) {
 	// The listener behind the core's HTTP handler.
 	b := &memBus{}
 	set := loadNow(t)
-	rn := runner.New(set, runner.Deps{Records: newMemStore(), Data: newMemStore(), Bus: b, Logger: lg})
+	rn := runner.New(set, runner.Deps{Records: newMemStore(), Data: newMemStore(), Bus: b, Outbox: runner.NewStoreOutbox(newMemStore(), b, lg), Logger: lg})
 	srv := httptest.NewServer(&dispatch{routes: routes(set, rn), other: amhandler.New(newMemStore(), b, lg)})
 	defer srv.Close()
 	send := func(method, path, body string) int {
@@ -165,7 +201,7 @@ func TestReverseChannelLogLines(t *testing.T) {
 	ctx := context.Background()
 	_, _ = data.Put(ctx, "ticket.T1", []byte(`{"link":"`+link+`"}`))
 	_, _ = data.Put(ctx, "ticket.T3", []byte(`{"link":"link.absent"}`))
-	h := runner.New(set, runner.Deps{Records: newMemStore(), Data: data, Bus: &memBus{}, Logger: lg}).
+	h := runner.New(set, runner.Deps{Records: newMemStore(), Data: data, Bus: &memBus{}, Outbox: runner.NewStoreOutbox(data, &memBus{}, lg), Logger: lg}).
 		BusHandler(set.Procedure(closureName))
 	run := func(payload, linkValue string) {
 		t.Helper()
@@ -200,7 +236,7 @@ func TestReverseChannelLogLines(t *testing.T) {
 	_, _ = records.Put(ctx, "record.r1", []byte(`{"id":"r1","body":{"alerts":[{"status":"firing","startsAt":"x","labels":{"alertname":"A","note":"`+marker+`"}}]}}`))
 	_, _ = data.Put(ctx, "link.t", []byte(`{"state":"open","ticket":"T1","episode":"7"}`))
 	th := runner.New(set, runner.Deps{Records: records, Data: data, Bus: &memBus{},
-		YouTrack: ticket.Export(ticket.NewClient(yt.URL(), token)), Logger: lg}).BusHandler(set.Procedure(ticketName))
+		YouTrack: ticket.Export(ticket.NewClient(yt.URL(), token)), Outbox: runner.NewStoreOutbox(data, &memBus{}, lg), Logger: lg}).BusHandler(set.Procedure(ticketName))
 	if err := th(ctx, memMessage{data: []byte(`{"link":"link.t","record":"record.r1","alert":0}`), seq: 11}); err != nil {
 		t.Fatalf("ticket handler: %v", err)
 	}

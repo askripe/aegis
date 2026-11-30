@@ -48,6 +48,11 @@ func (r *Runner) RunBus(ctx context.Context, p *procedure.Procedure, m bus.Messa
 // handler for an HTTP-triggered procedure.
 // See openspec/specs/procedure-runtime/spec.md, PRC-18.
 func (r *Runner) HTTPHandler(p *procedure.Procedure) http.Handler {
+	if r.retireHTTP {
+		return http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			http.NotFound(w, nil)
+		})
+	}
 	return &httpTrigger{r: r, p: p}
 }
 

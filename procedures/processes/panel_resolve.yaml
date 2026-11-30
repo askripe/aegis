@@ -1,0 +1,55 @@
+kind: process
+name: panel_resolve
+layer: low
+calls: [grafana.dashboard]
+callable: true
+initial: running
+targets: [grafana.dashboard]
+max_slots: 1
+max_lifetime: 15m
+max_transitions: 8
+states:
+  running:
+    start: |-
+      [size(params) == 4 && has(params.params) && type(params.params) == map && size(params.params) == 2 &&
+       has(params.plan_key) && type(params.plan_key) == string && params.plan_key != "" &&
+       has(params.window) && type(params.window) == map && size(params.window) == 2 && has(params.window.from_ms) && (type(params.window.from_ms) in [int, double] && int(params.window.from_ms) == params.window.from_ms) && has(params.window.to_ms) && (type(params.window.to_ms) in [int, double] && int(params.window.to_ms) == params.window.to_ms) && params.window.from_ms < params.window.to_ms &&
+       has(params.budget) && type(params.budget) == map && size(params.budget) == 1 && has(params.budget.max_renders) && (type(params.budget.max_renders) in [int, double] && int(params.budget.max_renders) == params.budget.max_renders) && params.budget.max_renders >= 0 &&
+       has(params.params.dashboard) && type(params.params.dashboard) == string && size(params.params.dashboard) >= 1 && size(params.params.dashboard) <= 40 &&
+       params.params.dashboard.lowerAscii().split("").all(c, c in ["a","b","c","d","e","f","g","h","i","j","k","l","m","n","o","p","q","r","s","t","u","v","w","x","y","z","0","1","2","3","4","5","6","7","8","9","_","-"]) &&
+       ((has(params.params.panel_id) ? 1 : 0) + (has(params.params.title) ? 1 : 0) == 1) &&
+       (!has(params.params.panel_id) || (type(params.params.panel_id) in [int, double] && int(params.params.panel_id) == params.params.panel_id) && params.params.panel_id > 0) &&
+       (!has(params.params.title) || type(params.params.title) == string && params.params.title != "")
+      ].map(valid, valid ? {
+        "state": "running", "data": {"key": "panel", "kind": "panel"},
+        "calls": [{"slot": "dashboard", "target": "grafana.dashboard", "timeout": not_after - event.at < duration("1s") ? duration("1s") : not_after - event.at, "args": {"uid": params.params.dashboard}}], "note": "dashboard requested"
+      } : {
+        "state": "done", "data": {}, "result": {"status": "failed", "error": {"class": "invalid", "code": "args_schema"}}, "note": "invalid args"
+      })[0]
+    result: |-
+      result.status != "ok" ? {
+        "state": "done", "data": data, "result": {"status": "ok", "output": {
+          "outcome": "failed", "items": [{"key": data.key, "kind": data.kind, "outcome": "failed", "error": {"class": result.error.class, "code": result.error.code}}], "cost": {"renders": 0, "calls": 1}
+        }}, "note": "dashboard final failure"
+      } : result.output.outcome == "not_found" ? {
+        "state": "done", "data": data, "result": {"status": "ok", "output": {
+          "outcome": "failed", "items": [{"key": data.key, "kind": data.kind, "outcome": "failed", "note": "dashboard_not_found"}], "cost": {"renders": 0, "calls": 1}
+        }}, "note": "dashboard_not_found"
+      } : [has(params.params.panel_id)].map(by_id, [
+        result.output.panels.filter(p, by_id ? p.id == params.params.panel_id : p.title == params.params.title)
+      ].map(top, [
+        result.output.panels.filter(r, has(r.panels) && r.panels.exists(p, by_id ? p.id == params.params.panel_id : p.title == params.params.title))
+      ].map(rows, [
+        top + (size(top) == 0 && size(rows) > 0 ? rows[0].panels.filter(p, by_id ? p.id == params.params.panel_id : p.title == params.params.title) : [])
+      ].map(found, size(found) == 0 ? {
+        "state": "done", "data": data, "result": {"status": "ok", "output": {
+          "outcome": "failed", "items": [{"key": data.key, "kind": data.kind, "outcome": "failed", "note": "panel_not_found"}], "cost": {"renders": 0, "calls": 1}
+        }}, "note": "panel_not_found"
+      } : {
+        "state": "done", "data": data, "result": {"status": "ok", "output": {
+          "outcome": "complete",
+          "items": [{"key": data.key, "kind": data.kind, "outcome": "complete", "text": json_encode({"uid": result.output.uid, "panel_id": found[0].id, "title": found[0].title})}],
+          "cost": {"renders": 0, "calls": 1}
+        }}, "note": "panel resolved"
+      })[0])[0])[0])[0]
+  done: {"terminal": true}

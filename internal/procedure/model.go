@@ -16,6 +16,7 @@ const (
 	DoStoreGet     = "store_get"
 	DoStorePut     = "store_put"
 	DoPublishEvent = "publish_event"
+	DoEmit         = "emit"
 	DoCreateTicket = "create_ticket"
 	DoComment      = "comment"
 	DoGetTicket    = "get_ticket"
@@ -118,6 +119,21 @@ type Arg struct {
 	Expr *celenv.Program
 }
 
+// EmitGuard is the optional staged-outbox guard. All three expressions
+// produce strings; store is fixed to data by the runner.
+type EmitGuard struct {
+	Key    *celenv.Program
+	Member *celenv.Program
+	Equals *celenv.Program
+}
+
+// EmitBound limits one map member of emitted object data and the whole value.
+type EmitBound struct {
+	Member        string
+	ValueMaxBytes int64
+	TotalMaxBytes int64
+}
+
 // Step is one validated step; only fields applicable to its type are set.
 // See openspec/specs/procedure-runtime/spec.md, PRC-9.
 type Step struct {
@@ -130,14 +146,15 @@ type Step struct {
 	Store   string // store_get, store_put: StoreRecords or StoreData
 	Mode    string // store_put
 	Absent  string // store_get: AbsentNull (default) or AbsentError
-	Subject string // publish_event
+	Subject string // publish_event, emit
 	Project string // create_ticket
 	Message string // log, stop
 
 	// Expressions.
-	Key         *celenv.Program // store_get, store_put
+	Key         *celenv.Program // store_get, store_put, emit
 	Value       *celenv.Program // compute, store_put, return
-	Data        *celenv.Program // publish_event (exactly one of Data and Raw)
+	Data        *celenv.Program // publish_event (exactly one of Data and Raw), emit
+	MsgID       *celenv.Program // emit
 	Raw         *celenv.Program // publish_event
 	Summary     *celenv.Program // create_ticket
 	Description *celenv.Program // create_ticket
@@ -152,10 +169,12 @@ type Step struct {
 	InProgressResolve *celenv.Program
 
 	Checks []*Check // assert
-	Then   []*Step  // if
-	Else   []*Step  // if; nil when absent
-	Action *Action  // call
-	With   []*Arg   // call, in the order of Action.Params
+	Guard  *EmitGuard
+	Bound  *EmitBound
+	Then   []*Step // if
+	Else   []*Step // if; nil when absent
+	Action *Action // call
+	With   []*Arg  // call, in the order of Action.Params
 }
 
 // Procedure returns the loaded procedure of the name, or nil.

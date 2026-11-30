@@ -28,6 +28,7 @@ type Request struct {
 type Answer struct {
 	Status int           // 0 counts as 200
 	Body   string        // the answer body
+	Header http.Header   // optional response headers, cloned before use
 	Delay  time.Duration // served before the answer; the request ends when its context does
 }
 
@@ -126,6 +127,11 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	if a.Body == "" {
 		a.Body = "{}"
+	}
+	for key, values := range a.Header {
+		for _, value := range values {
+			w.Header().Add(key, value)
+		}
 	}
 	w.WriteHeader(status)
 	_, _ = w.Write([]byte(a.Body))

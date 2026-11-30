@@ -48,5 +48,5 @@ func newHandler(t testing.TB, records, data store.Store, b bus.Bus, lg *slog.Log
 	if p == nil {
 		t.Fatalf("procedure %q not in %s", ConsumerName, nowDir)
 	}
-	return runner.New(set, runner.Deps{Records: records, Data: data, Bus: b, Logger: lg}).BusHandler(p)
+	return runner.New(set, runner.Deps{Records: records, Data: data, Bus: b, Outbox: runner.NewStoreOutbox(data, b, lg), Logger: lg}).BusHandler(p)
 }

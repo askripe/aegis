@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -19,6 +20,13 @@ import (
 	"github.com/askripe/aegis/internal/logcheck"
 	"github.com/askripe/aegis/internal/store"
 )
+
+func init() {
+	// OBX-8 extends the retained v1 IF-20 vocabulary tested by this package.
+	logcheck.Table["outbox published"] = logcheck.Row{Level: "INFO", Keys: []string{"subject", "msg_id"}, Optional: []string{"key", "pid"}}
+	logcheck.Table["outbox flush deferred"] = logcheck.Row{Level: "WARN", Keys: []string{"error"}, Optional: []string{"key", "pid"}}
+	logcheck.Table["outbox orphaned"] = logcheck.Row{Level: "WARN", Keys: []string{"key", "age_s"}}
+}
 
 // Fakes for the ticket handler: a fake data store and a fake records
 // store (Create, Get, Put; each call recorded in one ordered call list with
@@ -143,13 +151,6 @@ func (s *fakeStore) seed(key string, value []byte) {
 	s.revs[key] = s.rev
 }
 
-// value returns the stored value of key.
-func (s *fakeStore) value(key string) []byte {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.keys[key]
-}
-
 func (s *fakeStore) Create(ctx context.Context, key string, value []byte) (uint64, error) {
 	blocked := s.block != nil && s.block("create", key)
 	s.mu.Lock()
@@ -215,6 +216,87 @@ func (s *fakeStore) Put(ctx context.Context, key string, value []byte) (uint64, 
 	s.keys[key] = bytes.Clone(value)
 	s.revs[key] = s.rev
 	return s.rev, nil
+}
+
+func (s *fakeStore) Update(ctx context.Context, key string, value []byte, revision uint64) (uint64, error) {
+	blocked := s.block != nil && s.block("update", key)
+	s.mu.Lock()
+	s.calls.add(call{kind: "update", store: s.name, key: key, value: bytes.Clone(value)})
+	s.mu.Unlock()
+	if blocked {
+		return 0, blockUntilCtx(ctx, s.name+" update")
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.fail != nil {
+		if err := s.fail("update", key); err != nil {
+			return 0, err
+		}
+	}
+	current, ok := s.revs[key]
+	if !ok {
+		return 0, store.ErrNotFound
+	}
+	if current != revision {
+		return 0, store.ErrRevision
+	}
+	s.rev++
+	s.keys[key] = bytes.Clone(value)
+	s.revs[key] = s.rev
+	return s.rev, nil
+}
+
+func (s *fakeStore) Delete(ctx context.Context, key string, revision uint64) error {
+	blocked := s.block != nil && s.block("delete", key)
+	s.mu.Lock()
+	s.calls.add(call{kind: "delete", store: s.name, key: key})
+	s.mu.Unlock()
+	if blocked {
+		return blockUntilCtx(ctx, s.name+" delete")
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.fail != nil {
+		if err := s.fail("delete", key); err != nil {
+			return err
+		}
+	}
+	current, ok := s.revs[key]
+	if !ok {
+		return store.ErrRevision
+	}
+	if current != revision {
+		return store.ErrRevision
+	}
+	delete(s.keys, key)
+	delete(s.revs, key)
+	return nil
+}
+
+func TestSTR2FakeStoreDeleteConformance(t *testing.T) {
+	ctx := context.Background()
+	s := newFakeStore("data", &callList{})
+	key := "link.delete-conformance"
+	if err := s.Delete(ctx, key, 1); !errors.Is(err, store.ErrRevision) {
+		t.Fatalf("Delete absent key: %v, want ErrRevision", err)
+	}
+	stale, err := s.Create(ctx, key, []byte("first"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	current, err := s.Update(ctx, key, []byte("second"), stale)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Delete(ctx, key, stale); !errors.Is(err, store.ErrRevision) {
+		t.Fatalf("Delete stale revision: %v, want ErrRevision", err)
+	}
+	if err := s.Delete(ctx, key, current); err != nil {
+		t.Fatalf("Delete current revision: %v", err)
+	}
+	if err := s.Delete(ctx, key, current); !errors.Is(err, store.ErrRevision) {
+		t.Fatalf("replay Delete: %v, want ErrRevision", err)
+	}
 }
 
 // fakeMessage is the bus.Message of the test: Subject
@@ -324,7 +406,16 @@ func (c *fakeClient) resolve(ctx context.Context, shortName string) (string, err
 		if r.status < 200 || r.status > 299 {
 			return "", statusError(method, path, r.status)
 		}
-		return bodyProjectID([]byte(r.body))
+		var out struct {
+			ID string `json:"id"`
+		}
+		if err := json.Unmarshal([]byte(r.body), &out); err != nil {
+			return "", fmt.Errorf("answer is not JSON: %w", err)
+		}
+		if out.ID == "" {
+			return "", errors.New("answer carries no project id")
+		}
+		return out.ID, nil
 	}
 	if r.id != "" {
 		return r.id, nil

@@ -56,7 +56,7 @@ func consumeClosure(t *testing.T, c *natsx.Conn, data store.Store, lb *logBuf, a
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 	spec := bus.ConsumerSpec{Name: ConsumerName, Subject: subject, AckWait: ackWait, MaxDeliver: maxDeliver}
-	if err := c.Bus().Consume(ctx, spec, newHandler(t, data, lb.logger())); err != nil {
+	if err := c.Bus().Consume(ctx, spec, newHandler(t, data, c.Bus(), lb.logger())); err != nil {
 		cancel()
 		t.Fatalf("Consume: %v", err)
 	}

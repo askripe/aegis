@@ -33,13 +33,13 @@ func run(args []string, getenv func(string) string, stderr io.Writer, opts core.
 	fs := flag.NewFlagSet("aegis", flag.ContinueOnError)
 	fs.SetOutput(io.Discard) // The structured "start failed" record carries flag errors.
 	path := fs.String("config", config.DefaultPath, "path of aegis.yaml")
+	roles := fs.String("roles", "", "comma-separated v2 roles: ingress,host,effector:<target>")
 	if err := fs.Parse(args[1:]); err != nil {
 		lg.Error("start failed", "error", "command line: "+err.Error())
 		return 1
 	}
-	if fs.NArg() > 0 { // An unexpected argument fails startup without logging its value.
-		lg.Error("start failed", "error", "command line: unexpected argument")
-		return 1
+	if *roles != "" || fs.NArg() > 0 {
+		return runV2CLI(*roles, fs.Args(), *path, getenv, os.Stdout, lg)
 	}
 	cfg, err := config.Load(*path, getenv)
 	if err != nil {

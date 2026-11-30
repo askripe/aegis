@@ -24,21 +24,35 @@ const (
 )
 
 // inProgress, getLink, getRecords, resolve, createIssue, createIndex, putLink
-// and addComment are the calls of the want lists below.
+// and addComment are the calls of the want lists below. The TEV outbox stage
+// is an ordered step; its ready/flush calls follow the successful ordered run.
 var (
-	inProgress  = call{kind: "in_progress"}
-	getLink     = call{kind: "get", store: "data", key: linkKey(N1)}
-	getRecords  = call{kind: "get", store: "records", key: keyA}
-	resolveCall = call{kind: "resolve", shortName: project}
-	createCall  = call{kind: "create", project: PID, summary: summary("7", N1), description: description("firing", N1)}
-	commentCall = call{kind: "comment", issue: T1, text: comment("firing", N1)}
-	pollCall    = call{kind: "poll", issue: T1}
-	createIndex = call{kind: "create", store: "data", key: indexPrefix + T1}
-	putLink     = call{kind: "put", store: "data", key: linkKey(N1)}
+	inProgress       = call{kind: "in_progress"}
+	getLink          = call{kind: "get", store: "data", key: linkKey(N1)}
+	getRecords       = call{kind: "get", store: "records", key: keyA}
+	resolveCall      = call{kind: "resolve", shortName: project}
+	createCall       = call{kind: "create", project: PID, summary: summary("7", N1), description: description("firing", N1)}
+	commentCall      = call{kind: "comment", issue: T1, text: comment("firing", N1)}
+	pollCall         = call{kind: "poll", issue: T1}
+	createIndex      = call{kind: "create", store: "data", key: indexPrefix + T1}
+	createdOutboxKey = "ticket_created." + T1
+	stageCreated     = call{kind: "create", store: "data", key: createdOutboxKey}
+	putLink          = call{kind: "put", store: "data", key: linkKey(N1)}
 )
 
-// wantCreate is the call list of the creation branch.
-func wantCreate() []call {
+// outboxFlush is the OBX-4 sequence after a successful ordered run.
+func outboxFlush(key, subject, msgID string) []call {
+	return []call{
+		{kind: "get", store: "data", key: key},
+		{kind: "update", store: "data", key: key},
+		{kind: "get", store: "data", key: key},
+		{kind: "publish", subject: subject, msgID: msgID},
+		{kind: "delete", store: "data", key: key},
+	}
+}
+
+// wantCreateThroughLink is the creation branch through its final ordered step.
+func wantCreateThroughLink() []call {
 	return []call{
 		inProgress,
 		getLink,
@@ -51,15 +65,43 @@ func wantCreate() []call {
 		inProgress,
 		createIndex,
 		inProgress,
+		stageCreated,
+		inProgress,
 		putLink,
 	}
 }
 
-// wantComment is the call list of the comment branch,
-// with the required poll before the comment.
-// See openspec/specs/ticketing/spec.md, RV-16 and RV-20.
-func wantComment() []call {
+// wantCreate is the call list of the successful creation branch.
+func wantCreate() []call {
+	calls := wantCreateThroughLink()
+	return append(calls, outboxFlush(createdOutboxKey, "aegis.ticket", "ticket-created:"+T1)...)
+}
+
+// wantCommentThroughComment stops after the external comment, before TEV-5.
+func wantCommentThroughComment() []call {
 	return []call{inProgress, getLink, inProgress, getRecords, inProgress, pollCall, inProgress, commentCall}
+}
+
+func repeatOutboxKey(seq uint64) string {
+	return fmt.Sprintf("ticket_repeat.%s.%d", T1, seq)
+}
+
+// wantCommentWith is the successful comment branch for a specific text and seq.
+func wantCommentWith(commentStep call, inputSeq uint64) []call {
+	key := repeatOutboxKey(inputSeq)
+	calls := []call{inProgress, getLink, inProgress, getRecords, inProgress, pollCall, inProgress, commentStep,
+		inProgress, {kind: "create", store: "data", key: key}}
+	return append(calls, outboxFlush(key, "aegis.ticket.repeat", fmt.Sprintf("ticket-repeat:%s:%d", T1, inputSeq))...)
+}
+
+// wantComment is the call list of the successful comment branch, with the
+// required poll before the comment and the TEV-5 staged entry and flush after it.
+func wantComment(seq ...uint64) []call {
+	inputSeq := uint64(42)
+	if len(seq) != 0 {
+		inputSeq = seq[0]
+	}
+	return wantCommentWith(commentCall, inputSeq)
 }
 
 // seedRecord stores one record under record.<A> whose first alert has status
@@ -113,6 +155,11 @@ func TestTicketFirstEvent(t *testing.T) {
 		l.String("link") != linkKey(N1) || l.String("episode") != "7" || l.String("ticket") != T1 {
 		t.Fatalf("ticket created line %v", l.Fields)
 	}
+	published := logcheck.Find(e.log.String(), "outbox published")
+	if len(published) != 1 || published[0].String("key") != createdOutboxKey ||
+		published[0].String("subject") != "aegis.ticket" || published[0].String("msg_id") != "ticket-created:"+T1 {
+		t.Fatalf("outbox published lines %v, want the TEV-1 fixed-id publication", published)
+	}
 }
 
 // TestTicketComment verifies the existing-ticket comment branch and outcome record.
@@ -127,21 +174,12 @@ func TestTicketComment(t *testing.T) {
 				t.Fatalf("handler: %v", err)
 			}
 			// The two reads happen first regardless of link state, then one
-			// comment with the required text; no store write on
-			// either store, no resolve, no create.
-			wantCalls(t, e.calls, []call{
-				inProgress,
-				getLink,
-				inProgress,
-				getRecords,
-				inProgress,
-				pollCall,
-				inProgress,
-				{kind: "comment", issue: T1, text: comment(status, N1)},
-			})
+			// comment with the required text and exactly the required TEV-5
+			// outbox stage and post-commit publication.
+			wantCalls(t, e.calls, wantCommentWith(call{kind: "comment", issue: T1, text: comment(status, N1)}, 43))
 			for _, c := range e.calls.list() {
-				if c.kind == "create" || c.kind == "put" || (c.kind == "resolve") {
-					t.Fatalf("the comment branch wrote or resolved: %s", c)
+				if (c.kind == "create" && c.store == "data" && c.key != repeatOutboxKey(43)) || c.kind == "put" || c.kind == "resolve" {
+					t.Fatalf("the comment branch made an unrelated write or resolve: %s", c)
 				}
 				if c.store == "records" && c.kind != "get" {
 					t.Fatalf("records call %s is not a read", c)
@@ -614,6 +652,21 @@ func TestTicketErrors(t *testing.T) {
 			wantErr: context.DeadlineExceeded,
 		},
 		{
+			name: "ticket_repeat_outbox_error",
+			setup: func(e *env) {
+				seedRecord(e, alertPlain("firing", N1))
+				seedLink(e, linkTicketed)
+				e.data.fail = func(op, key string) error {
+					if op == "create" && key == repeatOutboxKey(42) {
+						return errStore
+					}
+					return nil
+				}
+			},
+			payload: eventPayload(linkKey(N1), keyA, 0),
+			want:    append(wantCommentThroughComment(), inProgress, call{kind: "create", store: "data", key: repeatOutboxKey(42)}),
+		},
+		{
 			name: "comment_deadline",
 			setup: func(e *env) {
 				seedRecord(e, alertPlain("firing", N1))
@@ -621,7 +674,7 @@ func TestTicketErrors(t *testing.T) {
 				e.client.set["comment"] = []ytResult{{delay: 11 * time.Second}}
 			},
 			payload: eventPayload(linkKey(N1), keyA, 0),
-			want:    wantComment(),
+			want:    wantCommentThroughComment(),
 			wantErr: context.DeadlineExceeded,
 		},
 		{
@@ -632,7 +685,7 @@ func TestTicketErrors(t *testing.T) {
 				e.client.set["comment"] = []ytResult{{status: 500}}
 			},
 			payload: eventPayload(linkKey(N1), keyA, 0),
-			want:    wantComment(),
+			want:    wantCommentThroughComment(),
 		},
 		{
 			name: "comment_transport_error",
@@ -642,7 +695,7 @@ func TestTicketErrors(t *testing.T) {
 				e.client.set["comment"] = []ytResult{{err: errTransport}}
 			},
 			payload: eventPayload(linkKey(N1), keyA, 0),
-			want:    wantComment(),
+			want:    wantCommentThroughComment(),
 		},
 		// A 2xx create answer that carries no readable issue id is a failure
 		// and empty readable ids are failures.
@@ -728,6 +781,22 @@ func TestTicketErrors(t *testing.T) {
 			createdLog: true,
 		},
 		{
+			name: "ticket_created_outbox_error",
+			setup: func(e *env) {
+				seedRecord(e, alertPlain("firing", N1))
+				seedLink(e, linkTwoField)
+				e.data.fail = func(op, key string) error {
+					if op == "create" && key == createdOutboxKey {
+						return errStore
+					}
+					return nil
+				}
+			},
+			payload:    eventPayload(linkKey(N1), keyA, 0),
+			want:       wantCreateThroughLink()[:12],
+			createdLog: true,
+		},
+		{
 			name: "link_put_fails",
 			setup: func(e *env) {
 				seedRecord(e, alertPlain("firing", N1))
@@ -740,7 +809,7 @@ func TestTicketErrors(t *testing.T) {
 				}
 			},
 			payload:    eventPayload(linkKey(N1), keyA, 0),
-			want:       wantCreate(),
+			want:       wantCreateThroughLink(),
 			createdLog: true,
 		},
 	}
@@ -885,21 +954,22 @@ func TestTicketInProgress(t *testing.T) {
 			if err := e.run(t, e.message(eventPayload(linkKey(N1), keyA, 0), 42)); err != nil && row.name != "absent_link" && row.name != "invalid_link_value" {
 				t.Fatalf("handler: %v", err)
 			}
+			wantCalls(t, e.calls, row.want)
 			got := e.calls.list()
-			// Every store and client call is directly preceded by one
-			// InProgress.
-			for i, c := range got {
+			var n int
+			for _, c := range got {
+				if c.kind == "in_progress" {
+					n++
+				}
+			}
+			// Every ordered store/client call through emit is directly preceded
+			// by InProgress. OBX-4 ready/flush operations are post-commit.
+			for i, c := range got[:2*n] {
 				if c.kind == "in_progress" {
 					continue
 				}
 				if i == 0 || got[i-1].kind != "in_progress" {
 					t.Fatalf("call %s is not preceded by InProgress:\n%s", c, e.calls)
-				}
-			}
-			var n int
-			for _, c := range got {
-				if c.kind == "in_progress" {
-					n++
 				}
 			}
 			// An InProgress set to fail at its k-th call makes the handler

@@ -1,0 +1,97 @@
+kind: process
+name: compare_past_period
+layer: high
+calls: [panel_resolve, panel_render_attach, query_run_summarize]
+callable: true
+initial: running
+targets: [panel_resolve, panel_render_attach, query_run_summarize]
+max_slots: 3
+max_lifetime: 15m
+max_transitions: 200
+states:
+  running:
+    start: |-
+      [size(params) == 4 && has(params.params) && type(params.params) == map &&
+       has(params.plan_key) && type(params.plan_key) == string && params.plan_key != "" &&
+       has(params.window) && type(params.window) == map && size(params.window) == 2 && has(params.window.from_ms) && (type(params.window.from_ms) in [int, double] && int(params.window.from_ms) == params.window.from_ms) && has(params.window.to_ms) && (type(params.window.to_ms) in [int, double] && int(params.window.to_ms) == params.window.to_ms) && params.window.from_ms < params.window.to_ms &&
+       has(params.budget) && type(params.budget) == map && size(params.budget) == 1 && has(params.budget.max_renders) && (type(params.budget.max_renders) in [int, double] && int(params.budget.max_renders) == params.budget.max_renders) && params.budget.max_renders >= 0 &&
+       has(params.params.ticket) && type(params.params.ticket) == string && params.params.ticket != "" && has(params.params.offset_ms) && (type(params.params.offset_ms) in [int, double] && int(params.params.offset_ms) == params.params.offset_ms) && params.params.offset_ms >= 3600000 && params.params.offset_ms <= 604800000 &&
+       has(params.params.vars) && type(params.params.vars) == map && has(params.params.size) && type(params.params.size) == string &&
+       has(params.params.items) && type(params.params.items) == list && size(params.params.items) > 0 && size(params.params.items) <= 30 &&
+       params.params.items.all(i, has(i.id) && type(i.id) == string && size(params.params.items.filter(j, j.id == i.id)) == 1 && (has(i.panel) ? 1 : 0) + (has(i.query) ? 1 : 0) == 1 && (!has(i.panel) || has(i.attachment) && type(i.attachment) == string && i.attachment != ""))
+      ].map(valid, !valid ? {
+        "state": "done", "data": {}, "result": {"status": "failed", "error": {"class": "invalid", "code": "args_schema"}}, "note": "invalid args"
+      } : [
+        {"from_ms": params.window.from_ms - params.params.offset_ms, "to_ms": params.window.to_ms - params.params.offset_ms}
+      ].map(shifted, [
+        [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29].slice(0, size(params.params.items)).map(idx, {
+          "key": params.params.items[idx].id, "kind": has(params.params.items[idx].panel) ? "panel" : "query",
+          "outcome": has(params.params.items[idx].panel) && size([0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29].slice(0, idx).filter(j, has(params.params.items[j].panel))) >= params.budget.max_renders ? "skipped" : "pending",
+          "error": has(params.params.items[idx].panel) && size([0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29].slice(0, idx).filter(j, has(params.params.items[j].panel))) >= params.budget.max_renders ? {"class": "limit", "code": "budget_exceeded"} : {},
+          "text": ((int(params.params.offset_ms) / 3600000) * 3600000 == params.params.offset_ms ? string(int(params.params.offset_ms) / 3600000) + "h ago" : (int(params.params.offset_ms) / 60000) * 60000 == params.params.offset_ms ? string(int(params.params.offset_ms) / 3600000) + "h" + string((int(params.params.offset_ms) - (int(params.params.offset_ms) / 3600000) * 3600000) / 60000) + "m ago" : string(params.params.offset_ms) + "ms ago") + (has(params.params.items[idx].panel) && has(params.params.items[idx].panel.title) ? " " + params.params.items[idx].panel.title : has(params.params.items[idx].query) && has(params.params.items[idx].query.title) ? " " + params.params.items[idx].query.title : ""),
+          "note": has(params.params.items[idx].panel) && size([0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29].slice(0, idx).filter(j, has(params.params.items[j].panel))) >= params.budget.max_renders ? "render budget exhausted" : ""
+        })
+      ].map(results, [
+        [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29].slice(0, size(results)).filter(i, results[i].outcome == "pending")
+      ].map(eligible, size(eligible) == 0 ? {
+        "state": "done", "data": {"results": results, "window": shifted, "renders": 0, "calls": 0},
+        "result": {"status": "ok", "output": {"outcome": "skipped", "items": results, "cost": {"renders": 0, "calls": 0}}},
+        "note": "all comparison items over budget"
+      } : {
+        "state": "running", "data": {"results": results, "window": shifted, "renders": 0, "calls": 0},
+        "calls": [{
+          "slot": has(params.params.items[eligible[0]].panel) ? "resolve" : "query",
+          "target": has(params.params.items[eligible[0]].panel) ? "panel_resolve" : "query_run_summarize", "timeout": not_after - event.at < duration("1s") ? duration("1s") : not_after - event.at,
+          "args": {"params": has(params.params.items[eligible[0]].panel) ? params.params.items[eligible[0]].panel : params.params.items[eligible[0]].query,
+            "plan_key": params.plan_key, "window": shifted, "budget": {"max_renders": params.budget.max_renders}}
+        }], "note": "comparison started"
+      })[0])[0])[0])[0]
+    result: |-
+      [[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29].slice(0, size(data.results)).filter(i, data.results[i].outcome == "pending")[0]
+      ].map(slot_index, [
+        params.params.items[slot_index]
+      ].map(current,
+        event.slot == "resolve" && result.status == "ok" && result.output.outcome == "complete" ? [json_decode(bytes(result.output.items[0].text))].map(resolved, {
+          "state": "running", "data": {"results": data.results, "window": data.window, "renders": data.renders, "calls": int(data.calls) + int(result.output.cost.calls)},
+          "calls": [{"slot": "render", "target": "panel_render_attach", "timeout": not_after - event.at < duration("1s") ? duration("1s") : not_after - event.at, "args": {
+            "params": {"ticket": params.params.ticket, "uid": resolved.uid, "panel_id": resolved.panel_id, "vars": params.params.vars, "size": params.params.size, "attachment": current.attachment},
+            "plan_key": params.plan_key, "window": data.window, "budget": {"max_renders": params.budget.max_renders - data.renders}
+          }}], "note": "comparison panel resolved"
+        })[0] : [
+          result.status == "ok" ? result.output.items[0] : {"key": current.id, "kind": has(current.panel) ? "panel" : "query", "outcome": "failed", "error": {"class": result.error.class, "code": result.error.code}}
+        ].map(raw, [
+          json_decode(bytes('{"kind":' + json_encode(raw.kind) + ',"outcome":' + json_encode(raw.outcome) +
+            (has(raw.error) ? ',"error":' + json_encode(raw.error) : '') +
+            (has(raw.attachment) ? ',"attachment":' + json_encode(raw.attachment) : '') +
+            (has(raw.note) ? ',"note":' + json_encode(raw.note) : '') +
+            ',"key":' + json_encode(current.id) + ',"text":' + json_encode(((int(params.params.offset_ms) / 3600000) * 3600000 == params.params.offset_ms ? string(int(params.params.offset_ms) / 3600000) + "h ago" : (int(params.params.offset_ms) / 60000) * 60000 == params.params.offset_ms ? string(int(params.params.offset_ms) / 3600000) + "h" + string((int(params.params.offset_ms) - (int(params.params.offset_ms) / 3600000) * 3600000) / 60000) + "m ago" : string(params.params.offset_ms) + "ms ago") +
+            (has(current.panel) && has(current.panel.title) ? " " + current.panel.title : has(current.query) && has(current.query.title) ? " " + current.query.title : "") +
+            (has(raw.text) && raw.text != "" ? "\n" + raw.text : "")) + '}'))
+        ].map(final_item, [
+          data.results.map(r, r.key == current.id ? final_item : r)
+        ].map(results, [
+          {"renders": int(data.renders) + (result.status == "ok" ? int(result.output.cost.renders) : 0), "calls": int(data.calls) + (result.status == "ok" ? int(result.output.cost.calls) : 1)}
+        ].map(cost, cost.renders < int(data.renders) || cost.calls < int(data.calls) || cost.renders > int(params.budget.max_renders) ? {
+          "state": "done", "data": {}, "result": {"status": "failed", "error": {"class": "invalid", "code": "bad_answer"}}, "note": "comparison child cost exceeds budget"
+        } : [
+          [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29].slice(0, size(results)).filter(i, i > slot_index && (results[i].outcome == "pending" || results[i].outcome == "skipped" && has(results[i].error) && results[i].error.code == "budget_exceeded" && cost.renders < params.budget.max_renders))
+        ].map(next, [
+          size(next) == 0 ? results : results.map(r, r.key == params.params.items[next[0]].id ? {"key": r.key, "kind": r.kind, "outcome": "pending", "error": {}, "text": r.text, "note": ""} : r)
+        ].map(next_results, [
+          {"results": next_results, "window": data.window, "renders": cost.renders, "calls": cost.calls}
+        ].map(next_data, size(next) == 0 ? {
+          "state": "done", "data": next_data,
+          "result": {"status": "ok", "output": {
+            "outcome": results.all(r, r.outcome == "failed") ? "failed" : results.all(r, r.outcome == "skipped") ? "skipped" : results.all(r, r.outcome == "complete") ? "complete" : "partial",
+            "items": results, "cost": cost
+          }}, "note": "comparison complete"
+        } : {
+          "state": "running", "data": next_data,
+          "calls": [{
+            "slot": has(params.params.items[next[0]].panel) ? "resolve" : "query",
+            "target": has(params.params.items[next[0]].panel) ? "panel_resolve" : "query_run_summarize", "timeout": not_after - event.at < duration("1s") ? duration("1s") : not_after - event.at,
+            "args": {"params": has(params.params.items[next[0]].panel) ? params.params.items[next[0]].panel : params.params.items[next[0]].query,
+              "plan_key": params.plan_key, "window": data.window, "budget": {"max_renders": params.budget.max_renders - cost.renders}}
+          }], "note": "next comparison item"
+        })[0])[0])[0])[0])[0])[0])[0])[0])[0]
+  done: {"terminal": true}

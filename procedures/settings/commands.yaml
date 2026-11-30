@@ -1,0 +1,287 @@
+{
+  "additionalProperties": false,
+  "close": {
+    "state": "Done"
+  },
+  "max_age": 3600,
+  "properties": {
+    "additionalProperties": {},
+    "close": {
+      "additionalProperties": false,
+      "properties": {
+        "state": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "state"
+      ],
+      "type": "object"
+    },
+    "max_age": {
+      "maximum": 86400,
+      "minimum": 60,
+      "type": "integer"
+    },
+    "properties": {},
+    "relink": {
+      "additionalProperties": false,
+      "properties": {
+        "link_type": {
+          "type": "string"
+        },
+        "state": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "state",
+        "link_type"
+      ],
+      "type": "object"
+    },
+    "reply_max_wait": {
+      "maximum": 86400,
+      "minimum": 1,
+      "type": "integer"
+    },
+    "required": {},
+    "self": {
+      "additionalProperties": false,
+      "properties": {
+        "youtrack_login": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "youtrack_login"
+      ],
+      "type": "object"
+    },
+    "type": {},
+    "verbs": {
+      "additionalProperties": false,
+      "properties": {
+        "check": {
+          "additionalProperties": false,
+          "properties": {
+            "allow": {
+              "items": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "type": "array",
+              "uniqueItems": true
+            }
+          },
+          "required": [
+            "allow"
+          ],
+          "type": "object"
+        },
+        "close": {
+          "additionalProperties": false,
+          "properties": {
+            "allow": {
+              "items": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "type": "array",
+              "uniqueItems": true
+            }
+          },
+          "required": [
+            "allow"
+          ],
+          "type": "object"
+        },
+        "help": {
+          "additionalProperties": false,
+          "properties": {
+            "allow": {
+              "items": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "type": "array",
+              "uniqueItems": true
+            }
+          },
+          "required": [
+            "allow"
+          ],
+          "type": "object"
+        },
+        "recreate": {
+          "additionalProperties": false,
+          "properties": {
+            "allow": {
+              "items": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "type": "array",
+              "uniqueItems": true
+            }
+          },
+          "required": [
+            "allow"
+          ],
+          "type": "object"
+        },
+        "refresh": {
+          "additionalProperties": false,
+          "properties": {
+            "allow": {
+              "items": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "type": "array",
+              "uniqueItems": true
+            }
+          },
+          "required": [
+            "allow"
+          ],
+          "type": "object"
+        },
+        "relink": {
+          "additionalProperties": false,
+          "properties": {
+            "allow": {
+              "items": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "type": "array",
+              "uniqueItems": true
+            }
+          },
+          "required": [
+            "allow"
+          ],
+          "type": "object"
+        },
+        "snooze": {
+          "additionalProperties": false,
+          "properties": {
+            "allow": {
+              "items": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "type": "array",
+              "uniqueItems": true
+            }
+          },
+          "required": [
+            "allow"
+          ],
+          "type": "object"
+        },
+        "status": {
+          "additionalProperties": false,
+          "properties": {
+            "allow": {
+              "items": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "type": "array",
+              "uniqueItems": true
+            }
+          },
+          "required": [
+            "allow"
+          ],
+          "type": "object"
+        },
+        "unsnooze": {
+          "additionalProperties": false,
+          "properties": {
+            "allow": {
+              "items": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "type": "array",
+              "uniqueItems": true
+            }
+          },
+          "required": [
+            "allow"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "help",
+        "status",
+        "refresh",
+        "snooze",
+        "unsnooze",
+        "check",
+        "recreate",
+        "close",
+        "relink"
+      ],
+      "type": "object"
+    }
+  },
+  "relink": {
+    "link_type": "duplicates",
+    "state": "Duplicate"
+  },
+  "reply_max_wait": 600,
+  "required": [
+    "self",
+    "verbs",
+    "reply_max_wait",
+    "max_age",
+    "close",
+    "relink",
+    "type",
+    "additionalProperties",
+    "required",
+    "properties"
+  ],
+  "self": {
+    "youtrack_login": ""
+  },
+  "type": "object",
+  "verbs": {
+    "check": {
+      "allow": []
+    },
+    "close": {
+      "allow": []
+    },
+    "help": {
+      "allow": [
+        "*"
+      ]
+    },
+    "recreate": {
+      "allow": []
+    },
+    "refresh": {
+      "allow": []
+    },
+    "relink": {
+      "allow": []
+    },
+    "snooze": {
+      "allow": []
+    },
+    "status": {
+      "allow": [
+        "*"
+      ]
+    },
+    "unsnooze": {
+      "allow": []
+    }
+  }
+}

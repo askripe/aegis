@@ -130,10 +130,15 @@ func Run(ctx context.Context, cfg config.Config, opts Options) error {
 	if err != nil {
 		return startErr(err)
 	}
-	// The consumers run under their own context, which ends before NATS is closed.
+	// The consumers and the legacy outbox relay run under their own context,
+	// which ends before NATS is closed.
 	cctx, cancelConsumers := context.WithCancel(ctx)
+	var relay *legacyOutboxRelay
 	closeNATS := func() {
 		cancelConsumers()
+		if relay != nil {
+			<-relay.done
+		}
 		conn.Close()
 	}
 	// Build the procedure runner without a YouTrack reachability check; startup
@@ -144,11 +149,25 @@ func Run(ctx context.Context, cfg config.Config, opts Options) error {
 	if opts.WrapRecords != nil {
 		records = opts.WrapRecords(records)
 	}
+	outboxStore, err := conn.Store(store.KindOutbox)
+	if err != nil {
+		closeNATS()
+		return startErr(err)
+	}
+	relay, err = startLegacyOutboxRelay(cctx, legacyOutboxRelayConfig{
+		Outbox: outboxStore, Data: conn.Data(), Publisher: conn.BusV2(),
+		ServerNow: conn.ServerTime, Logger: lg,
+	})
+	if err != nil {
+		closeNATS()
+		return startErr(err)
+	}
 	rn := runner.New(set, runner.Deps{
 		Records:  records,
 		Data:     conn.Data(),
 		Bus:      conn.Bus(),
 		YouTrack: ticket.Export(ticket.NewClient(cfg.YouTrackBaseURL, cfg.YouTrackToken)),
+		Outbox:   runner.NewStoreOutbox(outboxStore, conn.Bus(), lg),
 		Logger:   lg,
 		Entropy:  opts.Entropy,
 	})

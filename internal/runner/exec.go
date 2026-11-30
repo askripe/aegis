@@ -25,11 +25,13 @@ const (
 
 // run is one run of a procedure on one input.
 type run struct {
-	r       *Runner
-	p       *procedure.Procedure
-	msg     bus.Message // nil for an HTTP run, which has no progress point
-	frame   []any       // consumer and sequence fields of a bus-run log record
-	inputID string
+	r        *Runner
+	p        *procedure.Procedure
+	msg      bus.Message // nil for an HTTP run, which has no progress point
+	frame    []any       // consumer and sequence fields of a bus-run log record
+	inputID  string
+	emitted  []string
+	emitSeen map[string]bool
 }
 
 // exec runs the require list, then the steps, with vars holding input.
@@ -40,8 +42,12 @@ func (rn *run) exec(ctx context.Context, vars celenv.Vars) error {
 		}
 	}
 	_, _, err := rn.steps(ctx, rn.p.Steps, vars)
+	if err != nil {
+		return rn.own(err)
+	}
+	rn.flushEmitted(ctx)
 	// Apply error_prefix to every core-generated error from the run.
-	return rn.own(err)
+	return nil
 }
 
 // prefixed puts error_prefix before a procedure-authored error text.
@@ -461,6 +467,13 @@ func (rn *run) effect(ctx context.Context, s *procedure.Step, vars celenv.Vars, 
 			return ctlNext, null, rn.word(s.Error, vars, err)
 		}
 		return ctlNext, celenv.Int(int64(seq)), nil
+
+	case procedure.DoEmit:
+		key, err := rn.emit(ctx, s, vars)
+		if err != nil {
+			return ctlNext, null, err
+		}
+		return ctlNext, celenv.String(key), nil
 
 	case procedure.DoCreateTicket:
 		summary, err := rn.evalString(s.Summary, vars)

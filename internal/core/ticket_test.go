@@ -228,7 +228,11 @@ func TestCoreTicket(t *testing.T) {
 	if n := len(yt.RequestsOf("/api/issues?fields=idReadable")); n != 1 {
 		t.Fatalf("%d create requests after the comment, want still 1", n)
 	}
-	added := logcheck.Find(r.log.String(), "comment added")
+	var added []logcheck.Line
+	eventually(t, 20*time.Second, "the comment added line", func() bool {
+		added = logcheck.Find(r.log.String(), "comment added")
+		return len(added) > 0
+	})
 	if len(added) != 1 {
 		t.Fatalf("%d comment added lines, want 1:\n%s", len(added), r.log)
 	}

@@ -10,6 +10,8 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"net/url"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
@@ -42,6 +44,90 @@ func Start(t testing.TB) *Server {
 	return StartWith(t, server.Options{Users: Users(Password, nil)})
 }
 
+// StartThreeNode starts the mandatory local R3 test topology. Every listener is
+// loopback-only, each node has its own temporary file store, and no external
+// server is contacted.
+func StartThreeNode(t testing.TB) *Cluster { return StartCluster(t, 3) }
+
+// Cluster is a local embedded NATS JetStream cluster.
+type Cluster struct {
+	Servers []*Server
+}
+
+// StartCluster starts nodes clustered servers with full-mesh loopback routes.
+func StartCluster(t testing.TB, nodes int) *Cluster {
+	t.Helper()
+	if nodes < 1 {
+		t.Fatalf("testnats: cluster node count %d", nodes)
+	}
+	clusterName := "aegis-test"
+	clientPorts := make([]int, nodes)
+	routePorts := make([]int, nodes)
+	for i := range nodes {
+		clientPorts[i] = freePort(t)
+		routePorts[i] = freePort(t)
+	}
+	var routes []*url.URL
+	for _, port := range routePorts {
+		routes = append(routes, &url.URL{Scheme: "nats-route", Host: net.JoinHostPort("127.0.0.1", strconv.Itoa(port))})
+	}
+	cluster := &Cluster{Servers: make([]*Server, 0, nodes)}
+	for i := range nodes {
+		s := StartWith(t, server.Options{
+			ServerName: fmt.Sprintf("aegis-test-%d", i),
+			Port:       clientPorts[i],
+			StoreDir:   filepath.Join(t.TempDir(), "node-"+strconv.Itoa(i)),
+			Users:      Users(Password, nil),
+			Cluster: server.ClusterOpts{
+				Name: clusterName,
+				Host: "127.0.0.1",
+				Port: routePorts[i],
+			},
+			Routes: routes,
+		})
+		cluster.Servers = append(cluster.Servers, s)
+	}
+	deadline := time.Now().Add(readyTimeout)
+	for {
+		ready := false
+		for _, s := range cluster.Servers {
+			if s.srv.JetStreamIsLeader() && len(s.srv.JetStreamClusterPeers()) == nodes {
+				ready = true
+				break
+			}
+		}
+		if ready {
+			return cluster
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("testnats: %d-node JetStream cluster not ready within %s", nodes, readyTimeout)
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+}
+
+func freePort(t testing.TB) int {
+	t.Helper()
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("testnats: reserve loopback port: %v", err)
+	}
+	port := listener.Addr().(*net.TCPAddr).Port
+	if err := listener.Close(); err != nil {
+		t.Fatalf("testnats: release loopback port: %v", err)
+	}
+	return port
+}
+
+// URL returns a comma-separated client URL list suitable for nats.Connect.
+func (c *Cluster) URL() string {
+	urls := make([]string, 0, len(c.Servers))
+	for _, s := range c.Servers {
+		urls = append(urls, s.URL())
+	}
+	return strings.Join(urls, ",")
+}
+
 // Users is the user list with the core's user, its password and permissions
 // (nil = everything allowed).
 func Users(password string, perms *server.Permissions) []*server.User {
@@ -57,6 +143,18 @@ func StartWith(t testing.TB, o server.Options) *Server {
 		o.Port = -1
 	}
 	o.JetStream = true
+	// A test server must not size JetStream from the host's free disk: the
+	// server caps its storage reservation at 75% of the disk available at
+	// startup, and one role's full IF-14 store set reserves ~16 GiB, so a busy
+	// or nearly full host disk fails the last store create with "insufficient
+	// storage resources" (D-57). Tests use megabytes; a fixed generous limit
+	// decouples them from the host.
+	if o.JetStreamMaxStore == 0 {
+		o.JetStreamMaxStore = 64 << 30
+	}
+	if o.JetStreamMaxMemory == 0 {
+		o.JetStreamMaxMemory = 1 << 30
+	}
 	if o.StoreDir == "" {
 		o.StoreDir = t.TempDir()
 	}
@@ -89,9 +187,6 @@ func (s *Server) run(o server.Options) *server.Server {
 
 // URL is the client URL of the server, nats://127.0.0.1:<port>.
 func (s *Server) URL() string { return "nats://127.0.0.1:" + strconv.Itoa(s.opts.Port) }
-
-// Port is the server's client port.
-func (s *Server) Port() int { return s.opts.Port }
 
 // Stop shuts the server down and waits until it has stopped; a second Stop is a no-op.
 func (s *Server) Stop() {

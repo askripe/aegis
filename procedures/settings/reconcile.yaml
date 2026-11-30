@@ -1,0 +1,18 @@
+{
+  "cron": "17 */6 * * *",
+  "on_start": false,
+  "min_interval": "10m",
+  "lookback": "336h",
+  "grace": "30m",
+  "max_run": "15m",
+  "max_findings": 500,
+  "max_yt_calls": 200,
+  "report": {
+    "issue": ""
+  },
+  "report_empty": false,
+  "unresolved_states": [
+    "Open",
+    "In Progress"
+  ]
+}

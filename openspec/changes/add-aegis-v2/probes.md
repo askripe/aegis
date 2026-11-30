@@ -1,0 +1,76 @@
+# Probes — add-aegis-v2
+
+Read-only facts to obtain. Production is only read; writes happen only on a YouTrack test project or a throwaway
+local/test NATS server. Telegram is out of this change (`questions.md`, Out of scope); its probes are kept only as
+TODO rows (§3). Until a probe is read, the default in the "Assumed" column holds.
+
+**GATING** marks the probes that block a rollout step or a capability, not just a default:
+- **P-1 (Alertmanager intervals)** gates enabling the Alertmanager source and cutover (`ING-12`, `MIG-3` step 5): a
+  receiver interval below 2 min is a rollout blocker, and the dedup window cannot be fixed without the reading.
+- **P-2 (`Aegis ID` field exact search and index lag)** is not gating: `create_issue` is gated only by the field check
+  of `YTE-19` (`gates.aegis_id_field`). P-2 checks that the field exists in every project aegis writes to and that the
+  exact query `Aegis ID: <token>` finds the test issue, and the measured index lag tunes `youtrack.create_grace`
+  (default 60 s).
+  The effector-owned outcome of writes (`YTE-8`, `YTE-22`, `EFC-18`, `PRIM-17`: repeat only on a reliable miss after
+  the lag) and the reconciliation join (`RCN-5`) depend on it.
+- **P-30 (per-message TTL on the v1 data bucket)** gates `MIG-3` step 4 and therefore every v2 membership write
+  (`STR-8`): per-message TTL cannot be withdrawn from a stream once allowed, so the platform values declare it on the
+  restored production bucket only after the probe has shown on a copy that it can be switched on, that keys expire,
+  and that v1 keeps running.
+- **P-3 (`max_payload`)** gates cutover (`MIG-3` step 2 and scenario "Default max_payload at cutover"): the platform
+  instance `nats-aegis` starts with 1 MiB; with no raise in the platform values and no recorded acceptance of the
+  reduced body limit (`ING-7`), the rollout does not proceed to cutover.
+
+The other probes tune defaults, sizing or policies; a different answer changes configuration values, not the
+requirements, and does not block a step.
+
+## 1. Main probes
+
+| # | Fact | How (read-only) | Assumed | If different | Ids |
+|---|---|---|---|---|---|
+| P-1 **GATING (Alertmanager source, cutover)** | Alertmanager route `group_interval` and `repeat_interval` per receiver that targets aegis | Read the deployed Alertmanager configuration (`/api/v2/status` `config.original`, or the config secret) | Every interval ≥ 10 min, so an identical body inside 10 min is a retry; `ingress.dedup_window` and the stream duplicate window stay 10 min | Lower `ingress.dedup_window` below the smallest interval, never below 2 min; repeats then reach `link` as separate messages (`LNK-13`, `LNM-5` absorb them). A receiver below 2 min is a rollout blocker. The Alertmanager source stays disabled in production until this is read | ING-12, ING-4, ING-5, IF-7, MOD-2, MIG-3, MIG-5, LNM-2, LNM-5, TKM-17 |
+| P-2 (field exists, index lag; tunes `create_grace`) | The custom string field `Aegis ID` is attached in every project of `youtrack.projects`; the exact query `project: X Aegis ID: <token>` returns exactly the issue carrying the token (no prefix or partial matches); index lag after create until the exact query finds the issue (p99); the field is writable by the aegis user and not editable by ordinary users if possible | Read `GET /api/admin/projects/{id}/customFields?fields=field(name)` per production project (read-only). On a test project: create issues with an `Aegis ID` value, run the exact query every 1 s, 10 repetitions; also query a token that shares a long prefix with an existing one | Field present (or added by the YouTrack admin before rollout); exact match only; lag within the default `youtrack.create_grace` of 60 s; `gates.aegis_id_field` depends only on the field check (`YTE-19`) | Field missing in a project: that project is not written to until the field is attached (deployment precondition, `YTE-19`). Partial or prefix matches: the effector filters results by exact field value (`YTE-5`) before counting a hit. Lag > 30 s: `youtrack.create_grace` ≥ measured lag (max 300 s) and `reconcile.grace` raised (`REG-3`) | YTE-2, YTE-5, YTE-6, YTE-7, YTE-8, YTE-19, YTE-22, PRIM-17, PRIM-20, EFC-18, TKM-2, TKM-3, RCN-4, RCN-5, REG-3, MIG-9 |
+| P-3 **GATING (cutover)** | Production NATS `max_payload`, NATS version and JetStream limits | `nats server info`, `/varz`, `/jsz` | 1 MiB on the platform instance `nats-aegis` (chart `nats` 2.15.3, SRE-1258); effective ingress body limit ≈ 1 MiB − 16 KiB; bodies of 1–4 MiB get `413` | ≥ 4 MiB + 16 KiB: v1's 4 MiB body limit holds. At 1 MiB: in `MIG-3` step 2 the platform values raise `max_payload` to ≥ 4 MiB + 16 KiB, or the reduced limit is accepted and recorded; otherwise no cutover. NATS < 2.10: hosts fail at startup (`EFR-2`) | ING-7, MIG-3, EFR-2, REG-1, LNM-10, TKM-14 |
+| P-4 | Stream first sequence and its time; messages per subject; current last sequence versus the largest v1 episode | `nats stream info AEGIS`, `nats stream subjects AEGIS`; max `episode` over `link.*` | First sequence 1, no deletes → ≈ 7,000 msgs/day, ≈ 2 messages per webhook (storage evaluation D1); stream seq > max v1 episode | Recompute the expected v2 stream rate (hook + `aegis.alert` + module events) and the `IF-14` `max_bytes`; a lower seq than the max v1 episode needs reseeding or an offset in `LNM-3` before cutover | IF-14, ING-9, LNM-3, LNK-7 |
+| P-5 | Storm peak per minute over 30 d: webhooks, writes, repeat `aegis.alert` per link | VictoriaLogs per-minute counts over 30 d (ingress "webhook stored", v1 `alert linked` `opened:false`) | Average ≈ 3,550 webhooks/day (~150/h); peak < 10 hooks/s, ≤ 4 writes/s burst, ≤ 10 repeats/min per link | Re-check the duplicate-window memory (P-9), ingress replicas (`ING-1`), `HST-7` scaling, `IF-14` `max_bytes`; raise `youtrack.write` burst to 10 when > 1,000 writes / 10 min; more repeats held in `pending_repeat`, comment parts up to 8 | IF-7, ING-1, HST-7, IF-14, RLM-1, TKM-6, TKM-7, TKM-12 |
+| P-30 **GATING (MIG-3 step 4, membership TTL)** | Per-message TTL can be allowed on the existing stream of the v1 data bucket (`KV_aegis`, created without it, restored from `aegis-nats` into the platform instance) on the platform server version (chart `nats` 2.15.3); keys written with a TTL expire; v1's ensure check of the bucket (and v1 reads and writes) still pass afterwards; the setting cannot be withdrawn | Throwaway test NATS of the platform version only: restore a backup of `KV_aegis` taken from `aegis-nats` (the way of `MIG-3` step 3), allow message TTL on the restored stream (`nats stream edit --allow-msg-ttl`, the change the platform values will make), write `member.` keys with a 60 s TTL and plain keys, observe expiry and that plain keys stay; start v1 (its ensure check) against the copy; read production `nats stream info KV_aegis` (read-only) for the config | Allowable in place on the platform version; expiry works; v1 ignores the flag; irreversible | Not allowable in place or v1 refuses it: `MIG-3` step 4 does not declare it, no v2 membership write happens, and the owner decides (for example a server upgrade first, or a new data bucket under `MIG-1`); a version below 2.11 blocks the step | STR-8, STR-9, IF-14, LNM-5, LNM-16, MIG-3, MIG-8 |
+| P-6 | Real Grafana renderer limits (concurrency, render time p99, PNG size) | Renderer config/metrics, one sample render; 429 logs after rollout | Renderer ≥ 2 concurrent, `grafana.render_panel` 0.5/s burst 2, PNG 0.2–0.7 MiB | Effector manifests change `limits` and `limits.rate` only (`REG-3`); `render_wait_max` and the `render_coalesce` window matter more | REG-3, RLM-1, ENR-17, AGG-1 |
+
+## 2. Further probes
+
+| # | Fact | How (read-only) | Assumed | If different | Ids |
+|---|---|---|---|---|---|
+| P-7 | Alertmanager retry resends a byte-identical body | Test receiver answering 500 once (staging) | Identical | Key on the canonical subset (`groupKey`, `status`, fingerprint+startsAt+status) | ING-4 |
+| P-8 | Alertmanager retry period and total retry span | AM docs/config of the deployed version | Minutes, within 10 min | Raise `ingress.dedup_window` | ING-5, IF-7 |
+| P-9 | Duplicate-window memory at 10 min | NATS docs; stream info on staging under load | Negligible at < 10 msg/s | Shorter window | IF-7 |
+| P-10 | JetStream ack carries the `duplicate` flag through the Go client | Read `jetstream.PubAck` in the vendored client | Yes | `duplicate` omitted from the ingress answer | ING-5 |
+| P-11 | KV watch delivers initial values then live updates; `max_age` expiry leaves no marker on a watch | Go client docs; test NATS | Yes; no marker | Poll every heartbeat; readers drop entries on the marker | REG-5 |
+| P-12 | KV entry exposes the server `Created()` timestamp | Go client `KeyValueEntry` | Yes | Server time from message metadata | STR-5, REG-13 |
+| P-13 | Durable consumer with several `FilterSubjects` accepts `DeliverByStartSequence`; v1 ack floor readable after stop | Throwaway consumer on a test stream; `nats consumer info` | Yes | One single-subject consumer per taken-over subject, or start by time with redelivery-safe handling | MIG-6 |
+| P-14 | Records bucket retention covers ≥ 7 days of bodies for the replay corpus | `nats kv info` records bucket | Yes | Smaller corpus plus a longer shadow | MIG-5 |
+| P-15 | The platform instance `nats-aegis` is up as decided in SRE-1258: 3 nodes on different Kubernetes nodes in one zone, PVC 30 GiB on `dell-sre-ld5`, `max_file_store` 20 GiB, accounts `SYS` and `AEGIS`, no aegis streams declared yet; size and usage of the `aegis-nats` PVC to be moved | `kubectl -n nats-aegis get sts,pvc,pods -o wide`, `nats server info` on `nats-aegis` (read-only); `kubectl get pvc` and `df -h` in the `aegis-nats` pod | as decided in SRE-1258; `aegis-nats` 5 GiB PVC | Instance not as decided: `MIG-3` step 2 is not confirmed and the data move (step 3) does not start; one zone is decided (Q-2919, `STR-4`) | MIG-3, STR-4 |
+| P-16 | Bytes per stream and bucket; key counts per prefix (`link.`, `member.`, `ticket.`) and growth per day; open links and aegis tickets | `nats stream report`, `nats kv info`, `nats kv ls` twice 24 h apart; YouTrack search | 6–8 × 10^4 keys, mostly `member.`; < 2,000 links, < 500 tickets / 14 d | Adjust `IF-14` `max_bytes`; `store.scan` page size and `max_run` | IF-14, RCN-3, RCN-10 |
+| P-17 | R3 KV `Update` latency and conflict rate with 3 and 6 writers at 30 updates/s; KV unavailability during a leader change; per-key CAS conflicts | Throwaway local 3-node server only; `/jsz` read on the target; RLM-11/OBS-12 metrics after rollout | 1–5 ms, conflicts < 10–15 %; seconds | Token leasing / lease-held limiter; timeout values | RLM-3, RLM-10, RLM-11 |
+| P-18 | Node clock skew | `node_timex_offset_seconds` | < 2 s | Stricter skew threshold | RLM-4 |
+| P-19 | YouTrack workflow: reads `ctx.issue.updated` and comment id, sends a custom header, sends `changed_at`, comment hook payload (author login, edits), fires for the aegis user's own comments | Workflow API docs; read the installed workflow; test issue | Yes; `changed_at` not yet sent (required before cutover); edits reuse the comment id | Retry loop in the workflow; legacy payloads applied unordered (`CLM-12`); comment read for author | ING-4, ING-6, ING-10, RV-22, CLM-12, CMD-1, CMD-2, CMD-3, CMD-6 |
+| P-21 | YouTrack REST: create returns `idReadable` and accepts `Aegis ID` in `customFields`; state values `Done` and `Duplicate` exist in the state bundle of every project; link type `Duplicate` exists with directed names `duplicates`/`is duplicated by` and `Relates`; comment edit (`POST /api/issues/{id}/comments/{c}`) and delete allowed for own comments; state update rejections 400/422; 429/503 with `Retry-After`; token rights; aegis user login | Test project with the effector token; `GET /api/users/me?fields=login`; read-only `GET` of project state bundles and `/api/issueLinkTypes` in production | As stated in the effector requirements; no header → 30 s pause | A missing state or link type: `close`/`relink` stay unusable for that project (settings load fails, `CMD-15`, `YTE-20`). Verbs without rights stay gated; fallback via `/api/commands` | YTE-1, YTE-6, YTE-9, YTE-10, YTE-11, YTE-16, YTE-17, YTE-18, YTE-20, RLM-7, CMD-3, CMD-15, CMD-16, CMD-17 |
+| P-22 | Kubernetes Service/Ingress retries to another pod and honours readiness | Ingress controller config | Yes | Drain timing adjusted | ING-8 |
+| P-23 | Effector may read consumer info (`NumPending`) | NATS account config | Permitted | `queued_ahead` null | RLM-9 |
+| P-24 | YouTrack resolution hook timing after creation; reopen (`resolved:false`) frequency | v1 logs (`closure skipped`) | Rare | Raise `closure.pending_ttl` | CLM-2, CLM-5 |
+| P-25 | YouTrack own-comment size and edit limits: largest comment body accepted, whether editing a comment keeps its id and author, whether an edit fires the comment webhook | Test project: append parts to an own comment up to 16 KiB and beyond; read the comment and the webhook log | Edit keeps id and author; 16 KiB accepted; the edit hook reuses the comment id and is dropped by `CMD-20` | Lower the `comment_full` threshold (`YTE-18`); if the edit hook carries a new id, the commands loop guard (`CMD-3`) drops it by marker | YTE-18, YTE-21, AGG-11, AGG-12, CMD-3, CMD-20, ING-4 |
+
+## 3. Observability probes
+
+| # | Fact | How (read-only) | Assumed | If different | Ids |
+|---|---|---|---|---|---|
+| P-26 | An OTLP endpoint (collector or tracing backend) is reachable from the aegis namespace; protocol (gRPC/HTTP) and accepted span rate | Read the cluster's observability stack configuration; a test export from a throwaway pod | Endpoint present; export disabled by default until configured (`OBS-2`) | Tracing stays disabled (`telemetry.traces.enabled` false); spans are dropped without blocking work | OBS-1, OBS-2, OBS-3 |
+| P-27 | The Prometheus/VictoriaMetrics scrape picks up `/metrics` on `admin.listen` of every aegis pod (ServiceMonitor/PodMonitor or annotations); series limit per target | Read scrape configs and existing monitors in the namespace | Pod-level scrape by annotation; no per-target limit below 5,000 series | Add a PodMonitor in the chart; lower the `OBS-13` series cap | OBS-8, OBS-13 |
+| P-28 | NATS server and JetStream metrics (consumer lag, stream bytes) are already exported by the platform component | Read SRE-1258 and the NATS exporter in the cluster | Provided by SRE-1258 | aegis does not add them (`OBS-15`); aegis-side consumer gauges (`OBS-12`) are still exported | OBS-12, OBS-15 |
+| P-29 | Recording rules and alerts can be deployed with the chart (PrometheusRule or vmalert) | Read the alerting stack configuration | vmalert rules from the chart | Rules are delivered by the monitoring repo instead | OBS-14 |
+
+## 4. Telegram probes (TODO, not part of this change)
+
+Telegram is out of scope (`questions.md`, Out of scope). The former P-20 (webhook secret header, privacy mode, own
+messages, `retry_after`) and the Telegram half of P-6 (per-chat, per-group and global limits, text and caption sizes)
+are kept here only as reminders for the future Telegram change. They also need a probe of reading a chat as an
+application (user client) after a crash. None of them gates anything in add-aegis-v2.

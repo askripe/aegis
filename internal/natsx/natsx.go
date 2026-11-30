@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/url"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -45,7 +46,20 @@ const (
 	PullErrorInterval = 60 * time.Second
 )
 
+// Role selects the v2 role-specific ensure set. The empty role is the legacy
+// v1 core adapter and retains its original stream/data/records stores plus the
+// aegis_outbox store required by ordered emit steps.
+type Role string
+
+const (
+	RoleLegacy   Role = ""
+	RoleIngress  Role = "ingress"
+	RoleHost     Role = "host"
+	RoleEffector Role = "effector"
+)
+
 // Config contains the validated NATS settings Open needs. Password is secret.
+// Zero v2 fields receive the IF-7/IF-14/STR-4/STR-8 defaults when Role is set.
 // See openspec/specs/process-lifecycle/spec.md, IF-18.
 type Config struct {
 	URL           string       // nats.url
@@ -55,33 +69,61 @@ type Config struct {
 	KVBucket      string       // nats.kv_bucket
 	RecordsBucket string       // nats.records_bucket
 	Logger        *slog.Logger // receives every line of this package; nil = slog.Default()
+
+	Role               Role              // empty = legacy core; otherwise ingress/host/effector
+	Replicas           int               // nats.replicas: 1, 3, or 5; default 3
+	DuplicateWindow    time.Duration     // nats.duplicate_window: 2–60 min; default 10 min
+	IngressDedupWindow time.Duration     // ingress.dedup_window compatibility gate
+	MemberTTL          time.Duration     // nats.member_ttl: 30–365 d; default 120 d
+	MaxBytes           map[string]int64  // nats.max_bytes.<store>, keyed by store.Kind*
+	Buckets            map[string]string // optional physical bucket names by store.Kind*
+	BlobBucket         string            // default aegis_blobs
+	StageConsumer      string            // ingress read-only check; default stage-ingest
+	StageSubject       string            // host ingest filter; default aegis.in.alertmanager.notification
+	DryRun             bool              // effector additionally ensures aegis_shadow_effects
+	CheckOnly          bool              // never create an absent stream/bucket/object store
+	SkipStageConsumer  bool              // administrative open: stores are checked, the stage consumer is not required (IF-15, MIG-3 step 5)
+	Metrics            BusMetrics        // optional OBS-9/OBS-10/OBS-11 emitter of this role
 }
 
 // Conn is an open NATS connection with compatible stream and KV resources.
 // See openspec/specs/storage/spec.md, IF-14.
 type Conn struct {
-	nc       *nats.Conn
-	js       jetstream.JetStream
-	records  *kvStore
-	data     *kvStore
-	bus      *natsBus
-	log      *slog.Logger
-	url      string      // the URL without credentials, for log lines
-	stopping atomic.Bool // set by Close for an intentional process stop
-	failed   chan error  // first terminal failure of a running component
-	wg       sync.WaitGroup
+	nc      *nats.Conn
+	js      jetstream.JetStream
+	records *kvStore
+	data    *kvStore
+	stores  map[string]*kvStore
+	blobs   jetstream.ObjectStore
+	// Optional read-only stores used only for registry resolution in shadow mode.
+	resolutionRegistry store.Store
+	resolutionCatalog  store.Store
+	bus                *natsBus
+	log                *slog.Logger
+	clock              *store.ServerClock
+	url                string      // the URL without credentials, for log lines
+	stopping           atomic.Bool // set by Close for an intentional process stop
+	failed             chan error  // first terminal failure of a running component
+	wg                 sync.WaitGroup
+	metrics            BusMetrics
 }
 
 // Open connects within the bounded startup window and ensures the stream and
-// both KV buckets. A failure or earlier context end leaves no connection open.
+// the role's required KV buckets. A failure or earlier context end leaves no
+// connection open.
 // See openspec/specs/process-lifecycle/spec.md, IF-16.
 // See openspec/specs/storage/spec.md, IF-14.
 func Open(ctx context.Context, cfg Config) (*Conn, error) {
+	if cfg.Role != RoleLegacy {
+		if err := validateV2Config(&cfg); err != nil {
+			return nil, err
+		}
+	}
 	log := cfg.Logger
 	if log == nil {
 		log = slog.Default()
 	}
-	c := &Conn{log: log, url: redactURL(cfg.URL), failed: make(chan error, 1)}
+	c := &Conn{log: log, url: redactURL(cfg.URL), failed: make(chan error, 1), clock: store.NewServerClock(), stores: make(map[string]*kvStore), metrics: cfg.Metrics}
 	nc, err := c.connect(ctx, cfg)
 	if err != nil {
 		return nil, err
@@ -97,8 +139,14 @@ func Open(ctx context.Context, cfg Config) (*Conn, error) {
 		c.closeNC()
 		return nil, err
 	}
-	c.bus = &natsBus{conn: c, stream: cfg.Stream}
+	c.bus = &natsBus{conn: c, stream: cfg.Stream, v2: cfg.Role != RoleLegacy}
 	return c, nil
+}
+
+// OpenRole is Open with an explicit v2 role.
+func OpenRole(ctx context.Context, cfg Config, role Role) (*Conn, error) {
+	cfg.Role = role
+	return Open(ctx, cfg)
 }
 
 // connect retries nats.Connect inside the bounded startup window. A successful
@@ -166,6 +214,61 @@ func (c *Conn) Records() store.Store { return c.records }
 // See openspec/specs/storage/spec.md, IF-1.
 func (c *Conn) Data() store.Store { return c.data }
 
+// Store returns one v2 store by its stable store.Kind* key.
+func (c *Conn) Store(kind string) (store.Store, error) {
+	s, ok := c.stores[kind]
+	if !ok {
+		return nil, fmt.Errorf("natsx: store kind %s is not ensured for this role", kind)
+	}
+	return s, nil
+}
+
+// Bucket returns one v2 store and whether this role ensures it.
+func (c *Conn) Bucket(kind string) (store.Store, bool) {
+	s, ok := c.stores[kind]
+	return s, ok
+}
+
+// SetResolutionStores supplies the production registry and catalog used only
+// for target resolution by a shadow host. Registration and heartbeat writes stay
+// on this connection's own shadow stores.
+func (c *Conn) SetResolutionStores(registryStore, catalogStore store.Store) {
+	c.resolutionRegistry, c.resolutionCatalog = registryStore, catalogStore
+}
+
+// ResolutionStores returns the read-only resolution override, when configured.
+func (c *Conn) ResolutionStores() (store.Store, store.Store, bool) {
+	if c.resolutionRegistry == nil || c.resolutionCatalog == nil {
+		return nil, nil, false
+	}
+	return c.resolutionRegistry, c.resolutionCatalog, true
+}
+
+// Blobs returns the ensured Object Store, or nil for roles that do not use it.
+func (c *Conn) Blobs() jetstream.ObjectStore { return c.blobs }
+
+// ServerMaxPayload returns the connected NATS server's max_payload as
+// advertised in its INFO (E-26 / F-136: the ingress role derives its body
+// limit from the live server value, so a rollout that raises the server
+// limit is honoured without a code change); 0 when no server is connected.
+func (c *Conn) ServerMaxPayload() int64 {
+	if c.stopping.Load() || !c.nc.IsConnected() {
+		return 0
+	}
+	limit := c.nc.MaxPayload()
+	if limit <= 0 {
+		return 0
+	}
+	return int64(limit)
+}
+
+// ServerTime returns the latest observed server revision timestamp plus
+// monotonic elapsed time. Store reads and watches feed the estimator.
+func (c *Conn) ServerTime() time.Time { return c.clock.Now() }
+
+// BusV2 returns duplicate-aware publication and saturation capabilities.
+func (c *Conn) BusV2() bus.V2 { return c.bus }
+
 // Bus returns the acknowledged JetStream event bus.
 // See openspec/specs/event-bus/spec.md, IF-6 through IF-13.
 func (c *Conn) Bus() bus.Bus { return c.bus }
@@ -206,15 +309,19 @@ func callCtx(ctx context.Context) (context.Context, context.CancelFunc) {
 	return context.WithTimeout(ctx, CallTimeout)
 }
 
-// redactURL removes user information before a URL is logged.
-// See openspec/specs/process-lifecycle/spec.md, IF-20.
-func redactURL(u string) string {
-	p, err := url.Parse(u)
-	if err != nil {
-		return "unparsable URL"
+// redactURL removes user information from every server in a comma-separated
+// NATS URL list before that list is logged.
+func redactURL(raw string) string {
+	parts := strings.Split(raw, ",")
+	for i, part := range parts {
+		p, err := url.Parse(part)
+		if err != nil {
+			return "unparsable URL"
+		}
+		p.User = nil
+		parts[i] = p.String()
 	}
-	p.User = nil
-	return p.String()
+	return strings.Join(parts, ",")
 }
 
 func errText(err error, none string) string {

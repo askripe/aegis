@@ -6,7 +6,7 @@ Prepare Aegis v2 for a clean installation. Bring the implementation and both Ope
 
 Prepare a separate GitHub history with exactly two commits: an audited v1 snapshot for historical reference, followed by the audited v2 snapshot. Keep the detailed working history locally.
 
-**Status: Phase 0 in progress. The local `v2` branch and plan checkpoint are in place. Import awaits an explicit execution command.**
+**Status: Phase 0 in progress. The v2 delta is imported. Local baseline verification (Y-0-1437) awaits an explicit execution command.**
 
 The local [v1 production plan](production-update-plan.md) is the model for checkpoints, explicit gates, and evidence. Its deployment procedures and production permissions do not carry over to this plan.
 
@@ -36,7 +36,7 @@ The local [v1 production plan](production-update-plan.md) is the model for check
 ## 3. Phase 0 — branch, import, and baseline
 
 - [x] **Y-0-1420 — Create the working branch and checkpoint the plan.** Confirmed that the plan was the only untracked file and that `v2` was available. Created local `v2` from `v1.0.0` at `7200f3da92cd3155a7818b3d0b34ab2cd5ab4724` and checkpointed this plan. Local `main` remains on that same base, and `backup/v1.0.0-pre-squash` remains at `28a570a9124d21d86550fcd91e70a47a117a3197`.
-- [ ] **Y-0-1421 — Import a single checked change set.** Reconfirm the donor range and ancestry. Apply its complete delta to the target working branch. Preserve the target's newer v1 production plan and record. Compare the imported file list and byte-level changes against the donor range. List any intentional difference with its reason. Commit the import with its source range.
+- [x] **Y-0-1421 — Import a single checked change set.** Confirmed that `886bd6c` contains both donor branches and that `5617672..886bd6c` contains five commits. Imported all 840 changed files. The staged binary patch matched the donor patch by SHA-256 `8515cf57c90f5ff478871f35ffc1e1213996e48db26f1c27216c0403dc4c3233` before the plan update. Both v1 production documents were unchanged. The patch retains nine inherited whitespace findings (one trailing-space line and eight extra blank lines at EOF) to preserve the import exactly.
 - [ ] **Y-0-1437 — Reproduce the imported baseline.** Run the full Go suite in Docker and render the base and shadow Kubernetes manifests locally. Record Go and NATS versions, rendered object inventory, failures and known limitations. The earlier successful donor test run is a reference point. This gate uses results from the imported branch. Commit the evidence summary and checklist.
 
 ### Gate V2-0 — import accepted
@@ -123,3 +123,4 @@ Use Git-tracked summaries for decisions and reproducible checks. Raw logs, rende
 |---|---|---|---|
 | 2026-11-30 | Planning | Drafted the four phases and per-substep checks. First-pass v1 disclosure inventory identified production operations files and internal strings in fixtures, prototypes and a verification README. The earlier donor Docker Go suite passed and will be repeated after import. No execution gate has been passed. | Await the Phase 0 execution command. |
 | 2026-11-30 | Y-0-1420 | Created local `v2` from `v1.0.0` and recorded the unchanged target refs. The checkpoint contains this plan only. | Await the explicit command for Y-0-1421, the import substep. |
+| 2026-11-30 | Y-0-1421 | Imported the complete `5617672..886bd6c` delta by reading the donor Git objects. Verified the patch checksum and preserved the target's v1 production records. Recorded inherited whitespace findings. | Await the explicit command for Y-0-1437, the Docker suite and local manifest render. |

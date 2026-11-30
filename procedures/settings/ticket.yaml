@@ -1,0 +1,12 @@
+{
+  "project": "SRE",
+  "fields": {},
+  "create_deadline": "10m",
+  "create_retry_after": "2m",
+  "create_retries": 3,
+  "max_comment_parts": 4,
+  "poll": {
+    "every": "1h",
+    "when": "true"
+  }
+}

@@ -93,6 +93,14 @@ func (s *fakeStore) Put(ctx context.Context, key string, value []byte) (uint64, 
 	return s.Create(ctx, key, value)
 }
 
+func (s *fakeStore) Update(ctx context.Context, key string, value []byte, revision uint64) (uint64, error) {
+	return s.Create(ctx, key, value)
+}
+
+func (s *fakeStore) Delete(context.Context, string, uint64) error {
+	return store.ErrDeleteNotAllowed
+}
+
 // fakeBus is a bus.Bus; publish decides each Publish (nil = success) and the
 // sequences start at 100.
 type fakeBus struct {

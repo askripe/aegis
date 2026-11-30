@@ -1,0 +1,135 @@
+kind: process
+name: ticket_note
+layer: high
+calls: [ticket_comment_once]
+callable: true
+initial: running
+targets: [ticket_comment_once]
+max_slots: 1
+max_lifetime: 15m
+max_transitions: 8
+states:
+  running:
+    start: |-
+      [size(params) == 4 && has(params.params) && type(params.params) == map &&
+       has(params.plan_key) && type(params.plan_key) == string && params.plan_key != "" &&
+       has(params.window) && type(params.window) == map && size(params.window) == 2 && has(params.window.from_ms) && (type(params.window.from_ms) in [int, double] && int(params.window.from_ms) == params.window.from_ms) && has(params.window.to_ms) && (type(params.window.to_ms) in [int, double] && int(params.window.to_ms) == params.window.to_ms) && params.window.from_ms < params.window.to_ms &&
+       has(params.budget) && type(params.budget) == map && size(params.budget) == 1 && has(params.budget.max_renders) && (type(params.budget.max_renders) in [int, double] && int(params.budget.max_renders) == params.budget.max_renders) && params.budget.max_renders == 0 &&
+       has(params.params.ticket) && type(params.params.ticket) == string && params.params.ticket != "" &&
+       has(params.params.marker) && type(params.params.marker) == string && params.params.marker != "" &&
+       has(params.params.header) && type(params.params.header) == map && has(params.params.header.profile) && type(params.params.header.profile) == string && params.params.header.profile != "" &&
+       has(params.params.header.seq) && type(params.params.header.seq) == string && params.params.header.seq != "" && has(params.params.header.settings_revision) && type(params.params.header.settings_revision) == string && params.params.header.settings_revision != "" &&
+       has(params.params.header.runbook_url) && type(params.params.header.runbook_url) == string && has(params.params.header.runbook_prefixes) && type(params.params.header.runbook_prefixes) == list && params.params.header.runbook_prefixes.all(p, type(p) == string && p.startsWith("https://") && size(p.split("/")) >= 3 && p.split("/")[2] != "" && size(p.split("/")[2].split("@")) == 1 && size(p.split("?")) == 1 && size(p.split("#")) == 1) && has(params.params.header.links_base) && type(params.params.header.links_base) == string &&
+       (params.params.header.links_base.startsWith("https://") || params.params.header.links_base.startsWith("http://")) && size(params.params.header.links_base.split("/")) >= 3 && params.params.header.links_base.split("/")[2] != "" && size(params.params.header.links_base.split("/")[2].split("@")) == 1 &&
+       has(params.params.items) && type(params.params.items) == list && params.params.items.all(i, type(i) == map) && params.params.items.all(i, has(i.id) && type(i.id) == string && i.id != "" && has(i.title) && type(i.title) == string && (!has(i.text) || type(i.text) == string) && (!has(i.attachment) || type(i.attachment) == string) && (!has(i.link) || type(i.link) == string) && (!has(i.note) || type(i.note) == string) && (!has(i.error) || type(i.error) == map && has(i.error.class) && type(i.error.class) == string && has(i.error.code) && type(i.error.code) == string)) &&
+       params.params.items.all(i, !has(i.link) || i.link == "" || size(i.link.split("\n")) == 1 && size(i.link.split("\r")) == 1 && i.link.split("/").slice(0, 3).join("/") == params.params.header.links_base.split("/").slice(0, 3).join("/")) &&
+       (!has(params.params.suppressed_before) || (type(params.params.suppressed_before) in [int, double] && int(params.params.suppressed_before) == params.params.suppressed_before) && params.params.suppressed_before >= 0) &&
+       (!has(params.params.cap) || type(params.params.cap) == map && has(params.params.cap.slices) && (type(params.params.cap.slices) in [int, double] && int(params.params.cap.slices) == params.params.cap.slices) && params.params.cap.slices >= 0 && has(params.params.cap.suppressed_total) && (type(params.params.cap.suppressed_total) in [int, double] && int(params.params.cap.suppressed_total) == params.params.cap.suppressed_total) && params.params.cap.suppressed_total >= 0 && has(params.params.cap.link) && type(params.params.cap.link) == string) &&
+       (!has(params.params.cap) || params.params.cap.link == "" || size(params.params.cap.link.split("\n")) == 1 && size(params.params.cap.link.split("\r")) == 1 && params.params.cap.link.split("/").slice(0, 3).join("/") == params.params.header.links_base.split("/").slice(0, 3).join("/")) &&
+       has(params.params.max_comment_bytes) && (type(params.params.max_comment_bytes) in [int, double] && int(params.params.max_comment_bytes) == params.params.max_comment_bytes) && params.params.max_comment_bytes >= 1024 && params.params.max_comment_bytes <= 16384 &&
+       size(bytes(params.params.items.map(i, has(i.text) ? i.text : "").join(""))) <= 49152
+      ].map(valid, !valid ? {
+        "state": "done", "data": {}, "result": {"status": "failed", "error": {"class": "invalid", "code": "args_schema"}}, "note": "invalid args"
+      } : [
+        "Aegis enrichment: profile " + md_text(params.params.header.profile, 256) + ", plan " + md_text(params.params.header.seq, 64) + ", settings " +
+          md_text(size(params.params.header.settings_revision) > 12 ? params.params.header.settings_revision.substring(0, 12) : params.params.header.settings_revision, 32) +
+          (params.params.header.runbook_url != "" && size(params.params.header.runbook_url.split("\n")) == 1 && size(params.params.header.runbook_url.split("\r")) == 1 && params.params.header.runbook_prefixes.exists(p, params.params.header.runbook_url.startsWith(p) && params.params.header.runbook_url.split("/").slice(0, 3).join("/") == p.split("/").slice(0, 3).join("/")) ? ", [runbook](" + md_text(params.params.header.runbook_url, 2048) + ")" : "")
+      ].map(header, [
+        has(params.params.cap) ? [] : params.params.items.map(i, {
+          "t": md_text(i.title, 1024),
+          "img": has(i.attachment) && i.attachment != "" ? "\n![" + md_text(i.title, 1024) + "](attachment:" + md_text(i.attachment, 256) + ")" : "",
+          "text": has(i.text) && i.text != "" ? md_prepared(i.text, 49152) : "",
+          "link": has(i.link) && i.link != "" ? "\n" + i.link : "",
+          "note": has(i.note) && i.note != "" ? "\nnote: " + md_text(i.note, 512) : "",
+          "err": has(i.error) ? "\nerror: " + md_text(i.error.class, 128) + "/" + md_text(i.error.code, 256) : "",
+          "content": has(i.text) && i.text != "" || has(i.attachment) && i.attachment != ""
+        })
+      ].map(parts, [
+        size(parts.filter(p, p.text != ""))
+      ].map(text_count, [
+        has(params.params.suppressed_before) && params.params.suppressed_before > 0 ? "\n" + string(params.params.suppressed_before) + " firings suppressed since previous slice" : ""
+      ].map(suppressed, [
+        has(params.params.cap) ? [
+          header,
+          "slices posted: " + string(params.params.cap.slices),
+          "suppressed total: " + string(params.params.cap.suppressed_total),
+          params.params.cap.link
+        ].filter(line, line != "").join("\n") :
+          header + "\n" + parts.map(p, p.t + p.img + p.link + p.note + p.err).join("\n") + suppressed
+      ].map(fixed, [
+        int(params.params.max_comment_bytes < 16384 ? params.params.max_comment_bytes : 16384) - size(bytes(params.params.marker)) - 1
+      ].map(limit,
+        size(bytes(header)) > limit ? {
+          "state": "done", "data": {}, "result": {"status": "failed", "error": {"class": "invalid", "code": "comment_limit"}}, "note": "header and marker exceed limit"
+        } : [
+          [[(limit - size(bytes(fixed)) - text_count) / (text_count == 0 ? 1 : text_count)].map(share, [
+            has(params.params.cap) ? fixed :
+              !(size(bytes(fixed)) > limit || text_count > 0 && share < size(bytes("…(truncated)")) && parts.exists(p, size(bytes(p.text)) > share)) ?
+                header + "\n" + parts.map(p,
+                  p.t + p.img +
+                  (p.text != "" ? "\n" + (size(bytes(p.text)) > share ? md_prepared(p.text, share - size(bytes("(truncated)"))) + "(truncated)" : p.text) : "") +
+                  p.link + p.note + p.err
+                ).join("\n") + suppressed :
+              [[2, 3, 4].map(level,
+                header + "\n" + parts.map(p,
+                  p.t + (level < 3 ? p.img : "") +
+                  (p.text != "" || p.note != "" || level >= 3 && p.img != "" || level >= 4 && p.content && p.link != "" ? "\n…(truncated)" : "") +
+                  (level < 4 || !p.content ? p.link : "") + p.err
+                ).join("\n") + suppressed
+              )].map(bodies, bodies.exists(b, size(bytes(b)) <= limit) ? bodies.filter(b, size(bytes(b)) <= limit)[0] : bodies[2])[0]
+          ].map(body,
+            size(bytes(body)) <= limit ? body :
+              limit - size(bytes(header)) - size(bytes("\n…(truncated)")) < 0 ? header :
+                [md_prepared(body.substring(size(header) + 1), limit - size(bytes(header)) - size(bytes("\n…(truncated)")) + size(bytes("…")))].map(cut,
+                  [cut.substring(0, size(cut) - 1)].map(prefix,
+                    [[prefix.split("\n")].map(ls, ls.slice(0, size(ls) - 1).join("\n"))[0]].map(kept,
+                      header + (kept == "" ? "" : "\n" + kept) + "\n…(truncated)"
+                    )[0])[0])[0]
+          )[0])[0]].map(t0, [
+            size(bytes(json_encode({"text": t0, "marker": params.params.marker}))) - 16384
+          ].map(json_over, [
+            size(bytes(md_prepared(t0, 65536))) - (16384 - 150)
+          ].map(md_over,
+            json_over <= 0 && md_over <= 0 ? t0 : [[
+              size(bytes(t0)) - (json_over * size(bytes(t0)) / (json_over + 16384) > md_over * size(bytes(t0)) / (md_over + 16384 - 150) ? json_over * size(bytes(t0)) / (json_over + 16384) : md_over * size(bytes(t0)) / (md_over + 16384 - 150)) - 2 * size(params.params.items) - 36,
+              size(bytes(t0)) - (json_over > md_over ? json_over : md_over) - 2 * size(params.params.items) - 36
+            ].map(limit, [(limit - size(bytes(fixed)) - text_count) / (text_count == 0 ? 1 : text_count)].map(share, [
+              has(params.params.cap) ? fixed :
+                !(size(bytes(fixed)) > limit || text_count > 0 && share < size(bytes("…(truncated)")) && parts.exists(p, size(bytes(p.text)) > share)) ?
+                  header + "\n" + parts.map(p,
+                    p.t + p.img +
+                    (p.text != "" ? "\n" + (size(bytes(p.text)) > share ? md_prepared(p.text, share - size(bytes("(truncated)"))) + "(truncated)" : p.text) : "") +
+                    p.link + p.note + p.err
+                  ).join("\n") + suppressed :
+                [[2, 3, 4].map(level,
+                  header + "\n" + parts.map(p,
+                    p.t + (level < 3 ? p.img : "") +
+                    (p.text != "" || p.note != "" || level >= 3 && p.img != "" || level >= 4 && p.content && p.link != "" ? "\n…(truncated)" : "") +
+                    (level < 4 || !p.content ? p.link : "") + p.err
+                  ).join("\n") + suppressed
+                )].map(bodies, bodies.exists(b, size(bytes(b)) <= limit) ? bodies.filter(b, size(bytes(b)) <= limit)[0] : bodies[2])[0]
+            ].map(body,
+              size(bytes(body)) <= limit ? body :
+                limit - size(bytes(header)) - size(bytes("\n…(truncated)")) < 0 ? header :
+                  [md_prepared(body.substring(size(header) + 1), limit - size(bytes(header)) - size(bytes("\n…(truncated)")) + size(bytes("…")))].map(cut,
+                    [cut.substring(0, size(cut) - 1)].map(prefix,
+                      [[prefix.split("\n")].map(ls, ls.slice(0, size(ls) - 1).join("\n"))[0]].map(kept,
+                        header + (kept == "" ? "" : "\n" + kept) + "\n…(truncated)"
+                      )[0])[0])[0]
+            )[0])[0])].map(cands, [cands.filter(c, size(bytes(json_encode({"text": c, "marker": params.params.marker}))) <= 16384 && size(bytes(md_prepared(c, 65536))) <= 16384 - 150)].map(fit, size(fit) > 0 ? fit[0] : cands[1])[0])[0]
+          )[0])[0])[0]
+        ].map(text, {
+          "state": "running", "data": {"key": "comment", "kind": "comment"},
+          "calls": [{"slot": "comment", "target": "ticket_comment_once", "timeout": not_after - event.at < duration("1s") ? duration("1s") : not_after - event.at, "args": {
+            "params": {"ticket": params.params.ticket, "text": text, "marker": params.params.marker}, "plan_key": params.plan_key, "window": params.window, "budget": {"max_renders": 0}
+          }}], "note": "comment module called once"
+        })[0])[0])[0])[0])[0])[0])[0])[0]
+    result: |-
+      result.status == "ok" ? {
+        "state": "done", "data": data, "result": {"status": "ok", "output": result.output}, "note": "comment module complete"
+      } : {
+        "state": "done", "data": data, "result": {"status": "ok", "output": {
+          "outcome": "failed", "items": [{"key": data.key, "kind": data.kind, "outcome": "failed", "error": {"class": result.error.class, "code": result.error.code}}], "cost": {"renders": 0, "calls": 1}
+        }}, "note": "comment module final failure; no retry"
+      }
+  done: {"terminal": true}

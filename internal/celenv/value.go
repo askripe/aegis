@@ -9,6 +9,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/google/cel-go/common/types"
 	"github.com/google/cel-go/common/types/ref"
@@ -33,6 +34,31 @@ func Bool(b bool) Value { return Value{v: types.Bool(b)} }
 
 // Bytes is a CEL bytes value (the output of store_get).
 func Bytes(b []byte) Value { return Value{v: types.Bytes(append([]byte(nil), b...))} }
+
+// FromNative converts the encoding/json representation of a value, time.Time,
+// or time.Duration to a CEL value. It is the inverse of Native for process
+// inputs; maps and slices are converted recursively by CEL's standard adapter.
+func FromNative(v any) (Value, error) {
+	switch x := v.(type) {
+	case json.Number:
+		n, err := numbers(x)
+		if err != nil {
+			return Value{}, err
+		}
+		v = n
+	case float32, float64:
+		f, err := strconv.ParseFloat(fmt.Sprint(x), 64)
+		if err != nil || math.IsInf(f, 0) || math.IsNaN(f) {
+			return Value{}, fmt.Errorf("non-finite number has no CEL value")
+		}
+		v = f
+	}
+	out := types.DefaultTypeAdapter.NativeToValue(v)
+	if types.IsError(out) {
+		return Value{}, fmt.Errorf("%s", out.(*types.Err).String())
+	}
+	return Value{v: out}, nil
+}
 
 // List is a CEL list of the values in order (the output of a for_each step).
 func List(vs []Value) Value {
@@ -86,10 +112,35 @@ func (v Value) AsInt() (int64, bool) {
 	return int64(i), ok
 }
 
-// AsBytes returns the bytes of a CEL bytes value.
-func (v Value) AsBytes() ([]byte, bool) {
-	b, ok := v.val().(types.Bytes)
-	return []byte(b), ok
+// AsTimestamp returns the Go time of a CEL timestamp.
+func (v Value) AsTimestamp() (time.Time, bool) {
+	t, ok := v.val().(types.Timestamp)
+	return t.Time, ok
+}
+
+// AsDuration returns the Go duration of a CEL duration.
+func (v Value) AsDuration() (time.Duration, bool) {
+	d, ok := v.val().(types.Duration)
+	return d.Duration, ok
+}
+
+// AsMap returns the string-keyed members of a CEL map.
+func (v Value) AsMap() (map[string]Value, bool) {
+	m, ok := v.val().(traits.Mapper)
+	if !ok {
+		return nil, false
+	}
+	out := map[string]Value{}
+	it := m.Iterator()
+	for it.HasNext() == types.True {
+		k := it.Next()
+		ks, ok := k.(types.String)
+		if !ok {
+			return nil, false
+		}
+		out[string(ks)] = Value{v: m.Get(k)}
+	}
+	return out, true
 }
 
 // AsList returns the elements of a CEL list.

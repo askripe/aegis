@@ -1,0 +1,277 @@
+# Example only (non-normative). Conforms to GRL-17 and GRL-27. File: <procedures.dir>/settings/enrichment.yaml.
+# Complete: 7 families, profiles for every family, the full 47-entry coverage ledger (GRL-21).
+# Values marked "to verify" are checked by the acceptance probes (probes.md, GRL-24) before a profile is enabled.
+#
+# Two substitution stages, never mixed (GRL-26, GRL-18, PRIM-24):
+#  1. Settings load: `${profile.<name>}` is replaced by a literal profile param (^[A-Za-z0-9_:-]{1,128}$, no nesting)
+#     in query.template, panel.dashboard, panel.title and link.dashboard only, BEFORE the uid check and BEFORE
+#     registration. Each profile therefore registers its own expanded template under `enrich.<profile>.<item id>`;
+#     the query effector never sees `${...}`.
+#  2. Run time: the query effector substitutes only the PRIM-24 placeholders `{{selector}}` (all command matchers as
+#     name="value" pairs, sorted, comma-joined), `{{value:<label>}}` (one escaped matcher value) and `{{num:<name>}}`
+#     (one numeric param). Any other `{{` or `}}` is invalid, so a selector is written `metric{ {{selector}} }`.
+# Label VALUES never appear in templates: `matchers` lists label names whose values come from the triggering event.
+# Datasources are referenced by alias only (`grafana.datasources.<alias>.uid`, IF-18); there is no `.type` key: the
+# template kind (metrics or logs) is derived from the item's query kind at registration (PRIM-24).
+# There is no global budget, storm guard or reconcile section.
+enabled: true
+links:
+  grafana_base: https://grafana.example        # must equal the scheme+host of grafana.base_url (IF-18)
+  runbook_prefixes: [https://yt.example/articles/]
+render: {mode: disabled, size: l}                      # pilot starts text/link-only (owner question: renderer); P-26: default l, only s/m/l
+defaults:
+  window: {before: 1h, after: 15m, after_cap: 15m, max: 24h}
+  repeat: {min_interval: 30m, max_slices: 5, on_closed: finish, first_firing_max_age: 1h}   # numbers: owner questions: repeat numbers, backfill
+  limits: {run_timeout: 4m, comment_timeout: 3m, max_renders: 6, max_renders_total: 30, max_items: 12, max_comment_bytes: 16384,
+           max_series: 10, max_log_lines: 50, max_alerts: 30}
+
+families:
+  order-latency:                       # F1 (12 runbooks)
+    required_vars: [client_id]         # var-client_id on Order Flow: to verify (acceptance probe)
+    vars: {namespace: prod, client_id: label:client_id}
+    items:
+      - {id: p-flow, panel: {dashboard: cbridge-v2-orders, title: "Mean order ${profile.kind} latency / 5m"}}
+      - {id: q-latency, query: {datasource: vm, kind: metrics_range, title: "mean latency, alert series",
+          template: 'cbridge:${profile.c}_order_${profile.kind}_duration_ms:mean5m{ {{selector}} }',
+          matchers: [kubernetes_cluster_name, client_id, pod]}}
+      - {id: q-up, query: {datasource: vm, kind: metrics_range, title: scrape status,
+          template: 'up{ {{selector}} }', matchers: [namespace, kubernetes_cluster_name, pod]}}
+      - {id: alerts, active_alerts: {}}
+      - {id: x-latency, explore: {from: q-latency}}
+      - {id: l-svc, link: {dashboard: "cbridge-v2-svc-${profile.svc}"}}
+      - {id: l-logs, link: {dashboard: cbridge-v2-logs}}
+      - {id: cmp, compare: {offset: 24h, items: [p-flow, q-latency]}}
+    repeat:
+      items:
+        - {id: p-flow, panel: {dashboard: cbridge-v2-orders, title: "Mean order ${profile.kind} latency / 5m"}, window: since_previous}
+        - {id: alerts, active_alerts: {}}
+
+  reject-rate:                         # F2 (6 runbooks; GW/WH disabled)
+    required_vars: []
+    vars: {namespace: prod}
+    items:
+      - {id: p-rej, panel: {dashboard: "${profile.dash}", title: "Request errors / sec by component and pod"}}
+      - {id: q-rej, query: {datasource: vm, kind: metrics_range, title: "error responses / s",
+          template: '${profile.metric}{ {{selector}} }', matchers: [kubernetes_cluster_name, client_id, pod]}}
+      - {id: alerts, active_alerts: {}}
+      - {id: x-rej, explore: {from: q-rej}}
+      - {id: l-logs, link: {dashboard: cbridge-v2-logs}}
+    repeat:
+      items:
+        - {id: p-rej, panel: {dashboard: "${profile.dash}", title: "Request errors / sec by component and pod"}, window: since_previous}
+        - {id: alerts, active_alerts: {}}
+
+  disconnects:                         # F3 (10 runbooks; WH-15..18 disabled)
+    required_vars: []
+    vars: {namespace: prod}
+    window: "lookback:1h"
+    items:
+      - {id: p-disc, panel: {dashboard: "${profile.dash}", title: "Client disconnects by connection identity"}, window: "lookback:1h"}
+      - {id: q-disc, window: "lookback:1h", query: {datasource: vm, kind: metrics_range, title: "disconnects / 1h",
+          template: 'increase(${profile.metric}{ {{selector}} }[1h])', matchers: [kubernetes_cluster_name, client_id]}}
+      - {id: alerts, active_alerts: {}}
+      - {id: l-logs, link: {dashboard: cbridge-v2-logs}}
+    repeat:
+      items:
+        - {id: p-disc, panel: {dashboard: "${profile.dash}", title: "Client disconnects by connection identity"}, window: since_previous}
+        - {id: alerts, active_alerts: {}}
+
+  quote-rate:                          # F4 (4 runbooks)
+    required_vars: []
+    vars: {namespace: prod}
+    items:
+      - {id: p-quotes, panel: {dashboard: "cbridge-v2-svc-${profile.svc}", title: "Incoming quotes / sec"}}
+      - {id: p-route, panel: {dashboard: cbridge-v2-pricing, title: "Quotes / sec by route"}}
+      - {id: q-quotes, query: {datasource: vm, kind: metrics_range, title: "incoming quotes / s",
+          template: 'cbridge:${profile.c}_incoming_quotes:rate1m{ {{selector}} }', matchers: [kubernetes_cluster_name, client_id, pod]}}
+      - {id: cmp-1h, compare: {offset: 1h, items: [q-quotes]}}
+      - {id: cmp-24h, compare: {offset: 24h, items: [p-quotes, q-quotes]}}
+    repeat:
+      items:
+        - {id: p-quotes, panel: {dashboard: "cbridge-v2-svc-${profile.svc}", title: "Incoming quotes / sec"}, window: since_previous}
+
+  redis-saving:                        # F5 (4 runbooks)
+    required_vars: []
+    vars: {namespace: prod}
+    items:
+      - {id: p-redis-lat, panel: {dashboard: cbridge-v2-dependencies, title: "Route-state Redis latency"}}
+      - {id: p-redis-ops, panel: {dashboard: cbridge-v2-dependencies, title: "Redis operational signals"}}
+      - {id: q-redis, query: {datasource: vm, kind: metrics_range, title: "Redis saving latency, alert series",
+          template: 'cbridge:${profile.c}_redis_saving_duration_ms:mean5m{ {{selector}} }',
+          matchers: [kubernetes_cluster_name, client_id, data_type, pod]}}
+      - {id: alerts, active_alerts: {}}
+    repeat:
+      items:
+        - {id: p-redis-lat, panel: {dashboard: cbridge-v2-dependencies, title: "Route-state Redis latency"}, window: since_previous}
+        - {id: alerts, active_alerts: {}}
+
+  cp-state:                            # F6 (5 runbooks): no CP dashboard, queries only
+    required_vars: []
+    vars: {}
+    items:
+      - {id: q-state, window: "lookback:1h", query: {datasource: vm, kind: metrics_range, title: "state timeline",
+          template: '${profile.metric}{ {{selector}} }', matchers: [kubernetes_cluster_name]}}
+      - {id: alerts, active_alerts: {}}
+    repeat:
+      items:
+        - {id: alerts, active_alerts: {}}
+
+  collector:                           # F7 (6 runbooks)
+    required_vars: []
+    vars: {namespace: prod}
+    items:
+      - {id: p-coll, panel: {dashboard: cbridge-v2-svc-collector, title: "Processing mean latency"}}
+      - {id: p-lag, panel: {dashboard: cbridge-v2-infra-kafka, title: "Consumer lag by group and topic"}}
+      - {id: q-coll, query: {datasource: vm, kind: metrics_range, title: "alert series",
+          template: '${profile.metric}{ {{selector}} }', matchers: [kubernetes_cluster_name, pod]}}
+      - {id: alerts, active_alerts: {}}
+    repeat:
+      items:
+        - {id: p-coll, panel: {dashboard: cbridge-v2-svc-collector, title: "Processing mean latency"}, window: since_previous}
+
+profiles:
+  # F1
+  - {name: cb-rt-order-exec-latency, extends: order-latency, match: [{alertnames: [cBridgeRouterOrderExecutionLatencyMajor, cBridgeRouterOrderExecutionLatencyCritical], labels: {team: cbridge}}],
+     scope: {clusters: [gk8seu52], namespaces: [prod], nonprod: queries_only}, params: {c: rt, svc: router, kind: execution}}
+  - {name: cb-rt-order-recv-latency, extends: order-latency, match: [{alertnames: [cBridgeRouterOrderReceivingLatencyMajor, cBridgeRouterOrderReceivingLatencyCritical], labels: {team: cbridge}}],
+     scope: {clusters: [gk8seu52], namespaces: [prod], nonprod: queries_only}, params: {c: rt, svc: router, kind: receiving}}
+  - {name: cb-gw-order-exec-latency, extends: order-latency, match: [{alertnames: [cBridgeGatewayOrderExecutionLatencyMajor, cBridgeGatewayOrderExecutionLatencyCritical], labels: {team: cbridge}}],
+     scope: {clusters: [gk8seu52], namespaces: [prod], nonprod: queries_only}, params: {c: gw, svc: gateway, kind: execution}}
+  - {name: cb-gw-order-recv-latency, extends: order-latency, match: [{alertnames: [cBridgeGatewayOrderReceivingLatencyMajor, cBridgeGatewayOrderReceivingLatencyCritical], labels: {team: cbridge}}],
+     scope: {clusters: [gk8seu52], namespaces: [prod], nonprod: queries_only}, params: {c: gw, svc: gateway, kind: receiving}}
+  - {name: cb-wh-order-exec-latency, extends: order-latency, match: [{alertnames: [cBridgeWarehouseOrderExecutionLatencyMajor, cBridgeWarehouseOrderExecutionLatencyCritical], labels: {team: cbridge}}],
+     scope: {clusters: [gk8seu52], namespaces: [prod], nonprod: queries_only}, params: {c: wh, svc: warehouse, kind: execution}}
+  - {name: cb-wh-order-recv-latency, extends: order-latency, match: [{alertnames: [cBridgeWarehouseOrderReceivingLatencyMajor, cBridgeWarehouseOrderReceivingLatencyCritical], labels: {team: cbridge}}],
+     scope: {clusters: [gk8seu52], namespaces: [prod], nonprod: queries_only}, params: {c: wh, svc: warehouse, kind: receiving}}
+  # F2
+  - {name: cb-rt-reject-rate, extends: reject-rate, match: [{alertnames: [cBridgeRouterOrderRejectRateMajor, cBridgeRouterOrderRejectRateCritical], labels: {team: cbridge}}],
+     scope: {clusters: [gk8seu52], namespaces: [prod], nonprod: queries_only},
+     params: {dash: cbridge-v2-orders, metric: 'cbridge:rt_order_error_info:rate1m'}}
+  # F3
+  - {name: cb-rt-client-disconnects, extends: disconnects, match: [{alertnames: [cBridgeRouterClientDisconnectionsMajor, cBridgeRouterClientDisconnectionsCritical], labels: {team: cbridge}}],
+     scope: {clusters: [gk8seu52], namespaces: [prod], nonprod: queries_only},
+     params: {dash: cbridge-v2-svc-router, metric: cbridge_rt_client_disconnection_total}}   # metric name: to verify (acceptance probe)
+  - {name: cb-pa-client-disconnects, extends: disconnects, match: [{alertnames: [cBridgePriceAggregatorClientDisconnectionsMajor, cBridgePriceAggregatorClientDisconnectionsCritical], labels: {team: cbridge}}],
+     scope: {clusters: [gk8seu52], namespaces: [prod], nonprod: queries_only},
+     params: {dash: cbridge-v2-svc-price-aggregator, metric: cbridge_pa_client_disconnection_total}}   # metric name: to verify (acceptance probe)
+  - name: cb-gw-lp-disconnects
+    extends: disconnects
+    match: [{alertnames: [cBridgeGatewayLpDisconnectionsMajor, cBridgeGatewayLpDisconnectionsCritical], labels: {team: cbridge}}]
+    scope: {clusters: [gk8seu52], namespaces: [prod], nonprod: queries_only}
+    required_vars: [lp_id]                       # var-lp_id on Pricing & Liquidity: to verify (acceptance probe)
+    vars: {namespace: prod, lp_id: label:lp_id}
+    items:
+      - {id: p-disc, panel: {dashboard: cbridge-v2-svc-gateway, title: "LP disconnects / 1h"}, window: "lookback:1h"}
+      - {id: p-session, panel: {dashboard: cbridge-v2-pricing, title: "LP session status"}, window: "lookback:1h"}
+      - {id: q-disc, window: "lookback:1h", query: {datasource: vm, kind: metrics_range, title: "LP disconnects / 1h",
+          template: 'increase(cbridge_gw_lp_disconnection_total{ {{selector}} }[1h])', matchers: [kubernetes_cluster_name, lp_id]}}
+      - {id: alerts, active_alerts: {}}
+      - {id: l-logs, link: {dashboard: cbridge-v2-logs}}
+    repeat:
+      items:
+        - {id: p-session, panel: {dashboard: cbridge-v2-pricing, title: "LP session status"}, window: since_previous}
+        - {id: alerts, active_alerts: {}}
+  # F4
+  - {name: cb-gw-quote-rate, extends: quote-rate, match: [{alertnames: [cBridgeGatewayIncomingQuotesRateMajor, cBridgeGatewayIncomingQuotesRateCritical], labels: {team: cbridge}}],
+     scope: {clusters: [gk8seu52], namespaces: [prod], nonprod: queries_only}, params: {c: gw, svc: gateway}}
+  - {name: cb-wh-quote-rate, extends: quote-rate, match: [{alertnames: [cBridgeWarehouseIncomingQuotesRateMajor, cBridgeWarehouseIncomingQuotesRateCritical], labels: {team: cbridge}}],
+     scope: {clusters: [gk8seu52], namespaces: [prod], nonprod: queries_only}, params: {c: wh, svc: warehouse}}
+  # F5
+  - {name: cb-gw-redis-saving, extends: redis-saving, match: [{alertnames: [cBridgeGatewayRedisSavingLatencyMajor, cBridgeGatewayRedisSavingLatencyCritical], labels: {team: cbridge}}],
+     scope: {clusters: [gk8seu52], namespaces: [prod], nonprod: queries_only}, params: {c: gw}}
+  - {name: cb-wh-redis-saving, extends: redis-saving, match: [{alertnames: [cBridgeWarehouseRedisSavingLatencyMajor, cBridgeWarehouseRedisSavingLatencyCritical], labels: {team: cbridge}}],
+     scope: {clusters: [gk8seu52], namespaces: [prod], nonprod: queries_only}, params: {c: wh}}
+  # F6: one query item per metric instead of a regex __name__ selector or a raw selector param
+  - name: cb-cp-server
+    extends: cp-state
+    match: [{alertnames: [CpServerConfigOffline, CpServerTradingOffline, CpServerPricingOffline]}]
+    scope: {clusters: [gk8seu52], namespaces: [prod], nonprod: skip}
+    items:
+      - {id: q-config, window: "lookback:1h", query: {datasource: vm, kind: metrics_range, title: "config connection",
+          template: 'cbridge_cp_server_config_connection{ {{selector}} }', matchers: [kubernetes_cluster_name]}}   # per-server label: to verify
+      - {id: q-session, window: "lookback:1h", query: {datasource: vm, kind: metrics_range, title: "server session",
+          template: 'cbridge_cp_server_session{ {{selector}} }', matchers: [kubernetes_cluster_name]}}
+      - {id: alerts, active_alerts: {}}
+  - {name: cb-cp-lp, extends: cp-state, match: [{alertnames: [CpLpTradingConnectionUnhealthy, CpLpPricingConnectionUnhealthy]}],
+     scope: {clusters: [gk8seu52], namespaces: [prod], nonprod: skip},
+     items: [{id: q-state, window: "lookback:1h", query: {datasource: vm, kind: metrics_range, title: "LP connection",
+              template: 'cbridge_cp_lp_connection{ {{selector}} }', matchers: [kubernetes_cluster_name, tenant_id, gateway_id, lp_id, type]}},
+             {id: alerts, active_alerts: {}}]}
+  # F7: one profile for processing and republishing alerts, with one query item per metric (no regex __name__)
+  - {name: cb-collector-latency, extends: collector,
+     match: [{alertnames: [cBridgeCollectorMessageProcessingLatencyMajor, cBridgeCollectorMessageProcessingLatencyCritical,
+                           cBridgeCollectorMessageRepublishingLatencyMajor, cBridgeCollectorMessageRepublishingLatencyCritical]}],
+     scope: {clusters: [gk8seu52], namespaces: [prod], nonprod: queries_only},
+     params: {metric: 'cbridge:cl_message_processing_duration_ms:mean5m', metric_repub: 'cbridge:cl_message_republishing_duration_ms:mean5m'},
+     items: [{id: p-coll, panel: {dashboard: cbridge-v2-svc-collector, title: "Processing mean latency"}},
+             {id: p-lag, panel: {dashboard: cbridge-v2-infra-kafka, title: "Consumer lag by group and topic"}},
+             {id: q-coll, query: {datasource: vm, kind: metrics_range, title: "processing latency",
+                template: '${profile.metric}{ {{selector}} }', matchers: [kubernetes_cluster_name, pod]}},
+             {id: q-coll-repub, query: {datasource: vm, kind: metrics_range, title: "republishing latency",
+                template: '${profile.metric_repub}{ {{selector}} }', matchers: [kubernetes_cluster_name, pod]}},
+             {id: alerts, active_alerts: {}}]}
+  - name: cb-collector-reading-delay
+    extends: collector
+    match: [{alertnames: [cBridgeCollectorMessageReadingDelayMajor, cBridgeCollectorMessageReadingDelayCritical]}]
+    scope: {clusters: [gk8seu52], namespaces: [prod], nonprod: queries_only}
+    params: {metric: cbridge_cl_message_reading_delay_ms}
+    items:
+      - {id: p-coll, panel: {dashboard: cbridge-v2-svc-collector, title: "Message reading delay"}}
+      - {id: p-lag, panel: {dashboard: cbridge-v2-infra-kafka, title: "Consumer lag by group and topic"}}
+      - {id: q-coll, query: {datasource: vm, kind: metrics_range, title: "alert series",
+          template: '${profile.metric}{ {{selector}} }', matchers: [kubernetes_cluster_name, pod]}}
+      - {id: alerts, active_alerts: {}}
+
+# Coverage ledger (GRL-21): all 47 ITI-A-448 runbooks, in ITI-A-448-children.txt order.
+# Key: runbook. catalog_id is the ITI-A-448 catalog alert id, NOT an OpenSpec or verification id.
+runbooks:
+  - {runbook: ITI-A-449, catalog_id: CB-RT-05, alertnames: [cBridgeRouterOrderExecutionLatencyMajor], profile: cb-rt-order-exec-latency}   # F1
+  - {runbook: ITI-A-450, catalog_id: CB-RT-06, alertnames: [cBridgeRouterOrderExecutionLatencyCritical], profile: cb-rt-order-exec-latency}   # F1
+  - {runbook: ITI-A-451, catalog_id: CB-RT-07, alertnames: [cBridgeRouterOrderReceivingLatencyMajor], profile: cb-rt-order-recv-latency}   # F1
+  - {runbook: ITI-A-452, catalog_id: CB-RT-08, alertnames: [cBridgeRouterOrderReceivingLatencyCritical], profile: cb-rt-order-recv-latency}   # F1
+  - {runbook: ITI-A-453, catalog_id: CB-RT-09, alertnames: [cBridgeRouterOrderRejectRateMajor], profile: cb-rt-reject-rate}   # F2
+  - {runbook: ITI-A-454, catalog_id: CB-RT-10, alertnames: [cBridgeRouterOrderRejectRateCritical], profile: cb-rt-reject-rate}   # F2
+  - {runbook: ITI-A-455, catalog_id: CB-RT-15, alertnames: [cBridgeRouterClientDisconnectionsMajor], profile: cb-rt-client-disconnects}   # F3
+  - {runbook: ITI-A-456, catalog_id: CB-RT-16, alertnames: [cBridgeRouterClientDisconnectionsCritical], profile: cb-rt-client-disconnects}   # F3
+  - {runbook: ITI-A-457, catalog_id: CB-PA-01, alertnames: [cBridgePriceAggregatorClientDisconnectionsMajor], profile: cb-pa-client-disconnects}   # F3
+  - {runbook: ITI-A-458, catalog_id: CB-PA-02, alertnames: [cBridgePriceAggregatorClientDisconnectionsCritical], profile: cb-pa-client-disconnects}   # F3
+  - {runbook: ITI-A-459, catalog_id: CB-GW-05, alertnames: [cBridgeGatewayOrderExecutionLatencyMajor], profile: cb-gw-order-exec-latency}   # F1
+  - {runbook: ITI-A-460, catalog_id: CB-GW-06, alertnames: [cBridgeGatewayOrderExecutionLatencyCritical], profile: cb-gw-order-exec-latency}   # F1
+  - {runbook: ITI-A-461, catalog_id: CB-GW-07, alertnames: [cBridgeGatewayOrderReceivingLatencyMajor], profile: cb-gw-order-recv-latency}   # F1
+  - {runbook: ITI-A-462, catalog_id: CB-GW-08, alertnames: [cBridgeGatewayOrderReceivingLatencyCritical], profile: cb-gw-order-recv-latency}   # F1
+  - {runbook: ITI-A-463, catalog_id: CB-GW-09, alertnames: [cBridgeGatewayOrderRejectRateMajor], disabled: metric_unverified}   # F2
+  - {runbook: ITI-A-464, catalog_id: CB-GW-10, alertnames: [cBridgeGatewayOrderRejectRateCritical], disabled: metric_unverified}   # F2
+  - {runbook: ITI-A-465, catalog_id: CB-GW-15, alertnames: [cBridgeGatewayLpDisconnectionsMajor], profile: cb-gw-lp-disconnects}   # F3
+  - {runbook: ITI-A-466, catalog_id: CB-GW-16, alertnames: [cBridgeGatewayLpDisconnectionsCritical], profile: cb-gw-lp-disconnects}   # F3
+  - {runbook: ITI-A-467, catalog_id: CB-CP-04, alertnames: [CpLpTradingConnectionUnhealthy], profile: cb-cp-lp}   # F6
+  - {runbook: ITI-A-468, catalog_id: CB-CP-05, alertnames: [CpLpPricingConnectionUnhealthy], profile: cb-cp-lp}   # F6
+  - {runbook: ITI-A-469, catalog_id: CB-WH-05, alertnames: [cBridgeWarehouseOrderExecutionLatencyMajor], profile: cb-wh-order-exec-latency}   # F1
+  - {runbook: ITI-A-470, catalog_id: CB-WH-06, alertnames: [cBridgeWarehouseOrderExecutionLatencyCritical], profile: cb-wh-order-exec-latency}   # F1
+  - {runbook: ITI-A-471, catalog_id: CB-WH-07, alertnames: [cBridgeWarehouseOrderReceivingLatencyMajor], profile: cb-wh-order-recv-latency}   # F1
+  - {runbook: ITI-A-472, catalog_id: CB-WH-08, alertnames: [cBridgeWarehouseOrderReceivingLatencyCritical], profile: cb-wh-order-recv-latency}   # F1
+  - {runbook: ITI-A-473, catalog_id: CB-WH-09, alertnames: [cBridgeWarehouseOrderRejectRateMajor], disabled: metric_unverified}   # F2
+  - {runbook: ITI-A-474, catalog_id: CB-WH-10, alertnames: [cBridgeWarehouseOrderRejectRateCritical], disabled: metric_unverified}   # F2
+  - {runbook: ITI-A-475, catalog_id: CB-WH-15, alertnames: [cBridgeWarehouseTraderDisconnectionsMajor], disabled: metric_unverified}   # F3
+  - {runbook: ITI-A-476, catalog_id: CB-WH-16, alertnames: [cBridgeWarehouseTraderDisconnectionsCritical], disabled: metric_unverified}   # F3
+  - {runbook: ITI-A-477, catalog_id: CB-WH-17, alertnames: [cBridgeWarehouseManagerDisconnectionsMajor], disabled: metric_unverified}   # F3
+  - {runbook: ITI-A-478, catalog_id: CB-WH-18, alertnames: [cBridgeWarehouseManagerDisconnectionsCritical], disabled: metric_unverified}   # F3
+  - {runbook: ITI-A-482, catalog_id: CB-COLLECTOR-01, alertnames: [cBridgeCollectorMessageProcessingLatencyMajor], profile: cb-collector-latency}   # F7
+  - {runbook: ITI-A-483, catalog_id: CB-COLLECTOR-02, alertnames: [cBridgeCollectorMessageProcessingLatencyCritical], profile: cb-collector-latency}   # F7
+  - {runbook: ITI-A-484, catalog_id: CB-COLLECTOR-03, alertnames: [cBridgeCollectorMessageRepublishingLatencyMajor], profile: cb-collector-latency}   # F7
+  - {runbook: ITI-A-485, catalog_id: CB-COLLECTOR-04, alertnames: [cBridgeCollectorMessageRepublishingLatencyCritical], profile: cb-collector-latency}   # F7
+  - {runbook: ITI-A-486, catalog_id: CB-COLLECTOR-07, alertnames: [cBridgeCollectorMessageReadingDelayMajor], profile: cb-collector-reading-delay}   # F7
+  - {runbook: ITI-A-487, catalog_id: CB-COLLECTOR-08, alertnames: [cBridgeCollectorMessageReadingDelayCritical], profile: cb-collector-reading-delay}   # F7
+  - {runbook: ITI-A-488, catalog_id: CB-CP-01, alertnames: [CpServerConfigOffline], profile: cb-cp-server}   # F6
+  - {runbook: ITI-A-489, catalog_id: CB-CP-02, alertnames: [CpServerTradingOffline], profile: cb-cp-server}   # F6
+  - {runbook: ITI-A-490, catalog_id: CB-CP-03, alertnames: [CpServerPricingOffline], profile: cb-cp-server}   # F6
+  - {runbook: ITI-A-491, catalog_id: CB-GW-13, alertnames: [cBridgeGatewayIncomingQuotesRateMajor], profile: cb-gw-quote-rate}   # F4
+  - {runbook: ITI-A-492, catalog_id: CB-GW-14, alertnames: [cBridgeGatewayIncomingQuotesRateCritical], profile: cb-gw-quote-rate}   # F4
+  - {runbook: ITI-A-493, catalog_id: CB-GW-17, alertnames: [cBridgeGatewayRedisSavingLatencyMajor], profile: cb-gw-redis-saving}   # F5
+  - {runbook: ITI-A-494, catalog_id: CB-GW-18, alertnames: [cBridgeGatewayRedisSavingLatencyCritical], profile: cb-gw-redis-saving}   # F5
+  - {runbook: ITI-A-495, catalog_id: CB-WH-13, alertnames: [cBridgeWarehouseIncomingQuotesRateMajor], profile: cb-wh-quote-rate}   # F4
+  - {runbook: ITI-A-496, catalog_id: CB-WH-14, alertnames: [cBridgeWarehouseIncomingQuotesRateCritical], profile: cb-wh-quote-rate}   # F4
+  - {runbook: ITI-A-497, catalog_id: CB-WH-19, alertnames: [cBridgeWarehouseRedisSavingLatencyMajor], profile: cb-wh-redis-saving}   # F5
+  - {runbook: ITI-A-498, catalog_id: CB-WH-20, alertnames: [cBridgeWarehouseRedisSavingLatencyCritical], profile: cb-wh-redis-saving}   # F5
+
+pilot:
+  profiles: [cb-rt-order-exec-latency]

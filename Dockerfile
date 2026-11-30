@@ -1,7 +1,9 @@
-# Multi-stage image for the current cmd/aegis binary. The build context is the
-# module root. Runtime configuration is mounted at /etc/aegis/aegis.yaml; the
-# listener address comes from its http.listen setting.
-# See openspec/specs/process-lifecycle/spec.md, IF-18.
+# Multi-stage image for the role-capable v2 cmd/aegis binary. The build context
+# is the module root. Runtime configuration is mounted at
+# /etc/aegis/aegis.yaml, and Deployments select roles with --roles. Procedure
+# and process definitions are loaded from the read-only /etc/aegis/procedures
+# tree at startup.
+# See openspec/changes/add-aegis-v2/specs/process-lifecycle/spec.md, IF-18.
 
 FROM golang:1.26.10-alpine AS build
 ENV GOTOOLCHAIN=local
@@ -16,7 +18,8 @@ FROM alpine:3.20
 RUN apk add --no-cache ca-certificates tzdata \
  && adduser -D -u 10001 aegis
 COPY --from=build /aegis /usr/local/bin/aegis
+COPY procedures/ /etc/aegis/procedures/
 USER 10001
 ENV TZ=UTC
-EXPOSE 8080
+EXPOSE 8080 8081
 ENTRYPOINT ["aegis"]

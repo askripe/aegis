@@ -119,7 +119,7 @@ func TestErrorPrefixOnCoreTexts(t *testing.T) {
 				want = "pre: " + c.text
 			}
 			e := newEnv(t, set)
-			e.rn = New(set, Deps{Records: e.records, Data: e.data, Bus: e.bus, Logger: newLogger(e.logs)})
+			e.rn = New(set, Deps{Records: e.records, Data: e.data, Bus: e.bus, Logger: newLogger(e.logs), Outbox: e.outbox})
 			e.data.err["get k"] = errors.New("store failed")
 			l := "[]"
 			if c.at == "list" {

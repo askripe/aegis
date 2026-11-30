@@ -82,6 +82,15 @@ steps:
         value: '{"link": input.data.link}'
         in_progress: '"in progress before the index write: " + cause'
         error: '"create ticket." + new_ticket + ": " + cause'
+      - do: emit
+        key: '"ticket_created." + new_ticket'
+        subject: aegis.ticket
+        msg_id: '"ticket-created:" + new_ticket'
+        data: '{"schema_version": 1, "ticket": new_ticket, "link": input.data.link, "episode": link.episode, "record": input.data.record, "alert": input.data.alert, "alertname": rec.alert.labels.alertname, "labels": rec.alert.labels, "starts_at": rec.alert.startsAt, "runbook_url": has(rec.alert.annotations) && has(rec.alert.annotations.runbook_url) && type(rec.alert.annotations.runbook_url) == string && size(bytes(rec.alert.annotations.runbook_url)) < 2049 ? rec.alert.annotations.runbook_url : ""}'
+        guard: {key: 'input.data.link', member: '"ticket"', equals: 'new_ticket'}
+        bound: {member: labels, value_max_bytes: 1024, total_max_bytes: 16384}
+        in_progress: '"in progress before the ticket-created outbox write: " + cause'
+        error: '"write the ticket-created outbox entry: " + cause'
       - do: store_put
         store: data
         mode: overwrite
@@ -116,6 +125,14 @@ steps:
             issue: 'ticket_id'
             text: '"Alertmanager: " + rec.alert.status + "  " + rec.alert.labels.alertname + "  since " + rec.alert.startsAt'
             in_progress: '"in progress before the comment: " + cause'
+          - do: emit
+            key: '"ticket_repeat." + ticket_id + "." + input.id'
+            subject: aegis.ticket.repeat
+            msg_id: '"ticket-repeat:" + ticket_id + ":" + input.id'
+            data: '{"schema_version": 1, "ticket": ticket_id, "link": input.data.link, "episode": link.episode, "record": input.data.record, "alert": input.data.alert, "alertname": rec.alert.labels.alertname, "labels": rec.alert.labels, "starts_at": rec.alert.startsAt, "runbook_url": has(rec.alert.annotations) && has(rec.alert.annotations.runbook_url) && type(rec.alert.annotations.runbook_url) == string && size(bytes(rec.alert.annotations.runbook_url)) < 2049 ? rec.alert.annotations.runbook_url : "", "status": rec.alert.status}'
+            bound: {member: labels, value_max_bytes: 1024, total_max_bytes: 16384}
+            in_progress: '"in progress before the ticket-repeat outbox write: " + cause'
+            error: '"write the ticket-repeat outbox entry: " + cause'
           - do: log
             message: comment added
             fields: '{"link": input.data.link, "episode": link.episode, "ticket": ticket_id}'

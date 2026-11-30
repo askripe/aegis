@@ -665,3 +665,4 @@
 | registry | Зафиксированы выбор retry при skew, порог размеров страницы, cursor и too_large. | Проверены ID, сценарии и новые ссылки. |
 | module-host | Уточнены timeout первого pull, отложенная активация типа и пять секунд post-drain. | Проверены ID, сценарии и новые ссылки. |
 | process-lifecycle | Описано ожидание post-drain и settlement перед закрытием NATS. | Проверены ID, сценарии и новые ссылки. |
+| procedure-runtime | Разделены legacy lookup и native adapter, который передаёт short name эффектору. | Проверены ID, сценарии и новые ссылки. |

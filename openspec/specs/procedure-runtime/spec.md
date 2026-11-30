@@ -183,11 +183,11 @@ Check lists SHALL stop at the first false condition. `if` SHALL run only its sel
 
 ### Requirement: PRC-15 — YouTrack steps
 
-`create_ticket` SHALL resolve and cache a successful project id before creating an issue; `comment` SHALL add text to an issue; `get_ticket` SHALL return `{"resolved":<bool>}`. Client failures SHALL retain the YouTrack client's error text.
+`create_ticket` SHALL cache the successful resolution supplied by its YouTrack adapter. The legacy direct adapter resolves a project ID. The native ordered host adapter caches the short name and passes it to `youtrack.create_issue`; the YouTrack effector resolves the actual ID. `comment` SHALL add text to an issue; `get_ticket` SHALL return `{"resolved":<bool>}`. The legacy runner preserves direct client errors. The native host adapter maps an unsuccessful command result to its reported effector error code, or `operation_failed` when it lacks a code.
 
-#### Scenario: Project resolution is cached
+#### Scenario: Direct adapter project resolution is cached
 
-- **WHEN** two successful creates use the same project short name
+- **WHEN** two successful creates through the direct adapter use the same project short name
 - **THEN** the runtime SHALL resolve it once and reuse the successful result for the second create
 
 ### Requirement: PRC-16 — External-call bounds and progress

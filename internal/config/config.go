@@ -25,10 +25,8 @@ const DefaultPath = "/etc/aegis/aegis.yaml"
 // See openspec/specs/process-lifecycle/spec.md, IF-18 and IF-20.
 const PasswordEnv = "NATS_PASSWORD"
 
-// TokenEnv names the environment variable holding the YouTrack token. The value
-// is never read from the configuration file, logged, or included in an error.
-// See openspec/specs/ticketing/spec.md, YT-18.
-// See openspec/specs/process-lifecycle/spec.md, IF-20.
+// TokenEnv names the legacy adapter credential environment variable. IF-20 governs secret-safe
+// logs; IF-18 gives the separate effector configuration boundary in v2.
 const TokenEnv = "YOUTRACK_TOKEN"
 
 // Config is the validated core configuration. NATSPassword and YouTrackToken
@@ -254,9 +252,8 @@ func validNATSURL(s string) bool {
 	return (u.Scheme == "nats" || u.Scheme == "tls") && u.Hostname() != ""
 }
 
-// validHTTPURL reports whether s uses http or https and has a host. HTTP remains
-// valid so isolated tests can use a loopback YouTrack double.
-// See openspec/specs/ticketing/spec.md, YT-18.
+// validHTTPURL checks an HTTP or HTTPS URL with a host. The loopback HTTP scheme supports
+// isolated tests; IF-18 describes the role URL contract.
 func validHTTPURL(s string) bool {
 	u, err := url.Parse(s)
 	if err != nil {

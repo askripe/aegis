@@ -65,10 +65,8 @@ func load(t *testing.T, content, password, token string) (Config, error) {
 	})
 }
 
-// TestLoad accepts the complete configuration contract and rejects malformed,
-// missing, duplicate, or secret-bearing values without exposing those values.
-// See openspec/specs/process-lifecycle/spec.md, IF-18 and IF-20.
-// See openspec/specs/ticketing/spec.md, YT-18.
+// TestLoad checks the legacy configuration loader's invalid input and secret-safe diagnostics.
+// IF-18 and IF-20 describe the maintained configuration and logging boundaries.
 func TestConfig(t *testing.T) {
 	t.Run("seven_keys_read", func(t *testing.T) {
 		c, err := load(t, yamlWith("", "", ""), testPassword, testToken)
@@ -130,8 +128,7 @@ func TestConfig(t *testing.T) {
 			wantKeyError(t, err, "nats.url", tc.value)
 		})
 	}
-	// youtrack.base_url requires an HTTP or HTTPS URL with a host.
-	// See openspec/specs/ticketing/spec.md, YT-18.
+	// The YouTrack base URL requires an HTTP or HTTPS scheme and a host (IF-18).
 	for _, tc := range []struct{ name, line, value string }{
 		{"youtrack_no_scheme", "  base_url: secret-yt-value-1:9090", "secret-yt-value-1"},
 		{"youtrack_wrong_scheme", "  base_url: ftp://secret-yt-value-2:9090", "secret-yt-value-2"},

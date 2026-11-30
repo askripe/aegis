@@ -6,7 +6,7 @@ Prepare Aegis v2.0 for a clean installation. Retain the imported implementation 
 
 Prepare a separate GitHub history with exactly two commits: an audited v1 snapshot for historical reference, followed by the audited v2 snapshot. Keep the detailed working history locally.
 
-**Status: Gate V2-2 accepted. Y-3-1447 is complete. The first unchecked step is Y-3-1448.**
+**Status: Phase 3 in progress. Y-3-1448 is complete. Y-3-1449 awaits the publication fixture and prototype decision.**
 
 The local [v1 production plan](production-update-plan.md) is the model for checkpoints, explicit gates, and evidence. Its deployment procedures and production permissions do not carry over to this plan.
 
@@ -126,7 +126,9 @@ Prepare the publication snapshots from the tagged v1 and the accepted v2 candida
 ### v1 historical snapshot
 
 - [x] **Y-3-1447 — Inventory disclosure risks.** Reviewed all 170 tracked files at `v1.0.0` and recorded private operations material, prototype dispositions, coupled fixtures, metadata and publication checks in [Appendix A](#appendix-a-v1-disclosure-inventory). No publication snapshot was assembled at this step.
-- [ ] **Y-3-1448 — Remove internal operations material from the public tree.** Exclude the production plans, detailed records and environment-bound deployment scripts. Keep the reusable verification harness and a neutral historical summary. Verify the exact file list, links and any remaining references.
+- [x] **Y-3-1448 — Remove internal operations material from the public tree.** Exported `v1.0.0` into an isolated Git index under `/Users/akulikov/aegis/verification/deployment/work/publication-v1.thQmjC`. Omitted the production plan, report and all 10 tracked files under `verification/deployment/`. Retained the Docker verification harness, replaced its reference to the private execution record, and added a neutral historical summary to `docs/README.md`.
+  - Staged draft tree `2f86650ff4c181a0b207efafa890a1c1bffc8df8` has 158 files. Compared paths, blob IDs and modes against the tag. Exactly 12 files were excluded and only those two Markdown files changed. Verified 307 local Markdown link paths and found no retained textual reference to the excluded operations paths. The draft repository has no refs or remotes. The audited root commit is still Y-3-1432.
+  - Y-3-1449 must decide the neutral project default in the active ticket procedure and which later prototypes belong in the public history. The draft still contains the pre-sanitization fixtures and prototypes identified in Appendix A.
 - [ ] **Y-3-1449 — Sanitize examples and test fixtures.** Replace internal values with neutral fixtures. Review prototypes individually for inclusion. Verify the diff stays within sanitization scope and rerun affected checks, then the full suite.
 - [ ] **Y-3-1432 — Seal public v1.** Add a historical README and verify licensing, ownership metadata, test results and the complete clean tree. Assemble the audited v1 root commit locally.
 
@@ -196,6 +198,7 @@ Use Git-tracked summaries for decisions and reproducible checks. Raw logs, rende
 | 2026-11-30 | Y-2-1431 | Corrected two test expectations found by the initial full run. The uncached full root rerun, celcheck, resilience tests, and both local renders passed. Recorded evidence and scope above. | Await explicit owner acceptance of Gate V2-2. Phase 3 has not started. |
 | 2026-11-30 | Gate V2-2 | Owner accepted the Phase 2 evidence and authorized the v1 audit under Y-3-1447. | Read the immutable v1.0.0 tree and classify disclosure findings. |
 | 2026-11-30 | Y-3-1447 | Audited all 170 files at the v1 tag and recorded dispositions in Appendix A. Confirmed that the v1 tag resolves to a single root commit. | Await the command for Y-3-1448. |
+| 2026-11-30 | Y-3-1448 | Staged the separate v1 draft tree with 12 production operations files omitted. Verified retained path links, two documentation edits and the exact file delta. The v1 tag, working branch history and donor repository were preserved during export. | Confirm the active project example and prototype dispositions before Y-3-1449. |
 
 ## Appendix A. v1 disclosure inventory
 

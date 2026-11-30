@@ -1,6 +1,6 @@
 # Aegis v2 — журнал аудита OpenSpec
 
-**Состояние.** Последний проверенный каталог `linking` (Y-1-1652). Следующий по плану — `ticketing` (Y-1-1653).
+**Состояние.** Последний проверенный каталог `ticketing` (Y-1-1653). Следующий по плану — `reverse-channel` (Y-1-1654).
 
 Срез для проверки — `243087a94bb497676a4d15c6a3b1da48c2d26ab0`. Справочная реализация и предыдущие тестовые срезы зафиксированы в [плане префаз](v2-prephase-plan.ru.md). Перечни ID ниже сняты из Git на базовом срезе. Ссылки на файлы ведут к текущей рабочей копии.
 
@@ -155,7 +155,7 @@
 
 ## Y-1-1653 — ticketing
 
-**Состояние.** Ожидает проверки.
+**Состояние.** Сверены 46 активных ID. Пробелы и границы доказательств указаны в таблице.
 
 **Область проверки из плана.** `procedures/processes/ticket.yaml`. Создание и повтор, описание по `YT-20`, marker, attach/index, таймеры, агрегация, snooze, relink, события для enrichment.
 
@@ -163,8 +163,20 @@
 
 **Справочные ID.** `YT-8`.
 
+**Штатный путь и границы.** Native root ticket получает aegis.link, module signals, timers и результаты. Использует shipped ticket.yaml/settings; attach и публикации created/closed владеет link. Доказательства — 932026b и целевой пакет ticket на 9621d9f.
+
 | Условие или сценарий | Фактическое поведение | Код или YAML | Тест, срез и граница доказательства | ID и правило OpenSpec | Статус | Последствие и каталог-владелец |
 |---|---|---|---|---|---|---|
+| Нативный ticket стартует на aegis.link с opened true/false | Ключ H:E и location tkr.H.E. Событие без ticket запускает создание, с ticket — open/poll; модули не перечитывают исходный alert/link для create. | [procedures/processes/ticket.yaml](procedures/processes/ticket.yaml) | TestYT_1, TestYT_2, TestYT_3, TestTKM_1_TicketProcessType и TestTKM_16_StartByAnyLink. | `YT-1`, `YT-2`, `YT-3`, `TKM-1`, `TKM-16` | Совпадает | Пришедший первым repeat может создать недостающий ticket root. |
+| Начальный create при пустом ticket | Short project, summary с episode, описание из полей события, marker по H:E. Пустая строка externalURL сохраняется, отсутствующая отклоняет создание; YT-8 справочный. | [procedures/processes/ticket.yaml](procedures/processes/ticket.yaml) · [procedures/settings/ticket.yaml](procedures/settings/ticket.yaml) | TestTKM_2_CreateWithMarker и TestYT_16_ProjectResolutionCache. Пакет ticket прошёл на 9621d9f. | `YT-7`, `YT-20`, `YT-10`, `YT-16`, `TKM-2` | Совпадает | Текст и принадлежность project cache подтверждены. |
+| Нет runbook_url, слишком длинный runbook либо не помещается обязательная часть snapshot | Create требует строковый runbook_url, хотя сама строка описания его не использует. Link обычно подставляет пустую строку. Limit snapshot 16 КиБ, runbook свыше 2 КиБ обнуляется, непомещающаяся основа даёт oversized_snapshot. | [procedures/processes/ticket.yaml](procedures/processes/ticket.yaml) · [procedures/processes/link.yaml](procedures/processes/link.yaml) | TestTKM_14_NoSecretsOrBodiesInRecords и TestTKM_14_RepeatPayloadsAreBounded; обязательность поля в create прочитана в CEL. | `YT-10`, `TKM-14` | Описано неполно | Не описаны все условия валидации/decline на входе ticket. Владелец ticketing. |
+| Create ответил ok или attach конкурирует | Ticket посылает attach; link фиксирует запись, index add_link и публикует TEV-1 как pending. Индекс сохраняет link и links. other_ticket переведёт root на индексированный ticket, stale/closed заканчивает его. | [procedures/processes/ticket.yaml](procedures/processes/ticket.yaml) · [procedures/processes/link.yaml](procedures/processes/link.yaml) | TestYT_4, TestYT_5_TicketIndex, TestYT_6_TicketCreationCommitOrder, TestTEV_1/2 и TestTKM_4_AttachHandshake. | `YT-4`, `YT-5`, `YT-6`, `TKM-4`, `TEV-1`, `TEV-2` | Совпадает | После потери PubAck продолжает pending, а не выполняет прямой запрос YouTrack от ticket. |
+| Ошибки create, истёкший slot, ручной retry, повтор события | Создание имеет creating/attaching/open/failed/closed, bounded rearm с той же identity, а результат записи разрешает эффектор. Ручной retry ограничен текущим ещё открытым link и источником; progress у runtime. | [procedures/processes/ticket.yaml](procedures/processes/ticket.yaml) · [internal/effectrt/engine.go](internal/effectrt/engine.go) | TestYT_11/12/13/14; TestTKM_3_CreateOutcomeOwnedByEffector и TestTKM_15_RetryCreateOnRequest. | `YT-11`, `YT-12`, `YT-13`, `YT-14`, `TKM-3`, `TKM-15` | Совпадает | Поиск после неопределённой записи — обязанность эффектора. |
+| Repeat до attach, concurrent repeats, очередной или periodic poll | Latest pending удерживается и coalesces, активен один poll; result определяет синтетическое закрытие или дальнейшую обработку. Periodic timer активен в open и не зависит от snooze, обрабатывает settings predicate. | [procedures/processes/ticket.yaml](procedures/processes/ticket.yaml) · [procedures/settings/ticket.yaml](procedures/settings/ticket.yaml) | TestRV_16/17/19/20/21, TestTKM_5/6/19 и TestF1060EveryEntryIntoOpenArmsStatePoll. | `RV-16`, `RV-17`, `RV-19`, `RV-20`, `RV-21`, `TKM-5`, `TKM-6`, `TKM-19` | Совпадает | Отдельная граница диапазона resolved recorded в ingress ING-10. |
+| Unresolved repeat, waiting или snooze | Repeat создаёт keyed aggregate item из точного текста. TEV-5 идёт на ok результата либо как snoozed без комментария. Waiting не закрывает slot. Snooze привязан к ticket и H:E. | [procedures/processes/ticket.yaml](procedures/processes/ticket.yaml) · [procedures/processes/command.yaml](procedures/processes/command.yaml) | TestRV_18, TestTKM_7/8/9/11 и TestTEV_5_TicketRepeatEvent. | `YT-9`, `RV-18`, `TKM-7`, `TKM-8`, `TKM-9`, `TKM-11`, `TEV-5` | Совпадает | Нативный повтор может соответствовать одному item общей публикации комментария. |
+| Закрытие, смена ticket или отключённый enrichment | Link публикует closed по commit; ticket сохраняет завершение outstanding comment items, отменяет poll/неприменимые slots. Relink очищает старую работу и обновляет ticket. Участники не ждут потребителей events. | [procedures/processes/link.yaml](procedures/processes/link.yaml) · [procedures/processes/ticket.yaml](procedures/processes/ticket.yaml) | TestTEV_3/4/6, TestTKM_10_Termination и TestTKM_18_RelinkedTicket; base workflow проходил с enrich выключенным. | `TEV-3`, `TEV-4`, `TEV-6`, `TKM-10`, `TKM-18` | Совпадает | TEV-1 не возникает от repeat или закрытия. |
+| Загрузка settings и запись результатов | Раздельная схема валидирует настройки poll/create. Runtime логирует outcome; компактный snapshot исключает body/description и ограничивает labels. | [procedures/processes/ticket.yaml](procedures/processes/ticket.yaml) · [procedures/settings/ticket.yaml](procedures/settings/ticket.yaml) · [procedures/settings/ticket.schema.json](procedures/settings/ticket.schema.json) | TestTKM_12_Settings, TestSettingsDurationBounds, TestTKM_13_TicketOutcomeRecords и TestTKM_14_NoSecretsOrBodiesInRecords. | `TKM-12`, `TKM-13`, `TKM-14` | Совпадает | Предел snapshot и отдельные условия decline указаны выше. |
+| Сопоставление replay с v1 | Нативная реализация имеет агрегацию, периодический poll и новые outcomes. Сравнение исторического корпуса принадлежит миграции. | [procedures/processes/ticket.yaml](procedures/processes/ticket.yaml) · [docs/v2/clean-install.md](docs/v2/clean-install.md) | TestTKM_17_ExpectedDifferencesFromV1 закрепляет перечень ожидаемых различий; повтор выкладки/replay не проводился. | `TKM-17` | Условный режим или legacy | На чистом запуске equivalence не gate. |
 
 ## Y-1-1654 — reverse-channel
 

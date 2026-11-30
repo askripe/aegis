@@ -332,11 +332,10 @@ runtime move the links back, LNM-17, Q-2955) it SHALL reply `relink failed`; rep
 
 ### Requirement: CMD-18 — Closure trigger from commands
 
-`close` and `relink` are closure conditions (Q-2896). After its group operation has committed (EFR-28: the link steps
-are done and the YouTrack writes, the operation's last step, have ended `ok`, Q-2955, Q-2956), `command` SHALL publish
+`close` and `relink` are closure conditions. After its group operation has committed (`EFR-28`) and its final transition event carries `changed_at` from the successful YouTrack write, `command` SHALL publish
 a synthetic resolution on `aegis.in.youtrack.state` (ING-10) with `principal: "aegis"`, `source: "command"`, `by`, the
 ticket, the written state and `changed_at` the YouTrack resolution time read with the write's final event (YTE-4,
-YTE-10), message id `cmdclose:<root key>`, through the pending path. `closure` SHALL treat `command` as a
+YTE-10), message id `cmdclose:<root key>`, through the pending path. If the final event lacks `changed_at`, the command SHALL continue its normal reply path and SHALL NOT publish a synthetic resolution. `closure` SHALL treat `command` as a
 closure source like `workflow`, `poll` and `reconcile` (CLM-6, RV-15 as changed by this edition); `command` itself
 SHALL NOT signal `closure`, and it reaches `link` only through the steps of its group operations (EFR-28, LNM-9). A
 duplicate arrival of the workflow hook for the same resolution SHALL be absorbed by closure dedup; the resolution's own

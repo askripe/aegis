@@ -45,12 +45,8 @@ type Result struct {
 // the command deadline (D-211).
 const NotCheckedDeadline = "not checked: deadline"
 
-// callBound gives every Grafana request of the check the effector's call
-// bound (PRIM-13, primitive.CallBudget) of the operation the request mirrors
-// (owner answer E-71 to F-1153, option a): a dashboard read is
-// grafana.dashboard (10 s), a panel render grafana.render_panel (25 s), a
-// Prometheus Explore query metrics.query (10 s) and a Loki Explore query
-// logs.query_range (15 s). It is a variable only so tests can scale it.
+// callBound uses the PRIM-13 budget of the upstream operation mirrored by each read-only
+// variables check request.
 var callBound = primitive.CallBudget
 
 func dashboardBound() time.Duration { return callBound("grafana", "dashboard", false) }

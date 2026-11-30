@@ -48,10 +48,8 @@ func d211Results(results []Result) map[string]Result {
 	return got
 }
 
-// Owner answer E-71 to blocker F-1057, option (a) of D-211, P-144: every
-// Grafana request of the live check has its own bound, and entries reached
-// after the command deadline are reported «not checked», not as Grafana
-// failures.
+// The variables check keeps the PRIM-13 request budget separate from its overall CLI deadline. No
+// active OpenSpec ID defines the not-checked result.
 func TestD211VariablesCheckDeadline(t *testing.T) {
 	t.Run("a request past its own bound fails alone", func(t *testing.T) {
 		saved := callBound

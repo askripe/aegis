@@ -45,8 +45,8 @@ func Validate(module string, values map[string]any, opts Options) error {
 			}
 		case map[string]any:
 			if uid := nonEmpty(target["uid"]); uid != "" {
-				// An additional datasource (owner answer E-41): never a
-				// configured alias.
+				// An additional datasource alias is declared by imports and passed through EFC-15
+				// registration. Configured aliases are validated on their own path.
 				if !primitive.ValidUID(uid) {
 					return fail("datasources.%s: invalid uid %q", alias, uid)
 				}

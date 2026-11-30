@@ -69,10 +69,8 @@ func d234Grafana(t *testing.T, lokiDelay, promDelay time.Duration) *httptest.Ser
 	return server
 }
 
-// F-1153 / F-1154, owner answer E-71 (option a): every Grafana request of
-// aegis variables check takes the effector's call bound (primitive.CallBudget)
-// of the operation it mirrors; a Loki Explore query is bounded like
-// logs.query_range (15 s), not like a dashboard read (10 s).
+// The variables check mirrors PRIM-13 call budgets. A Loki Explore query takes the
+// logs.query_range budget rather than the dashboard budget.
 func TestD234VariablesCheckBoundsFromCallBudget(t *testing.T) {
 	t.Run("each request asks CallBudget for the operation it mirrors", func(t *testing.T) {
 		var mu sync.Mutex

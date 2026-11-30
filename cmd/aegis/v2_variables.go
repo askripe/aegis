@@ -12,13 +12,9 @@ import (
 	"github.com/askripe/aegis/internal/variables"
 )
 
-// runV2VariablesCheck is aegis variables check <procedures dir> (owner answer
-// E-40): it loads the variables modules with the load-time validation and
-// asks Grafana, read-only, about every dashboard, panel render and Explore
-// query of them, printing one JSON result per entry. Any failed entry makes
-// the command fail after the report, so an editor sees what Grafana answered;
-// entries not reached before the subcommand deadline are reported "not
-// checked" and counted apart from the failures (D-211).
+// runV2VariablesCheck validates imported variables and probes their Grafana entries. GRL-24
+// covers acceptance probes and PRIM-13 covers the mirrored call bounds. No active OpenSpec ID
+// defines this CLI's per-entry output or exit status.
 func runV2VariablesCheck(ctx context.Context, cfg config.V2Config, dir string, output io.Writer) error {
 	effector := cfg.EffectorFor("grafana")
 	if effector == nil || effector.Grafana == nil {

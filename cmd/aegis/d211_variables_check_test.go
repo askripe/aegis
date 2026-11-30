@@ -41,9 +41,8 @@ values:
         buffer: {panel_id: 76, title: "Percentage of buffer used"}
 `
 
-// Owner answer E-71 to blocker F-1057, option (a) of D-211, P-144: aegis
-// variables check counts failed and not-checked entries apart and fails naming
-// both numbers.
+// The variables check reports failed and not-checked as separate outcomes. No active OpenSpec ID
+// defines the CLI result counts.
 func TestD211VariablesCheckCountsNotChecked(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()

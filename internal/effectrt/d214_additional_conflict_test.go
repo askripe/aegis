@@ -9,9 +9,8 @@ func additionalModule(name, uid string) string {
 	return "kind: variables\nname: " + name + "\nvalues:\n  datasources:\n    prom2: {type: prometheus, uid: " + uid + "}\n"
 }
 
-// Owner answer E-71 to blocker F-1063, option (a) of D-214, P-148: two
-// variables modules that give one additional datasource alias different uids
-// make the load fail, naming the alias and both modules; equal uids load.
+// This test checks load-time validation of conflicting additional datasource aliases at the
+// EFR-22 and EFC-15 boundaries. No active OpenSpec ID defines the exact variables diagnostic.
 func TestD214AdditionalDatasourceConflict(t *testing.T) {
 	t.Run("different uids fail the load naming both modules", func(t *testing.T) {
 		for range 5 {

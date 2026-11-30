@@ -1,7 +1,5 @@
-# Example variables module (owner answer E-35/E-36 for F-293 and F-295, direction P-47).
-# Shipped modules live in procedures/variables/; this one documents the full shape:
-# datasources and gates by alias, Explore queries in PRIM-24 form, and a dashboard
-# kept by uid, title and path with its variables and panels. Hosts are placeholders.
+# Example variables module for imported Grafana values. Query templates use PRIM-24. Shipped
+# modules are under procedures/variables and installation values are placeholders here.
 kind: variables
 name: cbridge_prod
 values:

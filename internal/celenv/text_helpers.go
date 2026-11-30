@@ -146,10 +146,8 @@ func URLQuery(s string) string {
 	return out.String()
 }
 
-// TSValid reports whether timestamp(s) of the process environment accepts s:
-// it applies the same string-to-timestamp conversion (RFC 3339 within the
-// CEL timestamp range), so a true result guarantees that the conversion
-// does not fail (owner answer E-53 to F-1007, P-88).
+// TSValid reports whether the process environment accepts its argument as a timestamp (PRC-23,
+// PRC-24). It uses the same conversion and range checks as timestamp.
 func TSValid(s string) bool {
 	return !types.IsError(types.String(s).ConvertToType(types.TimestampType))
 }

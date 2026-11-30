@@ -221,11 +221,8 @@ func TestPRC23TwoVariableComprehensions(t *testing.T) {
 		}
 	})
 
-	// The owner's answer E-50 to F-1015 (amendment P-71): PRC-23 lists every
-	// macro and function the option opens — the one- and two-variable forms
-	// of all and exists, the two-variable existsOne, transformList,
-	// transformMap, transformMapEntry and the list function flatten — and the
-	// rest of ext.Lists stays outside the surface.
+	// This case checks the closed macro surface of PRC-23. The listed comprehensions and list
+	// operations are tested explicitly, and unrelated extension functions are refused.
 	t.Run("the full P-71 list loads and evaluates", func(t *testing.T) {
 		for src, want := range map[string]bool{
 			`{"a": 1, "b": 2}.existsOne(k, v, v == 1)`:          true,

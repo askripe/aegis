@@ -126,9 +126,8 @@ func NewTransition() (*TransitionEnv, error) {
 	return &TransitionEnv{base: e, predicates: predicates}, nil
 }
 
-// RootImports is the root of the variables modules a process type imports
-// (owner answer E-35/E-36, P-47): imports.<module>.<name>. Only a type that
-// declares import sees it.
+// RootImports is the imports module namespace of the process CEL environment (PRC-23). Only a
+// process that declares the import receives it.
 const RootImports = "imports"
 
 // CompileImports compiles one process transition. When callable is true,
@@ -146,9 +145,8 @@ func (e *TransitionEnv) CompileImports(src string, callable, imports bool) (*Pro
 	return e.compileRoots(src, names)
 }
 
-// RegistrationVariables are the roots of an EFC-15 registration entries
-// expression: the type's validated settings and, for a type that declares
-// import, the imports root (owner answer E-50 to F-1009, amendment P-69).
+// RegistrationVariables exposes settings and declared imported values to the CEL entries
+// expression (EFC-15, PRC-23).
 var RegistrationVariables = []string{"settings"}
 
 // CompileRegistration compiles the entries expression of one EFC-15

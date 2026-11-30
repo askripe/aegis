@@ -2,10 +2,8 @@ package celenv
 
 import "testing"
 
-// TestF1007TSValidMatchesTimestamp checks the PRC-24 helper ts_valid of the
-// owner answer E-53 to F-1007 (P-88): it is true exactly when timestamp() of
-// the process environment accepts the string, so a validation term built on
-// it guarantees that a later timestamp() of the same value does not fail.
+// TestF1007TSValidMatchesTimestamp checks PRC-24: ts_valid accepts exactly the strings the PRC-23
+// timestamp conversion accepts.
 func TestF1007TSValidMatchesTimestamp(t *testing.T) {
 	for _, tc := range []struct {
 		in   string

@@ -69,11 +69,8 @@ func LoadVariables(proceduresDir string) (map[string]map[string]any, error) {
 	return modules, nil
 }
 
-// checkAdditionalDatasources fails the load when two variables modules give one
-// additional datasource alias (datasources.<alias> as a map with a uid, owner
-// answer E-41) different uids, naming the alias and both modules; equal uids
-// stay allowed (owner answer E-71 to blocker F-1063, option (a) of D-214,
-// P-148).
+// checkAdditionalDatasources detects UID conflicts across imported modules before an EFC-15
+// registration is produced. No active OpenSpec ID defines the exact variables diagnostic.
 func checkAdditionalDatasources(modules map[string]map[string]any) error {
 	names := make([]string, 0, len(modules))
 	for name := range modules {
@@ -202,9 +199,8 @@ var variablesValidator struct {
 	fn func(module string, values map[string]any) error
 }
 
-// RegisterVariablesValidator installs the domain check of variables modules
-// (owner answer E-40: a module is validated for validity at load); nil
-// removes it. LoadVariables runs it on every module.
+// RegisterVariablesValidator installs the variables module validator invoked during load. No
+// active OpenSpec ID defines this validator registration API.
 func RegisterVariablesValidator(fn func(module string, values map[string]any) error) {
 	variablesValidator.Lock()
 	defer variablesValidator.Unlock()

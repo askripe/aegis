@@ -140,8 +140,8 @@ func TestVariablesModuleAndImport(t *testing.T) {
 	})
 }
 
-// TestE40RegisteredVariablesValidatorRejectsLoad pins that LoadVariables runs
-// the registered domain validator (owner answer E-40) and names the file.
+// TestE40RegisteredVariablesValidatorRejectsLoad verifies that module validation runs at load and
+// identifies the file. No active OpenSpec ID defines the variables diagnostic.
 func TestE40RegisteredVariablesValidatorRejectsLoad(t *testing.T) {
 	RegisterVariablesValidator(func(module string, values map[string]any) error {
 		if _, ok := values["datasources"]; !ok {

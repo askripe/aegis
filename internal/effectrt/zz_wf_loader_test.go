@@ -17,11 +17,8 @@ func useProcessYAML(use string) string {
 		"targets: [grafana.render_panel]", "use: "+use+"\ntargets: [grafana.render_panel]", 1)
 }
 
-// TestPRC3ProcessUseRejected covers PRC-3 as amended by the owner's answer
-// E-34 (F-312 option (d), amendment P-41): a process definition SHALL NOT
-// declare use, in any form, and fails to load naming the member, on both the
-// loader the binary runs and the single-document parser; the shipped
-// process definitions declare no use and load; procedures keep use.
+// TestPRC3ProcessUseRejected checks PRC-3 and PRC-23. Both process loaders reject the ordered use
+// member in a process definition.
 func TestPRC3ProcessUseRejected(t *testing.T) {
 	for name, use := range map[string]string{
 		"list of one module": "[helpers]",

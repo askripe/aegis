@@ -215,8 +215,8 @@ transitions:
 		{`aegis_store_max_bytes{store="stream"}`, positive, ">0"},
 		{`aegis_store_max_bytes{store="aegis_proc"}`, positive, ">0"},
 		{`aegis_store_max_bytes{store="aegis_rate"}`, positive, ">0"},
-		// D-24: the final event of each path end with the carried source, and
-		// the waiting slots scanned from aegis_proc
+		// OBS-9 final metrics carry the hook source. OBS-12 tracks waiting slots read from the process
+		// store.
 		{`aegis_hook_final_seconds_count{source="alertmanager",unit="writer"}`, equal(1), "1 (the writer finished on the effector result)"},
 		{`aegis_hook_final_seconds_count{source="alertmanager",unit="youtrack.create_issue"}`, equal(1), "1 (the effector published its one final result)"},
 		{`aegis_waiting_slots{type="writer"}`, equal(0), "0"},

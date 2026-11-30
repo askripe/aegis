@@ -967,8 +967,7 @@ func (p *Processor) rejectMalformed(ctx context.Context, delivery Delivery, raw 
 		return p.nak(ctx, delivery, p.manifest.Limits.Backoff)
 	}
 	p.log.ErrorContext(ctx, "command rejected", "target", p.target, "op", p.op, "seq", delivery.Seq())
-	// E-24 code finding: the dead letter of an undecodable command is an error
-	// outcome of OBS-6, so the span status is ERROR with outcome dead_letter.
+	// An undecodable command produces an OBS-6 dead-letter error outcome.
 	settleSpan(ctx, "dead_letter", nil, true)
 	return delivery.Term(ctx)
 }

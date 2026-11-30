@@ -27,9 +27,8 @@ func TestOBS14StormVisibilityFromMetrics(t *testing.T) {
 			{"above threshold fires at once", 301, true},
 		} {
 			t.Run(tc.name, func(t *testing.T) {
-				// E-24 / P-24: "over 5 minutes" is the rate window of the
-				// p99, not an additional hold-down; the shipped alerts carry
-				// no `for`, so the comparison alone decides.
+				// OBS-14 uses a five-minute p99 rate window in the shipped rule, without a separate hold-down
+				// interval.
 				if got := tc.value > threshold; got != tc.fire {
 					t.Fatalf("strict comparison %g > %g = %v, want %v", tc.value, threshold, got, tc.fire)
 				}

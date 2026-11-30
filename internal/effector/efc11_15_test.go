@@ -218,8 +218,8 @@ func TestEFC_13_ArgumentValidation(t *testing.T) {
 		if ack != 0 || term != 1 || !strings.Contains(logs.String(), `"msg":"command rejected"`) {
 			t.Fatalf("ack=%d term=%d logs=%s", ack, term, logs.String())
 		}
-		// E-24 code finding: the dead letter of an undecodable command ends
-		// its OBS-6 span with outcome dead_letter and status ERROR.
+		// The OBS-6 dead-letter span ends with outcome dead_letter and status ERROR when the command
+		// cannot be decoded.
 		spans := flushedSpans(t, traceRuntime, exporter)
 		if len(spans) != 1 {
 			t.Fatalf("exported spans = %d, want one effector.execute", len(spans))

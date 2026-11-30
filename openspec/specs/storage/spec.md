@@ -88,7 +88,7 @@ Startup of each role SHALL ensure the stream and buckets it uses: ingress the st
 | data bucket `nats.kv_bucket` | none (bucket); per-key TTL `nats.member_ttl` (120 d) on `member.` and `memberc.` keys only (`STR-8`); the bucket's stream SHALL allow per-message TTL (`STR-8`, set by the platform values in `MIG-3` step 4) | 1 | 4 GiB | `link.<hash>` (record location of the link type, `LNM-1`, `STR-7`), `member.<hash>.<episode>.<record-key>.<alert-index>` (`LNK-8`, `LNM-5`, TTL `STR-8`), `memberc.<hash>.<episode>` (compacted membership, `STR-9`), `ticket.<issue>` (ticket index `{link, links}`, `LNM-7`, `LNM-14`), `tkr.<hash>.<episode>` (record location of the ticket type, `TKM-1`, `STR-7`) | hosts (record locations `STR-7`, side writes); v1 (`link.`, `member.`, `ticket.`) until `MIG-7` |
 | records bucket `nats.records_bucket` | 7 d | 1 | 1 GiB | record keys of `STR-*` v1 | hosts (`ingest` stage) |
 | `aegis_proc` | 7 d | 1 | 2 GiB | `proc.<type>.<pid>` process records of types without a record location, including aggregators (`AGG-2`), closure records (`CLM-1`) and command dedup records (`CMD-2`); terminal records live until this TTL | hosts |
-| `aegis_effects` | 7 d | 1 | 1 GiB | `done.<cmd_id>`, `sent.<cmd_id>` (`EFC-6`, `PRIM-17`), `mark.<h>` (`YTE-7`), `defer.<cmd_id>` (`RLM-6`), `pre.<cmd_id>` (`YTE-9`), `cancel.<cmd_id>` (`EFR-18`) | effectors; hosts `cancel.` and the `sent.`/`done.` keys of core targets (`REG-14`) |
+| `aegis_effects` | 7 d | 1 | 1 GiB | `done.<cmd_id>`, `sent.<cmd_id>` (`EFC-6`, `PRIM-17`), `mark.<h>` (`YTE-7`), `defer.<cmd_id>` (`RLM-6`), `pre.<cmd_id>` (`YTE-9`), `cancel.<cmd_id>` (`EFR-18`), `bridge.<cmd_id>.<n>` (`SCH-6`) | effectors; hosts `cancel.`, advisory bridge markers, and the `sent.`/`done.` keys of core targets (`REG-14`) |
 | `aegis_outbox` | 7 d | 1 | 256 MiB | `<kind>.<id>` (`OBX-1`) | hosts |
 | `aegis_timers` | none | 1 | 64 MiB | `t.<timer_id>` (`SCH-1`), `cron.<type>.<name>` (`SCH-9`) | hosts |
 | `aegis_locks` | 60 s | 1 | 16 MiB | `scheduler` (`SCH-2`), `outbox-sweep` (`OBX-5`), `yt.<issue>` and `ytc.<sha256(marker)[0:40]>` (`YTE-12`) | hosts (`scheduler`, `outbox-sweep`); YouTrack effector (`yt.`, `ytc.`) |
@@ -170,12 +170,12 @@ A pre-existing store whose `max_bytes` differs SHALL be a warning. Concurrent en
 
 ### Requirement: LNK-16 — Mutable link overwrite
 
-The Store contract SHALL provide overwrite `Put` for mutable link-state transitions. Immutable records SHALL continue to use create-only persistence.
+The legacy ordered runtime MAY use Store `Put` for mutable link-state transitions. Native v2 SHALL use revision-conditioned `Update` for changes to an existing link (`STR-6`, `EFR-7`). Immutable records SHALL continue to use create-only persistence.
 
-#### Scenario: Closing a link
+#### Scenario: Closing a link in native v2
 
-- **WHEN** the reverse channel transitions an existing open link to closed
-- **THEN** it SHALL be able to replace that link value with `Put` without changing any record
+- **WHEN** the link process transitions an existing open link to closed
+- **THEN** it SHALL replace that link value using its current revision and SHALL leave the original alert record unchanged
 
 ### Requirement: STR-1 — Revision-conditioned update
 

@@ -13,6 +13,7 @@ The `ING-4`, `RV-3`, `RV-8` and `CLM-12` timestamp rules are covered by `interna
 | ID | Requirements | Open question and observed behavior |
 |---|---|---|
 | GAP-1 | ING-9, IF-7, LNK-13 | JetStream suppresses a repeated message ID within the configured window. After expiry the same record/index may publish with a new sequence, which the open-link transition can accept as a new alert. End-to-end replay after expiry remains unverified. The guarantee beyond the window is open. |
+| GAP-2 | MOD-6, STR-2 | The shipped stage uses Create-only persistence. The internal records adapter rejects Delete but permits Put and Update on allowed keys. Whether the adapter must enforce immutability remains open. |
 
 ## Imported evidence
 

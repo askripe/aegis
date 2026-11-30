@@ -1,6 +1,6 @@
 # Aegis v2 — журнал аудита OpenSpec
 
-**Состояние.** Префаза 2 принята. Идёт Y-3-1675, проверен ingress.
+**Состояние.** Префаза 2 принята. Идёт Y-3-1675, проверен ingestion.
 
 Срез для проверки — `243087a94bb497676a4d15c6a3b1da48c2d26ab0`. Справочная реализация и предыдущие тестовые срезы зафиксированы в [плане префаз](v2-prephase-plan.ru.md). Перечни ID ниже сняты из Git на базовом срезе. Ссылки на файлы ведут к текущей рабочей копии.
 
@@ -685,3 +685,4 @@
 | Каталог | Объём | Результат сверки | Опорные файлы |
 |---|---|---|---|
 | ingress | 13 ID, 26 сцен. | ING-3/4/5/13 согласуются по envelope, `in:<dedup_key>`, PubAck, сроку публикации и дочернему producer span. Сценарий повторной отправки «within 10 min» в ING-5 требует явно заданного окна 10 мин и не применим к меньшей настройке. ING-9 остаётся GAP-1. Буквальное «one input path» в ING-10 конфликтует с фактическим порядком закрытия командами (GAP-7). | [openspec/specs/ingress/spec.md](openspec/specs/ingress/spec.md) · [openspec/specs/event-bus/spec.md](openspec/specs/event-bus/spec.md) · [openspec/specs/observability/spec.md](openspec/specs/observability/spec.md) · [procedures/processes/command.yaml](procedures/processes/command.yaml) |
+| ingestion | 21 ID, 33 сцен. | MOD-3/4/8/16/18/20 связывают один stream sequence с одним record и фиксированными alert MsgID. MOD-20 ограничивает подавление повтора окном по IF-7, а не гарантией за окном (GAP-1). MOD-24 владеет схемой `aegis.alert` v2. Проекция может отсутствовать на плохом alert, после чего применяется отказ LNK-2/12; MOD-15 остаётся историческим. | [openspec/specs/ingestion/spec.md](openspec/specs/ingestion/spec.md) · [openspec/specs/ingress/spec.md](openspec/specs/ingress/spec.md) · [openspec/specs/linking/spec.md](openspec/specs/linking/spec.md) · [internal/ingest/alert_event.go](internal/ingest/alert_event.go) |

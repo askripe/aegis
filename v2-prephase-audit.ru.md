@@ -1,6 +1,6 @@
 # Aegis v2 — журнал аудита OpenSpec
 
-**Состояние.** Последний проверенный каталог `effector-contract` (Y-1-1661). Следующий по плану — `rate-limiting` (Y-1-1662).
+**Состояние.** Последний проверенный каталог `rate-limiting` (Y-1-1662). Следующий по плану — `effector-primitives` (Y-1-1663).
 
 Срез для проверки — `243087a94bb497676a4d15c6a3b1da48c2d26ab0`. Справочная реализация и предыдущие тестовые срезы зафиксированы в [плане префаз](v2-prephase-plan.ru.md). Перечни ID ниже сняты из Git на базовом срезе. Ссылки на файлы ведут к текущей рабочей копии.
 
@@ -338,14 +338,21 @@
 
 ## Y-1-1662 — rate-limiting
 
-**Состояние.** Ожидает проверки.
+**Состояние.** Сверены 12 активных ID. Пробелы и границы доказательств указаны в таблице.
 
 **Область проверки из плана.** `internal/limiter` и вызовы из effectors. Ключи и общие лимиты, CAS, пауза после 429, hold/defer/refuse, попытки, waiting signals, недоступное хранилище.
 
 **Активные ID (12).** `RLM-1`, `RLM-2`, `RLM-3`, `RLM-4`, `RLM-5`, `RLM-6`, `RLM-7`, `RLM-8`, `RLM-9`, `RLM-10`, `RLM-11`, `RLM-12`. [Спецификация](openspec/specs/rate-limiting/spec.md)
 
+**Штатный путь и границы.** Runtime limiter используется production effectors до отправки и при HTTP penalty. Сверены зависимости от manifest, KV и host waiting signal. Доказательства из 932026b.
+
 | Условие или сценарий | Фактическое поведение | Код или YAML | Тест, срез и граница доказательства | ID и правило OpenSpec | Статус | Последствие и каталог-владелец |
 |---|---|---|---|---|---|---|
+| Acquire при первом использовании, race, резерв или сдвиг часов | Политики приходят из effector settings/manifest. Полная начальная ёмкость, CAS пополняет и отнимает токены, bounded reserve удерживается только при подходящем deferral. Ход времени опирается на revision metadata и оговорённый skew. | [internal/limiter/policy.go](internal/limiter/policy.go) · [internal/limiter/record.go](internal/limiter/record.go) · [internal/limiter/acquire.go](internal/limiter/acquire.go) | TestRLM_1_LimiterKeysAndPolicySource, TestRLM_1_ProductionManifestRateFields, TestRLM_2_SharedBucketRecord, TestRLM_3_AcquireByCompareAndSet, TestRLM_4_ClockHandling. | `RLM-1`, `RLM-2`, `RLM-3`, `RLM-4` | Совпадает | Набор policy ключей и inventory проверяются отдельно. |
+| Локальный отказ, deferral или Retry-After от upstream | Hold ограничен бюджетом операции, дальше delayed NAK/отказ. defer record учитывает deferrals, lock и reconcile без потребления настоящих attempts. Upstream penalty поднимает общий block_until. | [internal/limiter/decision.go](internal/limiter/decision.go) · [internal/limiter/defer.go](internal/limiter/defer.go) · [internal/limiter/pause.go](internal/limiter/pause.go) | TestRLM_5_HoldDeferOrRefuse, TestRLM_6_DeferralsAreNotAttempts, TestRLM_7_UpstreamPausesAreShared. | `RLM-5`, `RLM-6`, `RLM-7` | Совпадает | Retry не начинает внешний вызов раньше паузы. |
+| Ожидание превышает threshold, runtime получает waiting | Waiting выдаётся при admission до sent/done, frame bounded, seq идёт через durable counter там, где он есть. Остаются original slot deadline и not_after. | [internal/limiter/waiting.go](internal/limiter/waiting.go) · [internal/effector/processor.go](internal/effector/processor.go) | TestRLM_8_WaitingSignalWhen, TestRLM_9_WaitingSignalContent, TestRLM_8_ProductionWaitingSequenceAcrossInstances. | `RLM-8`, `RLM-9` | Совпадает | Конкретный call bound и queue visibility принадлежат effector ops. |
+| Доставка с waiting завершилась, новая delivery того же cmd_id уже началась | Локальный dedup entry удаляется только если ещё относится к прежней NumDelivered. Durable sequence для waiting не подменяется этой локальной очисткой. | [internal/limiter/waiting.go](internal/limiter/waiting.go) · [internal/effectors/youtrack/admission.go](internal/effectors/youtrack/admission.go) | TestF979WaitingSignalDedupEndsWithTheDelivery и TestF979YouTrackDeliveryEndForgetsWaitingDedup. | `RLM-8`, `RLM-9` | Описано неполно | Тесты закрепляют границу жизни in-memory dedup и сохранение более новой записи. Владелец rate-limiting. |
+| Shared KV недоступен, восстанавливается или лимитер наблюдается | Fallback использует локальный budget с учётом числа реплик, метрики видят degraded и pause. Ключи rl.*, defer.* и прочие относятся к их role buckets; RLM-12 перечисляет bridge.*. | [internal/limiter/acquire.go](internal/limiter/acquire.go) · [internal/limiter/metrics.go](internal/limiter/metrics.go) · [internal/store/policy.go](internal/store/policy.go) | TestRLM_10_DegradedModeWithoutSharedStore, TestRLM_11_LimiterObservability и TestRLM_12_StoreInventory. | `RLM-10`, `RLM-11`, `RLM-12` | Совпадает | Несовпадение bridge.* с IF-14 записано у storage. |
 
 ## Y-1-1663 — effector-primitives
 

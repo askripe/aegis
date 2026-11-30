@@ -250,7 +250,7 @@ The settings file SHALL have exactly these top-level fields: `enabled`, `links`,
 | `defaults` | `{window, repeat: {min_interval, max_slices, on_closed: finish\|abandon, first_firing_max_age}, limits}` (ranges in GRL-29) |
 | `families.<name>` | `{vars, required_vars, items, repeat: {items, min_interval?, max_slices?}, window?, limits?}` |
 | `profiles[]` | `{name, extends, enabled?, match: [{alertnames: [string], labels?: map}], scope: {clusters, namespaces, nonprod: skip\|queries_only}, params?: map, vars?, required_vars?, items?, repeat?, limits?}` |
-| `runbooks[]` | `{runbook: ITI-A-<n>, catalog_id, alertnames: [string], profile \| disabled: reason}` |
+| `runbooks[]` | `{runbook: <installation runbook ID>, catalog_id, alertnames: [string], profile \| disabled: reason}` |
 | `pilot` | `{profiles: [name]}` (optional) |
 
 Items are defined in GRL-27. `render.mode: disabled` SHALL make panel items text items with links (ENR-5). An absent or empty `pilot` section SHALL mean all enabled profiles produce plans. The effective profile SHALL be defaults ← family ← profile, merged field by field: maps merge and lists in the profile replace lists in the family. There SHALL be no global budget or storm guard field.
@@ -300,7 +300,14 @@ A missing panel, an absent metric or an empty result SHALL produce an item note 
 - **THEN** the comment SHALL note `no data` for that item
 
 ### Requirement: GRL-21 — Runbook coverage and pilot
-The shipped settings SHALL define families F1…F7 and one `runbooks[]` entry per ITI-A-448 runbook (47), keyed by `runbook`, each mapping to a profile or to `disabled` with a reason. `catalog_id` is the ITI-A-448 catalog alert id and is not an OpenSpec identifier. A CI check SHALL compare the ledger with the ITI-A-448 child list and fail on a missing, extra or duplicate runbook. When `pilot.profiles` is non-empty, only the profiles it lists SHALL produce plans; another matched profile SHALL be skipped with reason `not_in_pilot`.
+Each installation SHALL configure its own `runbooks[]` list, which MAY be empty. At load, each entry SHALL have a unique `runbook` matching `^[A-Za-z0-9][A-Za-z0-9._-]*$`, a non-empty installation `catalog_id`, at least one non-empty alert name and exactly one of an existing profile or a non-empty disabled reason. `catalog_id` identifies an alert in the installation catalog. When `pilot.profiles` is non-empty, only the profiles it lists SHALL produce plans. Another matched profile SHALL be skipped with reason `not_in_pilot`.
+
+The internal reference profile SHALL cover families F1…F7 and the 47 reviewed runbooks. Its offline CI check SHALL compare the complete ledger to the frozen internal inventory and report missing, extra, duplicate or changed entries. This check is specific to that profile.
+
+#### Scenario: Independent installation catalog
+- **GIVEN** a fresh installation supplies a local runbook ID and a mapping to a profile it defines
+- **WHEN** the host loads the settings
+- **THEN** it SHALL accept the valid mapping and SHALL reject duplicate runbook IDs or references to unknown profiles
 
 #### Scenario: pilot only
 - **GIVEN** `pilot.profiles: [cb-rt-order-exec-latency]`

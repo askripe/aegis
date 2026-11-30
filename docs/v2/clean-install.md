@@ -36,9 +36,11 @@ Run each long-lived role in its own process or Deployment. Inspect `/readyz` on 
 
 ## Enable enrichment
 
-Choose a profile in `settings/enrichment.yaml` and supply the variable and datasource mappings used by that profile. Use the same base alias-to-UID mappings in the host and in the relevant effectors. Start each required `effector:metrics`, `effector:logs`, `effector:alerts` or `effector:grafana` role with its own configuration, upstream URL and scoped credential. Select `enrich` and the modules it calls in `host.enable`. The deployment bundle's wildcard enables every shipped module and therefore needs the full target set. Review the [runbook's deployment settings](runbook.md#10-deployment-inventory-and-configuration-rollout) and the [profile acceptance probes](../../openspec/specs/grafana-library/spec.md#requirement-grl-24--acceptance-probes-before-enabling-a-profile) for the selected renderer and queries.
+Choose a profile in `settings/enrichment.yaml` and supply the variable and datasource mappings used by that profile. Set `links.grafana_base` to an HTTPS URL with the same scheme and host as `grafana.base_url`. Use the same base alias-to-UID mappings in the host and in the relevant effectors. Start each required `effector:metrics`, `effector:logs`, `effector:alerts` or `effector:grafana` role with its own configuration, upstream URL and scoped credential. Select `enrich` and the modules it calls in `host.enable`. The deployment bundle's wildcard enables every shipped module and therefore needs the full target set. Review the [runbook's deployment settings](runbook.md#10-deployment-inventory-and-configuration-rollout) and the [profile acceptance probes](../../openspec/specs/grafana-library/spec.md#requirement-grl-24--acceptance-probes-before-enabling-a-profile) for the selected renderer and queries.
 
 Before enabling traffic for the profile, check that the registry shows the required operations live and that the linked process types are fetching. Verify query registrations, then send an alert that matches the profile and check the resulting YouTrack comment or attachment. Keep the base workflow independent of optional targets by enabling only the base module list when testing it.
+
+Supply an installation-specific `runbooks` list or set `runbooks: []`. Use unique runbook IDs and reference a configured profile or specify a disabled reason for each entry. The host validates the configured list under [GRL-21](../../openspec/specs/grafana-library/spec.md#requirement-grl-21--runbook-coverage-and-pilot).
 
 ## Bootstrap sequence
 

@@ -1,5 +1,12 @@
 package grafanalib
 
+import (
+	"fmt"
+	"reflect"
+	"sort"
+	"strings"
+)
+
 func ledgerRow(runbook, catalog, alert, profile string) Runbook {
 	return Runbook{Runbook: runbook, CatalogID: catalog, Alertnames: []string{alert}, Profile: profile}
 }
@@ -58,4 +65,58 @@ var coverageLedger = []Runbook{
 	ledgerRow("ITI-A-496", "CB-WH-14", "cBridgeWarehouseIncomingQuotesRateCritical", "cb-wh-quote-rate"),
 	ledgerRow("ITI-A-497", "CB-WH-19", "cBridgeWarehouseRedisSavingLatencyMajor", "cb-wh-redis-saving"),
 	ledgerRow("ITI-A-498", "CB-WH-20", "cBridgeWarehouseRedisSavingLatencyCritical", "cb-wh-redis-saving"),
+}
+
+// ValidateRunbookLedger compares the runbook-keyed inventory exactly and
+// diagnoses duplicates, missing rows and extra rows in deterministic order.
+func ValidateRunbookLedger(got, expected []Runbook) error {
+	want := map[string]int{}
+	for _, r := range expected {
+		want[r.Runbook]++
+	}
+	seen := map[string]int{}
+	for _, r := range got {
+		seen[r.Runbook]++
+		if seen[r.Runbook] == 2 {
+			return fmt.Errorf("runbooks: duplicate runbook %s", r.Runbook)
+		}
+	}
+	missing, extra := []string{}, []string{}
+	for id := range want {
+		if seen[id] == 0 {
+			missing = append(missing, id)
+		}
+	}
+	for id := range seen {
+		if want[id] == 0 {
+			extra = append(extra, id)
+		}
+	}
+	sort.Strings(missing)
+	sort.Strings(extra)
+	if len(missing) != 0 {
+		return fmt.Errorf("runbooks: missing runbook(s) %s", strings.Join(missing, ","))
+	}
+	if len(extra) != 0 {
+		return fmt.Errorf("runbooks: extra runbook(s) %s", strings.Join(extra, ","))
+	}
+	return nil
+}
+
+// ValidateShippedLedger additionally checks catalog IDs, alert names and the
+// selected profile/disable reason against the reviewed frozen inventory.
+func ValidateShippedLedger(got []Runbook) error {
+	if err := ValidateRunbookLedger(got, coverageLedger); err != nil {
+		return err
+	}
+	want := map[string]Runbook{}
+	for _, r := range coverageLedger {
+		want[r.Runbook] = r
+	}
+	for _, r := range got {
+		if !reflect.DeepEqual(r, want[r.Runbook]) {
+			return fmt.Errorf("runbooks.%s: ledger row differs from the frozen ITI-A-448 equality record", r.Runbook)
+		}
+	}
+	return nil
 }

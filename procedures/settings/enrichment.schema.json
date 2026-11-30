@@ -226,7 +226,7 @@
       "additionalProperties": false,
       "required": ["runbook", "catalog_id", "alertnames"],
       "properties": {
-        "runbook": {"type": "string", "pattern": "^ITI-A-[0-9]+$"},
+        "runbook": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$"},
         "catalog_id": {"type": "string", "minLength": 1},
         "alertnames": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}},
         "profile": {"type": "string", "minLength": 1},

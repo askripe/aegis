@@ -380,12 +380,6 @@ func TestGRL18EveryShippedTemplateBuildsInRealRegistry(t *testing.T) {
 	}
 }
 
-func TestGRL21LoadChecksFullLedgerEquality(t *testing.T) {
-	if err := loadShippedError(t, func(s *Settings) { s.Runbooks[0].CatalogID = "CHANGED" }); err == nil || !strings.Contains(err.Error(), "ITI-A-449") {
-		t.Fatalf("changed ledger row error = %v", err)
-	}
-}
-
 func TestGRL25ContextPreservesCallerItemKey(t *testing.T) {
 	t.Run("panel success", func(t *testing.T) {
 		r := newModuleRig(t, "context_alert")

@@ -15,6 +15,7 @@ import (
 
 	"github.com/askripe/aegis/internal/config"
 	"github.com/askripe/aegis/internal/core"
+	"github.com/askripe/aegis/internal/logcheck"
 	"github.com/askripe/aegis/internal/registry"
 	"github.com/askripe/aegis/internal/testnats"
 )
@@ -40,6 +41,15 @@ func startCleanInstallRole(t *testing.T, cfg config.V2Config, role config.Role) 
 		})
 	}
 	t.Cleanup(stop)
+	if role == config.RoleHost {
+		t.Cleanup(func() {
+			if t.Failed() {
+				for _, record := range logcheck.Find(output.String(), "process settings rejected") {
+					t.Logf("host rejected %s: %s", record.String("type"), record.String("error"))
+				}
+			}
+		})
+	}
 	done := make(chan error, 1)
 	go func() {
 		err := runV2Roles(ctx, cfg, []config.Role{role}, logger)
@@ -48,6 +58,9 @@ func startCleanInstallRole(t *testing.T, cfg config.V2Config, role config.Role) 
 	}()
 	address := "http://" + waitRoleAddress(t, &output, "admin", 60*time.Second, done)
 	getEventually(t, address+"/readyz").Body.Close()
+	if role == config.RoleIngress {
+		address = "http://" + waitRoleAddress(t, &output, "ingress", time.Second, done)
+	}
 	return address, stop
 }
 

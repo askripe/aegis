@@ -54,10 +54,10 @@ func TestSettingsHelperEdges(t *testing.T) {
 		}
 	})
 	t.Run("ledger row inequality", func(t *testing.T) {
-		err := loadShippedError(t, func(s *Settings) {
-			s.Runbooks[0].CatalogID = "different"
-		})
-		if !strings.Contains(err.Error(), "ledger row differs") {
+		s, _ := loadShipped(t)
+		s.Runbooks[0].CatalogID = "different"
+		err := ValidateShippedLedger(s.Runbooks)
+		if err == nil || !strings.Contains(err.Error(), "ledger row differs") {
 			t.Fatalf("changed ledger row error = %v", err)
 		}
 	})

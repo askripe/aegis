@@ -217,6 +217,32 @@ func TestGRL21RunbookCoverageAndPilot(t *testing.T) {
 	})
 }
 
+func TestGRL21InstallationRunbookCatalog(t *testing.T) {
+	local := Runbook{Runbook: "local-availability", CatalogID: "local-up", Alertnames: []string{"LocalAvailability"}, Profile: "cb-rt-order-exec-latency"}
+	for _, tc := range []struct {
+		name string
+		rows []Runbook
+		want string
+	}{
+		{name: "empty catalog", rows: []Runbook{}},
+		{name: "local mapping", rows: []Runbook{local}},
+		{name: "duplicate", rows: []Runbook{local, local}, want: "duplicate runbook"},
+		{name: "unknown profile", rows: []Runbook{{Runbook: "local", CatalogID: "local-up", Alertnames: []string{"LocalAvailability"}, Profile: "unknown"}}, want: "unknown profile"},
+		{name: "disabled with no profile", rows: []Runbook{{Runbook: "local", CatalogID: "local-up", Alertnames: []string{"LocalAvailability"}, Disabled: "query_unverified"}}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			mutate := func(s *Settings) { s.Runbooks = tc.rows }
+			if tc.want == "" {
+				loadShippedMutation(t, mutate)
+				return
+			}
+			if err := loadShippedError(t, mutate); !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("error = %v, want %q", err, tc.want)
+			}
+		})
+	}
+}
+
 func TestGRL26ProfileSubstitutionAtLoad(t *testing.T) {
 	t.Run("dashboard uid from profile param", func(t *testing.T) {
 		s, _ := loadShippedMutation(t, func(s *Settings) {

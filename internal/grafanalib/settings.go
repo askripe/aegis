@@ -12,7 +12,6 @@ import (
 	"net/url"
 	"reflect"
 	"regexp"
-	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -260,7 +259,7 @@ var (
 	templateProfileIDRE = regexp.MustCompile(`^[a-z0-9_-]{1,64}$`)
 	labelRE             = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 	numRE               = regexp.MustCompile(`^[a-z][a-z0-9_]{0,30}$`)
-	runbookRE           = regexp.MustCompile(`^ITI-A-[0-9]+$`)
+	runbookRE           = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*$`)
 	paramRE             = regexp.MustCompile(`^[A-Za-z0-9_:-]{1,128}$`)
 	profileRefRE        = regexp.MustCompile(`\$\{profile\.([A-Za-z0-9_]+)\}`)
 )
@@ -325,9 +324,6 @@ func LoadSettings(raw []byte, opts LoadOptions) (*Settings, error) {
 		if err := validateEffectiveProfile(p, opts.Datasources); err != nil {
 			return nil, fmt.Errorf("profiles.%s: %w", p.Name, err)
 		}
-	}
-	if err := ValidateShippedLedger(s.Runbooks); err != nil {
-		return nil, err
 	}
 	if err := validateRunbookMappings(&s); err != nil {
 		return nil, err
@@ -938,6 +934,7 @@ func validateRunbookMappings(s *Settings) error {
 	for _, p := range s.Profiles {
 		profiles[p.Name] = true
 	}
+	runbooks := make(map[string]bool, len(s.Runbooks))
 	for _, r := range s.Runbooks {
 		if !runbookRE.MatchString(r.Runbook) || r.CatalogID == "" || len(r.Alertnames) == 0 {
 			return fmt.Errorf("runbooks.%s: malformed runbook, catalog_id or alertnames", r.Runbook)
@@ -947,6 +944,15 @@ func validateRunbookMappings(s *Settings) error {
 		}
 		if r.Profile != "" && !profiles[r.Profile] {
 			return fmt.Errorf("runbooks.%s.profile: unknown profile %q", r.Runbook, r.Profile)
+		}
+		if runbooks[r.Runbook] {
+			return fmt.Errorf("runbooks: duplicate runbook %s", r.Runbook)
+		}
+		runbooks[r.Runbook] = true
+		for _, alertname := range r.Alertnames {
+			if alertname == "" {
+				return fmt.Errorf("runbooks.%s: empty alertname", r.Runbook)
+			}
 		}
 	}
 	if s.Pilot != nil {
@@ -1155,60 +1161,6 @@ func validateBaseURL(path, raw string) error {
 	u, err := url.Parse(raw)
 	if err != nil || u.Host == "" || (u.Scheme != "https" && u.Scheme != "http") || u.User != nil || u.RawQuery != "" || u.Fragment != "" {
 		return fmt.Errorf("%s: must be an absolute HTTP(S) base URL without credentials, query or fragment", path)
-	}
-	return nil
-}
-
-// ValidateRunbookLedger compares the runbook-keyed inventory exactly and
-// diagnoses duplicates, missing rows and extra rows in deterministic order.
-func ValidateRunbookLedger(got, expected []Runbook) error {
-	want := map[string]int{}
-	for _, r := range expected {
-		want[r.Runbook]++
-	}
-	seen := map[string]int{}
-	for _, r := range got {
-		seen[r.Runbook]++
-		if seen[r.Runbook] == 2 {
-			return fmt.Errorf("runbooks: duplicate runbook %s", r.Runbook)
-		}
-	}
-	missing, extra := []string{}, []string{}
-	for id := range want {
-		if seen[id] == 0 {
-			missing = append(missing, id)
-		}
-	}
-	for id := range seen {
-		if want[id] == 0 {
-			extra = append(extra, id)
-		}
-	}
-	sort.Strings(missing)
-	sort.Strings(extra)
-	if len(missing) != 0 {
-		return fmt.Errorf("runbooks: missing runbook(s) %s", strings.Join(missing, ","))
-	}
-	if len(extra) != 0 {
-		return fmt.Errorf("runbooks: extra runbook(s) %s", strings.Join(extra, ","))
-	}
-	return nil
-}
-
-// ValidateShippedLedger additionally checks catalog IDs, alert names and the
-// selected profile/disable reason against the reviewed frozen inventory.
-func ValidateShippedLedger(got []Runbook) error {
-	if err := ValidateRunbookLedger(got, coverageLedger); err != nil {
-		return err
-	}
-	want := map[string]Runbook{}
-	for _, r := range coverageLedger {
-		want[r.Runbook] = r
-	}
-	for _, r := range got {
-		if !reflect.DeepEqual(r, want[r.Runbook]) {
-			return fmt.Errorf("runbooks.%s: ledger row differs from the frozen ITI-A-448 equality record", r.Runbook)
-		}
 	}
 	return nil
 }

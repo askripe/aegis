@@ -140,7 +140,7 @@ Each Alertmanager repeat contribution SHALL use `Alertmanager: <status>  <alertn
 
 ### Requirement: YT-10 — Branch-specific required fields
 
-Ticketing SHALL validate text fields only in the branch that uses them. A missing, null or non-string required field SHALL fail that branch; a present empty string SHALL be used unchanged.
+Ticketing SHALL validate text fields only in the branch that uses them. A missing, null or non-string required field SHALL fail that branch; a present empty string SHALL be used unchanged, subject to the snapshot size rules in `TKM-14`. The native create path requires a string `runbook_url` even though `YT-20` does not use it to format the description.
 
 #### Scenario: Resolved ticket and incomplete comment fields
 
@@ -312,7 +312,7 @@ one synthetic resolution on `aegis.in.youtrack.state` with the hook envelope of 
 resolution time, ING-10), never the poll time or `event.at`. Its `dedup_key` SHALL be `yts:<h40>` of
 `<issue>\n<resolved>\n<changed_at>` (ING-4) and its message id `in:<dedup_key>`, so that it is deduplicated against
 the real YouTrack hook for the same change. It SHALL NOT publish on `aegis.youtrack` or on any other subject.
-(Was: the ordered poll branch published a synthetic `aegis.youtrack` message.)
+A non-null poll resolution SHALL be an integer epoch millisecond value at or after 2000-01-01T00:00:00Z and before 2100-01-01T00:00:00Z. A poll result outside that range or with a non-integer resolution SHALL follow the `poll_failed` branch and SHALL NOT publish a synthetic resolution. The HTTP ingress uses the separate `ING-4` validation rule.
 
 #### Scenario: Poll says resolved
 - **GIVEN** SRE-12 was resolved in YouTrack at epoch ms 1795430400123
@@ -662,7 +662,7 @@ Every `ticket` transition SHALL emit an outcome record (logged by the host, EFR-
 
 ### Requirement: TKM-14 — No secrets or bodies in records
 
-`ticket` records SHALL hold only the alert snapshot of TEV-1 (≤ 16 KiB) and no token or YouTrack body.
+The alert data stored in a `ticket` record SHALL be limited to the TEV-1 snapshot (≤ 16 KiB), without any token or YouTrack body. The snapshot SHALL use an empty string in place of `runbook_url` values above 2 KiB. A create whose required snapshot still exceeds the size limit SHALL decline with `oversized_snapshot`.
 
 #### Scenario: Record content
 - **WHEN** a `ticket` record is read

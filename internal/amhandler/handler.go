@@ -83,8 +83,9 @@ type value struct {
 	Body       json.RawMessage `json:"body"`
 }
 
-// event is the per-alert event payload.
-// See the historical v1 format in openspec/specs/ingestion/spec.md, MOD-15.
+// event is the per-alert payload of the legacy HTTP handler. MOD-15 in
+// openspec/specs/ingestion/spec.md is the historical format; MOD-24 specifies the payload emitted
+// by the native v2 stage.
 type event struct {
 	Record string `json:"record"`
 	Alert  int    `json:"alert"`

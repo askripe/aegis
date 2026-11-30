@@ -53,10 +53,8 @@ func stageTraceID(t *testing.T, traceparent string) string {
 	return parts[1]
 }
 
-// TestOBS6StageIngestSpanExported proves the composition fix of F-78: with the
-// host role's Telemetry passed into ingest.Options, one handled hook exports
-// exactly one stage.ingest CONSUMER span (OBS-6) that continues the stored
-// hook's trace (OBS-3), and the fan-out alerts carry that trace (OBS-4).
+// TestOBS6StageIngestSpanExported checks MOD-23 and OBS-6: the configured tracer exports one
+// stage.ingest CONSUMER span that continues the stored hook trace.
 func TestOBS6StageIngestSpanExported(t *testing.T) {
 	records, publisher := newMemoryStore(), newStageBus()
 	traceRuntime, exporter := newStageTelemetry(t)

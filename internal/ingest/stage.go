@@ -217,9 +217,8 @@ func (s *Stage) Handle(ctx context.Context, message bus.Message) error {
 	return nil
 }
 
-// hookHeaders are the hook-path headers of every message the stage publishes
-// for a hook: Aegis-Hook-At (OBS-9) and Aegis-Hook-Source (D-24), both taken
-// from the stored hook envelope that ingress wrote together with them.
+// hookHeaders reconstructs Aegis-Hook-At and Aegis-Hook-Source from the stored hook envelope for
+// stage publications (MOD-23, ING-3, OBS-9).
 func hookHeaders(receivedAt time.Time, source string) map[string]string {
 	return map[string]string{"Aegis-Hook-At": strconv.FormatInt(receivedAt.UnixMilli(), 10), "Aegis-Hook-Source": source}
 }

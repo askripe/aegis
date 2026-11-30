@@ -9,9 +9,8 @@ import (
 	"time"
 )
 
-// TestOBS9_D24_StageCarriesHookSource checks that every message the ingest
-// stage publishes for a hook, alert events and the dead letter alike, carries
-// the hook source beside the hook acceptance time (OBS-9, D-24).
+// TestOBS9_D24_StageCarriesHookSource checks MOD-23 and OBS-9: alert events and the dead letter
+// carry the hook source and acceptance time.
 func TestOBS9_D24_StageCarriesHookSource(t *testing.T) {
 	wantAt := strconv.FormatInt(time.Date(2026, 11, 24, 10, 0, 0, 123000000, time.UTC).UnixMilli(), 10)
 	t.Run("alert events", func(t *testing.T) {

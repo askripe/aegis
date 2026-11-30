@@ -8,11 +8,8 @@ import (
 	"github.com/askripe/aegis/internal/natsx"
 )
 
-// TestF1043QueueDepthReaderRecheckPath pins the owner's answer E-70 to F-1043
-// (amendment P-143): the reader subtracts the waiting command from
-// NumAckPending only when the command is a delivery of the operation's own
-// durable; for a recheck command (inConsumer false) it answers NumAckPending
-// itself, from the same cached read, never below 0.
+// TestF1043QueueDepthReaderRecheckPath checks RLM-9 and EFC-19. Only a live delivery of the
+// operation's own durable is subtracted from NumAckPending.
 func TestF1043QueueDepthReaderRecheckPath(t *testing.T) {
 	clock := time.Date(2026, 11, 29, 10, 0, 0, 0, time.UTC)
 	counter := &fakeConsumerCounter{count: []natsx.ConsumerCount{{Consumer: "eff-youtrack-comment", AckPending: 5}}}

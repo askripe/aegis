@@ -358,8 +358,8 @@ func buildYouTrackEffector(conn *natsx.Conn, effectorCfg *config.EffectorConfig,
 		// YTE-14: create_issue results with duplicates are counted on the
 		// role registry (aegis_youtrack_duplicate_issues_total{target, op}).
 		Metrics: duplicateMetrics(obs.registry),
-		// RLM-9 queued_ahead of the waiting signals (owner answer E-70 to
-		// blocker F-1043, option (a) of D-204 with the recheck path, P-143).
+		// RLM-9 derives queued_ahead from the operation's durable. An EFC-19 recheck does not occupy
+		// that durable.
 		QueueDepth: newQueueDepthReader(conn, stream, "youtrack").Ahead,
 	})
 	if err != nil {

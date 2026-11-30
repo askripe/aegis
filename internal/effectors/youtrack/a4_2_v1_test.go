@@ -215,11 +215,8 @@ func TestF1042OutputSchemaRejectsAWrongOutput(t *testing.T) {
 	}
 }
 
-// TestF1044WaitingInputCarriesQueueDepth proves the YouTrack half of the owner
-// answer E-70 to blocker F-1043 (option (a) of D-204 with the recheck path,
-// P-143): the waiting signal of a deferred comment carries the queued_ahead the
-// configured depth source answers, null when the source has no value, and null
-// when its read is older than 5 s.
+// TestF1044WaitingInputCarriesQueueDepth checks that RLM-9 puts the configured queue estimate on
+// the waiting signal of a deferred YouTrack comment.
 func TestF1044WaitingInputCarriesQueueDepth(t *testing.T) {
 	for _, test := range []struct {
 		name  string

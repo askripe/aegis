@@ -20,15 +20,9 @@ type consumerCounter interface {
 	ConsumerCounts(ctx context.Context, stream string, names []string) ([]natsx.ConsumerCount, error)
 }
 
-// queueDepthReader answers queued_ahead for the waiting signals of one
-// effector target (RLM-9). The value is NumAckPending of the operation's own
-// durable eff-<target>-<op> minus the waiting command itself when it is a
-// delivery of that durable (never below 0): the commands of the same operation
-// delivered and not yet finished besides the one that waits. A command of the
-// recheck path (EFC-19) comes from eff-<target>-recheck and is not counted in
-// the operation's durable, so nothing is subtracted for it. A read is reused
-// for at most 5 s; a failed read or an absent durable gives null (owner's
-// answer E-70 to F-1043, amendment P-143).
+// queueDepthReader estimates the pending deliveries ahead of the waiting operation under RLM-9.
+// It excludes the waiting delivery from its own durable but subtracts nothing for an EFC-19
+// recheck. The cache lasts at most five seconds; an unavailable reading yields null.
 type queueDepthReader struct {
 	counts consumerCounter
 	stream string

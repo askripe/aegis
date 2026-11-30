@@ -73,13 +73,9 @@ func holdUnackedDeliveries(t *testing.T, conn *natsx.Conn, spec effector.Consume
 	}
 }
 
-// TestF1044QueuedAheadOnTheProductionCompositions proves the owner answer E-70
-// to blocker F-1043 (option (a) of D-204 with the recheck path, P-143; F-1044,
-// F-980, F-981): with four commands of the same operation delivered and
-// unacknowledged ahead of c7 on the operation's own durable, the waiting signal
-// of c7 carries queued_ahead 4 on the production YouTrack and Grafana
-// compositions (NumAckPending - 1, the delivery itself excluded; on the recheck
-// path (EFC-19) nothing is subtracted).
+// TestF1044QueuedAheadOnTheProductionCompositions checks RLM-9 for both effectors. The
+// operation's pending acknowledgements exclude the current delivery; an EFC-19 recheck is not
+// subtracted.
 func TestF1044QueuedAheadOnTheProductionCompositions(t *testing.T) {
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 
@@ -210,11 +206,9 @@ func (f *fakeConsumerCounter) ConsumerCounts(_ context.Context, _ string, names 
 	return out, nil
 }
 
-// TestF1044QueueDepthReader pins the reader of the owner answer E-70 to blocker
-// F-1043 (option (a) of D-204 with the recheck path, P-143): NumAckPending - 1
-// of eff-<target>-<op>, never below 0, and on the recheck path (EFC-19) nothing
-// is subtracted; a read reused for less than 5 s and read again after; a failed
-// read or an absent durable gives null.
+// TestF1044QueueDepthReader checks the RLM-9 queue estimate: subtract the current operation
+// delivery, never go below zero, cache for five seconds, and return null on unavailable consumer
+// info. An EFC-19 recheck does not subtract itself.
 func TestF1044QueueDepthReader(t *testing.T) {
 	clock := time.Date(2026, 11, 28, 10, 0, 0, 0, time.UTC)
 	counter := &fakeConsumerCounter{count: []natsx.ConsumerCount{{Consumer: "eff-youtrack-comment", AckPending: 5}}}

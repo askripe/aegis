@@ -34,12 +34,8 @@ func (d *depthCalls) snapshot() []bool {
 	return append([]bool(nil), d.flags...)
 }
 
-// TestF1043RecheckPathDoesNotSubtractItself pins the owner's answer E-70 to
-// F-1043 (amendment P-143): queued_ahead is NumAckPending − 1 of the
-// operation's own durable for a delivery of that durable, and on the recheck
-// path (EFC-19), whose command comes from eff-youtrack-recheck and is not
-// counted in the operation's durable, the waiting input asks the depth source
-// without the subtraction. An ordinary comment delivery asks with it.
+// TestF1043RecheckPathDoesNotSubtractItself checks the EFC-19 exception to counting RLM-9
+// queued_ahead from the operation's durable.
 func TestF1043RecheckPathDoesNotSubtractItself(t *testing.T) {
 	t.Run("Recheck asks without subtraction", func(t *testing.T) {
 		rig := newTestRig(t)

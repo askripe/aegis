@@ -38,11 +38,8 @@ func requireExpiredItem(t *testing.T, r *moduleRig, index int) {
 	}
 }
 
-// Owner answer E-66 to blocker F-1047, option (a) of D-206, P-127: a child call
-// made with less than one second (or nothing) left before the module's
-// not_after gets the timeout floor of 1 s; the runtime caps the slot deadline
-// at not_after, so the slot expires at not_after instead of the transition
-// failing.
+// GRL-4 and EFR-16 keep the inherited deadline when a child call uses the one-second timeout
+// floor.
 func TestD206ChildTimeoutFloor(t *testing.T) {
 	left := 500 * time.Millisecond
 	deadline := runtimeTestTime.Add(left)

@@ -1,6 +1,6 @@
 # Aegis v2 — журнал аудита OpenSpec
 
-**Состояние.** Префаза 3 принята. Идёт Y-4-1676, обработан youtrack-effector.
+**Состояние.** Префаза 3 принята. Идёт Y-4-1676, обработан grafana-library.
 
 Срез для проверки — `243087a94bb497676a4d15c6a3b1da48c2d26ab0`. Справочная реализация и предыдущие тестовые срезы зафиксированы в [плане префаз](v2-prephase-plan.ru.md). Перечни ID ниже сняты из Git на базовом срезе. Ссылки на файлы ведут к текущей рабочей копии.
 
@@ -756,3 +756,4 @@ GAP-1–GAP-6 сохранены. Новые GAP-7–GAP-10 описывают �
 | rate-limiting | 7 блоков комментариев в 6 файлах | Привязаны queued_ahead, кэш и исключение recheck к RLM-9 и EFC-19. [rate-limiting](openspec/specs/rate-limiting/spec.md) |
 | effector-primitives | 30 блоков комментариев в 17 файлах | Указатели охватывают preflight, schema, rendering, pagination и обновление query templates. [effector-primitives](openspec/specs/effector-primitives/spec.md) |
 | youtrack-effector | 13 блоков комментариев в 9 файлах | Привязаны schema, лимиты upstream, пагинация и duplicate counter к YTE/PRIM. [youtrack-effector](openspec/specs/youtrack-effector/spec.md) |
+| grafana-library | 10 блоков комментариев в 7 файлах | Привязаны frozen deadline, render/item contract и границы комментария к GRL. [grafana-library](openspec/specs/grafana-library/spec.md) |

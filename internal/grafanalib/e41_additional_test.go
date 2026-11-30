@@ -43,9 +43,8 @@ func TestE41HostCopyAndAdditionalDatasources(t *testing.T) {
 	if _, err := LoadDocumentSettings(document, withExtra); err != nil {
 		t.Fatalf("an additional datasource must be a known alias: %v", err)
 	}
-	// The datasource_uid of the template registration is derived by the CEL
-	// entries expression of the enrich definition over imports (owner answer
-	// E-50, F-1009): effectrt.TestEFC15ShippedEnrichAdditionalDatasourceUID.
+	// The shipped ENR-23 settings feed the EFC-15 registration expression, which carries the
+	// additional datasource UID with the template.
 	override := host
 	override.AdditionalDatasources = map[string]string{"vm": "other"}
 	if _, err := LoadDocumentSettings(document, override); err == nil || !strings.Contains(err.Error(), "overrides a configured alias") {

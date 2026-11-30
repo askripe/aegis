@@ -391,8 +391,8 @@ func templateRegistrationValidator(registry *primitive.TemplateRegistry) effecto
 			Datasource string `json:"datasource"`
 			Text       string `json:"text,omitempty"`
 			Template   string `json:"template,omitempty"`
-			// DatasourceUID carries the uid of an additional datasource of a
-			// variables module (owner answer E-41).
+			// DatasourceUID carries the additional alias registration's UID for template lookup (EFC-15,
+			// PRIM-24).
 			DatasourceUID string `json:"datasource_uid,omitempty"`
 		}
 		decoder := json.NewDecoder(bytes.NewReader(raw))

@@ -30,11 +30,8 @@ func postNote(t *testing.T, args map[string]any) (string, string) {
 	return text, posted
 }
 
-// requireAggregateFit checks the two measures of the aggregator on the
-// comment text: the encoded item payload (AGG-2, 16384 bytes) and the text
-// measured with md_prepared, the measure of a family that composes with
-// agg_compose_prepared (owner answer E-66 to F-1049, (a)+(e)), against the
-// family bound max_bytes − 150 (yt_slices ships 16384).
+// requireAggregateFit checks the AGG-2 encoded payload bound and the prepared text measure used
+// by the GRL-28 comment path.
 func requireAggregateFit(t *testing.T, text, marker string) {
 	t.Helper()
 	payload, err := json.Marshal(map[string]any{"text": text, "marker": marker})
@@ -50,11 +47,8 @@ func requireAggregateFit(t *testing.T, text, marker string) {
 	}
 }
 
-// Owner answer E-66 to F-1049 ((a)+(e), P-128): ticket_note bounds the
-// comment text so that the aggregator accepts it at add and it fits at flush;
-// AGG-2 stays as written, and the text is measured with md_prepared as the
-// yt_slices compose helper composes it, so a prepared text with characters
-// md_text would escape again is not cut to half its size.
+// GRL-28 bounds ticket_note output so the item fits aggregate admission (AGG-2) and the prepared
+// batch composition of AGG-3.
 func TestD207TicketNoteCommentFitsAggregator(t *testing.T) {
 	const marker = "Aegis-Enrichment-ID: v1:0123456789abcdef:full"
 	const n = 16334

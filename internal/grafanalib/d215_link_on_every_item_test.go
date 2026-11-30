@@ -5,8 +5,8 @@ import (
 	"testing"
 )
 
-// Owner answer E-66 to blocker F-1065, option (a) of D-215, P-129: the comment
-// part of a successfully rendered panel item ends with its dashboard link.
+// The GRL-28 comment item retains the dashboard link beside the successful render output
+// (GRL-25).
 func TestD215SuccessfulItemPartEndsWithLink(t *testing.T) {
 	args := noteArgs()
 	args["params"].(map[string]any)["items"] = []any{

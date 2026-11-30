@@ -245,10 +245,8 @@ type LoadOptions struct {
 	// Register receives each expanded template synchronously during loading.
 	// A nil hook performs the same local grammar validation without exporting it.
 	Register func(TemplateRegistration) error
-	// AdditionalDatasources are the datasources a variables module declares
-	// beside the configured ones (owner answer E-41): alias -> uid. They are
-	// known aliases for the settings checks, and a registration of a template
-	// on one carries its uid as datasource_uid.
+	// AdditionalDatasources maps extra aliases to UIDs for template validation and EFC-15
+	// registrations (GRL-18, PRIM-24).
 	AdditionalDatasources map[string]string
 }
 

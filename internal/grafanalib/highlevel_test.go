@@ -648,13 +648,8 @@ func noteHeader(t *testing.T) string {
 	return strings.Split(noteText(t, args), "\n")[0]
 }
 
-// TestF1003TicketNoteCutOrder checks the owner answer E-53 to F-1003 (P-86,
-// option (a) of D-183): when the fixed part of the comment does not fit
-// max_comment_bytes, ticket_note cuts the item texts, then the item notes,
-// then the attachment image lines (the title stays), then the links of
-// items with content, marking each cut item with …(truncated); it fails with
-// comment_limit only when the header and the marker alone exceed the bound.
-// The tests of F-940 and F-941 are in TestF940F941TicketNoteShare.
+// TestF1003TicketNoteCutOrder checks the GRL-28 truncation sequence for texts, notes and
+// attachment image lines.
 func TestF1003TicketNoteCutOrder(t *testing.T) {
 	const marker = "Aegis-Enrichment-ID: v1:0123456789abcdef:full"
 	limit := 1024 - len(marker) - 1
@@ -697,10 +692,8 @@ func TestF1003TicketNoteCutOrder(t *testing.T) {
 			}
 		}
 	})
-	// F-1027, owner answer E-66 (option (d), P-124): an item with content is
-	// one with a text or an attachment only; every other item keeps its link
-	// at the last cut step (a note-only item, a dashboard_not_found item, an
-	// Explore item that is only a link, a failed item).
+	// GRL-28 keeps link-only and note-only items distinct from items with text or attachments during
+	// comment truncation.
 	t.Run("links of items with content are cut last and every other item keeps its link", func(t *testing.T) {
 		long := "https://grafana.example/d/orders?" + strings.Repeat("v", 300)
 		items := []any{
@@ -726,10 +719,8 @@ func TestF1003TicketNoteCutOrder(t *testing.T) {
 			}
 		}
 	})
-	// F-1025, owner answer E-66 (option (a′), P-123): what still does not fit
-	// after the last cut level is cut at a line boundary after the header
-	// line: whole lines are kept while they fit and the comment ends with the
-	// line …(truncated); when no line fits, the header and that line remain.
+	// The GRL-28 truncation case verifies a complete-line cut and the final truncation marker within
+	// the comment budget.
 	t.Run("what still does not fit is cut at a line boundary", func(t *testing.T) {
 		items := []any{}
 		for _, id := range []string{"1", "2", "3"} {

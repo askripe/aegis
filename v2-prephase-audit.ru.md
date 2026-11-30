@@ -662,3 +662,4 @@
 | youtrack-effector | Уточнены серверные часы intent, уже завершившийся owner и разные ветки HTTP 429. | Проверены ID, сценарии и новые ссылки. |
 | grafana-library | Разведены frozen data window и унаследованный deadline дочернего вызова. | Проверены ID, сценарии и новые ссылки. |
 | enrichment | Уточнены timestamp gate, defensive uncertain и отличие text-only от отключения enrichment. | Проверены ID, сценарии и новые ссылки. |
+| registry | Зафиксированы выбор retry при skew, порог размеров страницы, cursor и too_large. | Проверены ID, сценарии и новые ссылки. |

@@ -16,13 +16,12 @@ import (
 	"github.com/oklog/ulid/v2"
 )
 
-// MaxBody is the body limit of every procedure HTTP trigger.
-// See openspec/specs/reverse-channel/spec.md, RV-1.
+// MaxBody caps body reads in the legacy ordered HTTP trigger (PRC-18). ING-7 governs native
+// ingress separately.
 const MaxBody = 4 << 20
 
-// maxPayloadText is the text of the NATS refusal of a message over the
-// maximum payload; a run failing with it in its chain answers 413.
-// See openspec/specs/reverse-channel/spec.md, RV-2.
+// maxPayloadText identifies the oversize publication error mapped to HTTP 413 in the legacy
+// PRC-18 path.
 const maxPayloadText = "nats: maximum payload exceeded"
 
 // BusHandler returns the handler of the bus-triggered procedure p for
@@ -130,9 +129,8 @@ func tooLargeRefusal(err error) bool {
 	return false
 }
 
-// refuse answers with plain status text and writes a structured refusal record.
-// See openspec/specs/process-lifecycle/spec.md, IF-20.
-// See openspec/specs/reverse-channel/spec.md, RV-28.
+// refuse answers the legacy ordered HTTP trigger with plain status text and a structured refusal
+// record (PRC-18, IF-20).
 func (h *httpTrigger) refuse(w http.ResponseWriter, status int, err error) {
 	// Request and input-id failures are core-generated texts and therefore use
 	// the procedure's error_prefix when configured.

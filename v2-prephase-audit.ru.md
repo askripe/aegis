@@ -1,6 +1,6 @@
 # Aegis v2 — журнал аудита OpenSpec
 
-**Состояние.** Префаза 3 принята. Идёт Y-4-1676, обработан process-lifecycle.
+**Состояние.** Префаза 3 принята. Идёт Y-4-1676, обработан procedure-runtime.
 
 Срез для проверки — `243087a94bb497676a4d15c6a3b1da48c2d26ab0`. Справочная реализация и предыдущие тестовые срезы зафиксированы в [плане префаз](v2-prephase-plan.ru.md). Перечни ID ниже сняты из Git на базовом срезе. Ссылки на файлы ведут к текущей рабочей копии.
 
@@ -782,3 +782,4 @@ GAP-1–GAP-6 сохранены. Новые GAP-7–GAP-10 описывают �
 | reverse-channel (вычитка) | 12 блоков комментариев в 10 файлах | Удалены оставшиеся отсылки к выведенным RV, указаны действующие границы ordered/legacy. [reverse-channel](openspec/specs/reverse-channel/spec.md) |
 | linking (вычитка) | 10 блоков комментариев в 3 файлах | Старые тесты linking ссылаются на применимые PRC/IF и общие поля; ссылки на выведенные LNK удалены. [linking](openspec/specs/linking/spec.md) |
 | process-lifecycle (вычитка) | 4 блоков комментариев в 2 файлах | Legacy config больше не ссылается на YT-18 как на действующее требование. [process-lifecycle](openspec/specs/process-lifecycle/spec.md) |
+| procedure-runtime (вычитка) | 3 блоков комментариев в 1 файлах | Очищены указатели legacy HTTP runner на удалённые RV. [procedure-runtime](openspec/specs/procedure-runtime/spec.md) |

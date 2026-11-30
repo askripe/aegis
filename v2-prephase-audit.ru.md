@@ -1,6 +1,6 @@
 # Aegis v2 — журнал аудита OpenSpec
 
-**Состояние.** Префаза 3 принята. Идёт Y-4-1676, обработан event-bus.
+**Состояние.** Префаза 3 принята. Идёт Y-4-1676, обработан storage.
 
 Срез для проверки — `243087a94bb497676a4d15c6a3b1da48c2d26ab0`. Справочная реализация и предыдущие тестовые срезы зафиксированы в [плане префаз](v2-prephase-plan.ru.md). Перечни ID ниже сняты из Git на базовом срезе. Ссылки на файлы ведут к текущей рабочей копии.
 
@@ -742,3 +742,4 @@ GAP-1–GAP-6 сохранены. Новые GAP-7–GAP-10 описывают �
 | ingress | 4 блоков комментариев в 4 файлах | Привязаны drain, заголовок источника и telemetry по ING-3/8/11/13. [ingress](openspec/specs/ingress/spec.md) |
 | ingestion | 4 блоков комментариев в 4 файлах | Закреплён действующий MOD-24, старый payload у legacy handler обозначен как исторический. [ingestion](openspec/specs/ingestion/spec.md) |
 | event-bus | 5 блоков комментариев в 4 файлах | Привязаны обработка metadata, локализация отказа и повтор pull к IF-24/22. [event-bus](openspec/specs/event-bus/spec.md) |
+| storage | 0 блоков комментариев в 0 файлах | Проверены указатели IF-1–IF-5 и STR-1/2/6 в адаптерах. Область защиты raw records adapter остаётся GAP-2. [storage](openspec/specs/storage/spec.md) |

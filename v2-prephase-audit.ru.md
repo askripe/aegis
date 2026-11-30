@@ -1,6 +1,6 @@
 # Aegis v2 — журнал аудита OpenSpec
 
-**Состояние.** Последний проверенный каталог `migration` (Y-1-1672). Следующий по плану — `сводка аудита` (Y-1-1673).
+**Состояние.** Сводка Y-1-1673 подготовлена. Префаза 1 ожидает явной приёмки.
 
 Срез для проверки — `243087a94bb497676a4d15c6a3b1da48c2d26ab0`. Справочная реализация и предыдущие тестовые срезы зафиксированы в [плане префаз](v2-prephase-plan.ru.md). Перечни ID ниже сняты из Git на базовом срезе. Ссылки на файлы ведут к текущей рабочей копии.
 
@@ -542,6 +542,96 @@
 | Существующие данные и inventory перед rollout | Для миграции доступны инвентаризация и проверка существующего состояния. Fresh provision создаёт чистую инфраструктуру и не нуждается в экспорте v1, старых consumers или state replay. | [internal/migrate/inventory.go](internal/migrate/inventory.go) · [internal/migrate/provision.go](internal/migrate/provision.go) · [docs/v2/clean-install.md](docs/v2/clean-install.md) · [cmd/aegis/v2_provision_test.go](cmd/aegis/v2_provision_test.go) | TestMIG1_DataStaysInPlace, TestMIG2_InventoryBeforeCutover, TestMIG3_RolloutOrder, TestV2ProvisionFromStoresWithoutConsumers. | `MIG-1`, `MIG-2`, `MIG-3` | Условный режим или legacy | Различия в порядке действий сохранить в migration и clean-install. Общие store/consumer контракты нужны v2. |
 | Shadow host и копии состояния | Есть seed shadow, wiring отдельного host и префиксы subjects; операции использовали бы shadow stores. | [internal/migrate/shadow.go](internal/migrate/shadow.go) · [deploy/shadow/kustomization.yaml](deploy/shadow/kustomization.yaml) · [internal/host](internal/host) | TestMigrationSeedShadowValidationAndRecovery, TestHST9ShadowSubjectRewriting. Локальная конфигурация и автоматические тесты. | `MIG-4` | Условный режим или legacy | Shadow — опциональный эксплуатационный профиль. |
 | Equivalence с v1 под нагрузкой и контролируемый rollout | Срез содержит локальный сценарий чистого v2. Его результат не демонстрирует сравнение одинакового корпуса v1/v2 на трёх ingress или проверку реального production после cutover. | [cmd/aegis/v2_clean_workflow_test.go](cmd/aegis/v2_clean_workflow_test.go) · [openspec/specs/migration/spec.md](openspec/specs/migration/spec.md) | TestV2CleanInstallWorkflow и прежние локальные результаты. Подтверждение заявленных миграционных сценариев для этого среза отсутствует. | `MIG-5`, `MIG-9` | Не подтверждено | Требования относятся к миграции; для чистой установки эту проверку не использовать как её критерий. |
-| Consumer на F+1 и обработка сообщения старой формы | Takeover обеспечивает позицию F+1 на прежнем subject. Linking проверяет schema_version=2 и новые поля. В тесте F+1 событие строится v2 helper `testAlert`, что не подтверждает обработку Alert старого формата. | [internal/migrate/takeover.go](internal/migrate/takeover.go) · [internal/migrate/mig6_test.go](internal/migrate/mig6_test.go) · [procedures/processes/link.yaml](procedures/processes/link.yaml) | TestMIG6_ConsumerCutover, TestMIG6TakeoverCommand; сравнение с v1 описано в MOD-15 и сверено в module-contracts. | `MIG-6` | Расходится | Перенос границы sequence и семантическая обработка исторического сообщения — разные гарантии. Расхождение ограничено путём миграции. |
+| Consumer на F+1 и обработка сообщения старой формы | Takeover обеспечивает позицию F+1 на прежнем subject. Linking проверяет schema_version=2 и новые поля. В тесте F+1 событие строится v2 helper `testAlert`, что не подтверждает обработку Alert старого формата. | [internal/migrate/takeover.go](internal/migrate/takeover.go) · [internal/migrate/mig6_test.go](internal/migrate/mig6_test.go) · [procedures/processes/link.yaml](procedures/processes/link.yaml) | TestMIG6_ConsumerCutover, TestMIG6TakeoverCommand; сравнение с v1 описано в MOD-15 и сверено в ingestion. | `MIG-6` | Расходится | Перенос границы sequence и семантическая обработка исторического сообщения — разные гарантии. Расхождение ограничено путём миграции. |
 | Очистка после выдержки и ручной rollback/replay | Replay имеет инструменты поиска и передачи данных. Closure replay переносит тело старого сообщения, поэтому отсутствие валидного changed_at нельзя исправить заданием replay ID. Cleanup и switch сервиса требуют оператора. | [internal/migrate/replay.go](internal/migrate/replay.go) · [internal/migrate/replay_test.go](internal/migrate/replay_test.go) · [openspec/specs/migration/spec.md](openspec/specs/migration/spec.md) | TestMIG8_ReplayHooksPostsUnconsumedHooksToV1Routes, TestMIG8_ReplayLinksPublishesOneEventPerUnticketedOpenLink, TestMIG6_MIG8_ReplayClosureRepublishesV1MessagesAsStateHooks. Live миграция не выполнялась. | `MIG-7`, `MIG-8` | Условный режим или legacy | Ручной порядок и условие changed_at уже оговорены в MIG-6/MIG-8. Чистый профиль этот набор команд не использует. |
 | Изменение definitions/settings | Definitions подхватываются при рестарте host; skew регистрируется при совместной работе разных ревизий. | [internal/host/service.go](internal/host/service.go) · [internal/registry/register.go](internal/registry/register.go) | TestHST4DefinitionSetAndRolloutSkew. Сверка фактических ревизий, без production действий. | `MIG-10` | Совпадает | Указание на рестарт применимо и для чистой установки. |
+
+## Y-1-1673 — сводка префазы 1
+
+**Готово к приёмке.** Сверены 25 каталогов и 471 активный ID на срезе `243087a`. `MOD-15` и `YT-8` изучены как справочные. Их действующие замены `MOD-24` и `YT-20` покрыты строками ingestion и ticketing. Код и нормативные файлы в этой префазе не менялись.
+
+### Результаты и границы проверки
+
+Всего 190 строк. Один ID может фигурировать в нескольких сценариях, поэтому числа относятся к строкам, а не к уникальным требованиям.
+
+| Статус | Строк |
+|---|---:|
+| Совпадает | 128 |
+| Описано неполно | 37 |
+| Расходится | 10 |
+| Отсутствует | 0 |
+| Условный режим или legacy | 14 |
+| Не подтверждено | 1 |
+
+Целевые тесты в `internal/grafanalib`, `internal/modules/enrich`, `internal/registry`, `internal/host`, `internal/telemetry`, `internal/procedure`, `internal/runner`, `internal/migrate` и `cmd/aegis` прошли в Docker на `golang:1.26.10`, с read-only монтированием исходников. Предыдущий полный локальный прогон выполнен на `932026b`, его границы указаны в [плане](v2-prephase-plan.ru.md). Свежий прогон был выборочным. Внешние YouTrack, OTLP collector и Grafana, боевой Kubernetes и миграция данных v1 в текущей проверке не участвовали.
+
+### Порядок дополнения спецификации после приёмки
+
+1. Согласовать ingress и observability: OTLP, служебные заголовки, producer span и поведение без экспорта. Добавить фактические границы форматов входа и readiness.
+2. Пройти сквозной путь ingress → ingestion → event-bus → linking → ticketing → reverse-channel. Сверить правила `changed_at` и synthetic poll, входную валидацию и границы повтора.
+3. Внести подтверждённые границы хранения, исполнения и восстановления по владельцам из таблицы. Согласовать `IF-12`/`SCH-6`/`EFC-18`/`ENR-18`: `sent`, hand-back, штатный финальный исход и defensive `uncertain`. Описать порядок ошибок commit, бюджеты первого pull и shutdown.
+4. Зафиксировать различия native/ordered/legacy, опционального enrichment и исторических процедур миграции. Чистый профиль v2.0 использует provision без takeover/replay. Проверка migration parity относится к отдельному сценарию. Удаление legacy запланировано на v2.1.
+
+### Решения, которые нельзя вывести только из реализации
+
+- `ING-9` / `IF-7` / `LNK-13`. В пределах duplicate window повтор с тем же MsgID не создаёт вторую запись в JetStream. После окна публикация может получить новую sequence. Статическая сверка ветки открытого link показывает новый обычный переход с ростом `members` и новой публикацией `aegis.link` при том же ключе membership. Сквозной replay после окна не выполнялся. Требуется решить, нужна ли гарантия логической дедупликации по `(record,index)` после окна.
+- `MOD-6` / `STR-2`. Штатный stage создаёт record через Create-only, а адаптер позволяет прямые Put/Update на `record.*`. Нужно решить, ограничивается ли требование штатным владельцем или распространяется на адаптер.
+- `LNK-12` / `EFR-14`. Для плохого payload при существующем link действующий CEL возвращает `bad_payload` с прежним состоянием. Нужно утвердить этот outcome либо сохранить требование о transition error до отдельного решения по реализации.
+- `RV-3` / `RV-8` / `CLM-12`. Пустой `issue` проходит HTTP gate, но закрытие его отвергает. Место отказа определяет внешний HTTP-контракт. Требование валидного `changed_at` и HTTP 400 для отсутствующего или невалидного значения сохраняются.
+
+Для подтверждённых уточнений сохраняется ID. Замена поведения требует нового ID и справочной пометки для прежнего требования. Если согласованное требование предполагает изменение кода, соответствующую строку оставить открытой и вынести отдельно.
+
+### Реестр пробелов, расхождений и неподтверждённых сценариев
+
+В колонке каталога указан раздел журнала с кодом и доказательствами. Строки условных и legacy режимов остаются в этих разделах.
+
+| Каталог и шаг | ID | Статус | Сценарий и последствие |
+|---|---|---|---|
+| ingress (Y-1-1648) | `ING-1`, `ING-13` | Расходится | Для ingress включён OTLP. При включённом экспорте у ingress есть ещё один сетевой получатель. Владелец ingress, зависимость observability. |
+| ingress (Y-1-1648) | `ING-3` | Расходится | Любой принятый hook, включая выключенный экспорт traces. Получатели видят два служебных заголовка сверх списка `ING-3`. Владелец ingress, зависимость observability. |
+| ingress (Y-1-1648) | `ING-4` | Описано неполно | YouTrack state/comment с неверным JSON-типом или отсутствующим ключом. Интеграции нужен точный формат signed int64 без экспоненты или дробной записи. Владелец ingress. |
+| ingress (Y-1-1648) | `ING-5` | Описано неполно | У platform stream другой `max_bytes`, либо NATS долго отвечает. Согласовать формулировку default и задокументировать срок ответа. Владельцы ingress и storage. |
+| ingress (Y-1-1648) | `ING-6`, `ING-3` | Описано неполно | Файл секрета с переводом строки или два имени с одним bearer/header secret. Эти условия влияют на запуск и на идентичность отправителя в сообщении. Владелец ingress. |
+| ingress (Y-1-1648) | `ING-8` | Описано неполно | NATS или stream недоступны, либо процесс начинает завершение. Основной порядок соблюдается. Поведение при медленном INFO-запросе зависит от неуказанного предела. Владелец ingress. |
+| ingress (Y-1-1648) | `ING-9` | Расходится | Stage сохранил запись и опубликовал один алерт, затем получил повтор того же webhook после потери ACK. После истечения окна JetStream может сохранить второй event. Владелец ingress совместно с event-bus. Реакция linking проверяется в Y-1-1652. [Предыдущий разбор](v2-spec-consistency.ru.md) |
+| ingress (Y-1-1648) | `ING-10` | Описано неполно | В результате внешней записи команды отсутствует timestamp изменения. Источник synthetic events должен явно описать условие, при котором событие не выйдет, и проверку диапазона. Владельцы ticketing и commands, ссылка из ingress. |
+| ingress (Y-1-1648) | `ING-13` | Расходится | Реальная публикация через штатный NATS transport с активным telemetry runtime. Смена span ID влияет на дерево трассы у получателя. Владелец ingress совместно с observability и event-bus. |
+| ingestion (Y-1-1649) | `MOD-3` | Описано неполно | Некорректный прямой hook или дата вне диапазона ULID. Нормативный ID описывает правильную запись. Отдельно описать отказ для прямого сообщения. Владелец ingestion. |
+| ingestion (Y-1-1649) | `MOD-14`, `MOD-16`, `MOD-20` | Описано неполно | Публикация второго элемента ошиблась, а первый уже подтверждён. Слова «оставшиеся» и «дедуплицирует» требуют явно указать повтор всего списка и границу окна. Основная запись по ING-9 в ingress. |
+| ingestion (Y-1-1649) | `MOD-23` | Описано неполно | Трасса hook валидна, испорчена или отсутствует. MOD-23 описывает нормальную трассу. Зафиксировать fallback и служебные заголовки у владельца observability, см. ING-3/13. |
+| event-bus (Y-1-1650) | `IF-12` | Расходится | Последняя доставка ordered/process и advisory effector. Сценарий IF-12 с max_attempts+2 расходится с фактическим MaxDeliver по EFC-5 и hand-back SCH-6 при sent. Владелец event-bus. |
+| event-bus (Y-1-1650) | `IF-24` | Описано неполно | Pull error, остановка, metadata и ack failure. IF-24 оставляет «defined actions» без точных границ для startup и runtime. Владельцы event-bus и process-lifecycle. |
+| storage (Y-1-1651) | `MOD-6`, `STR-2` | Описано неполно | Прямая запись во внутренний records adapter. Create-only действует на штатном пути, а не как полная защита адаптера. Владелец storage. |
+| storage (Y-1-1651) | `IF-14` | Описано неполно | Provision на пустом stream или startup обычного host. Таблица IF-14 оставляет bridge.* вне перечня разрешённых ключей, хотя SCH-6 использует маркеры. Владелец storage, зависимость effect-scheduler. |
+| storage (Y-1-1651) | `LNK-16`, `STR-1`, `STR-2`, `STR-3`, `STR-6` | Расходится | Нативное закрытие и конкурентные записи data. Сценарий LNK-16 с Put применим к старому ordered пути. Native заменяет link через CAS по STR-6/EFR-7. Владелец storage. |
+| linking (Y-1-1652) | `LNK-2`, `LNK-12` | Расходится | Валидные и невалидные native события. LNK-12 ссылается на EFR-14 как на transition error для существующего link. CEL возвращает допустимый outcome, а не ошибку вычисления. Владелец linking. |
+| linking (Y-1-1652) | `LNK-13`, `LNM-2` | Описано неполно | Тот же record/index повторно опубликован после окна JetStream и получил новую sequence. Нужно явно отделить повтор доставки прежнего события от нового сообщения того же record/index. Главная запись ING-9, владелец поведения linking. |
+| ticketing (Y-1-1653) | `YT-10`, `TKM-14` | Описано неполно | Нет runbook_url, слишком длинный runbook либо не помещается обязательная часть snapshot. Не описаны все условия валидации/decline на входе ticket. Владелец ticketing. |
+| reverse-channel (Y-1-1654) | `RV-3`, `RV-8`, `RV-22`, `RV-23`, `CLM-12` | Описано неполно | Workflow прислал state hook, либо состояние пришло прямо из bus. Пустой issue проходит HTTP string gate, но закрытие его не принимает. Реальный внешний workflow не проверялся. Владелец reverse-channel совместно с ingress. |
+| reverse-channel (Y-1-1654) | `RV-9`, `CLM-2` | Описано неполно | Нечитаемый либо некорректный результат чтения индекса. Точный ответ на повреждённый индекс и повторы store.get стоит закрепить в reverse-channel. |
+| commands (Y-1-1655) | `CMD-18` | Описано неполно | Группа committed, но финальное событие без changed_at. Нужно закрепить ветку пропуска и условия появления changed_at. Владелец commands, отсылка из ingress ING-10. |
+| reconciliation (Y-1-1656) | `RCN-6`, `RCN-7`, `RCN-10` | Описано неполно | Перед repair, частичный run или таймаут страницы/отказ sink. RCN-6 описывает базовую отчётную форму, RCN-10 общие бюджеты. Форма stopped и поведение каждого sink требуют явного контракта reconciliation. |
+| aggregation (Y-1-1657) | `AGG-2`, `AGG-7` | Описано неполно | Владелец queued/inflight item отменён, но есть duplicate waiters. Уточнить распределение результата при отмене в AGG-7/EFR-18. Владелец aggregation. |
+| effect-runtime (Y-1-1658) | `EFR-7`, `EFR-8` | Описано неполно | Post-commit flush ошибается, включая CAS-shaped ошибку. Добавить сценарий различения pre-commit conflict и post-commit retry. Владелец effect-runtime. |
+| effect-runtime (Y-1-1658) | `EFR-28`, `EFR-29` | Описано неполно | Group steps не ответили, компенсация, halt и ручной resume. EFR-29 требует replay safety, а фактическое окно из 16 операций и сохранение при reset явнее зафиксированы в тестах. Владелец effect-runtime. |
+| outbox (Y-1-1660) | `OBX-5` | Описано неполно | Некорректная запись либо publish/Get первой из списка завершился ошибкой. Обещание «process each entry» не задаёт прекращение обхода при ошибке. Указать, что происходит с последующими ready entries. Владелец outbox. |
+| effector-contract (Y-1-1661) | `EFC-18`, `EFC-9` | Описано неполно | После двух hand-back отправленной записи никто не завершил reconcile. Нужна явная оговорка в EFC-18 для bridge terminal outcome и ссылка на SCH-6. |
+| effector-contract (Y-1-1661) | `EFC-15` | Описано неполно | Host регистрирует новую ревизию или заново пишет ту же ревизию. Семантика same revision и удержания принятых ревизий требует явного описания. Владельцы effector-contract и grafana-library. |
+| effector-contract (Y-1-1661) | `EFC-16` | Описано неполно | Startup без припаркованного pull или истёк grace остановки. Нужно явно отделить бюджет attempt от timeouts первого pull, settlement и удаления registry. Владелец effector-contract, зависимость process-lifecycle. |
+| rate-limiting (Y-1-1662) | `RLM-8`, `RLM-9` | Описано неполно | Доставка с waiting завершилась, новая delivery того же cmd_id уже началась. Тесты закрепляют границу жизни in-memory dedup и сохранение более новой записи. Владелец rate-limiting. |
+| effector-primitives (Y-1-1663) | `PRIM-17` | Описано неполно | Потерянный ответ, reconciliation отвечает усечённым списком либо reliable miss. Сценарий truncated miss и различие между безопасной отсрочкой и повторной записью нужно сделать явными. Владелец effector-primitives. |
+| effector-primitives (Y-1-1663) | `PRIM-24` | Описано неполно | Загрузка или обновление registry query templates. Уточнение жизненного цикла регистрации записано у EFC-15. Необходима согласованная ссылка из PRIM-24. |
+| youtrack-effector (Y-1-1664) | `YTE-7` | Расходится | Другая команда встречает orphan intent или прежний owner уже завершён. YTE-7 сравнивает created_at и описывает наличие sent без исключения для уже записанного done. Владелец youtrack-effector, зависимость STR-5. |
+| youtrack-effector (Y-1-1664) | `YTE-7`, `YTE-8` | Описано неполно | YouTrack вернул 429 при первом send либо после повторной записи. Нужно явно отделить первый send от repeat при операции, которая уже была отправлена ранее. Владелец youtrack-effector совместно с effector-contract. |
+| grafana-library (Y-1-1665) | `GRL-4`, `GRL-19` | Описано неполно | Backlog: runtime commit существенно позже времени event при child call. Нужна явная связь между дедлайнами caller/callee и окном запроса. Владелец grafana-library совместно с effect-runtime. |
+| enrichment (Y-1-1666) | `ENR-2` | Описано неполно | starts_at/created_at имеют строковый тип, но не распознаются как timestamp. Уточнить допустимые форматы timestamp в ENR-2 и согласовать с producer TEV. Владелец enrichment. |
+| enrichment (Y-1-1666) | `ENR-17`, `ENR-18`, `ENR-26` | Описано неполно | Нет рендера, item упал либо входной result содержит uncertain. Пометить применимость defensive ветки и отдельно описать финальный исход штатных записей по EFC-18. |
+| enrichment (Y-1-1666) | `ENR-6`, `ENR-17`, `ENR-24` | Описано неполно | Выбран text-only профиль с выключенным render. Явно развести render.disabled, optional targets и отключение всего плана. Владелец enrichment. |
+| registry (Y-1-1667) | `REG-6`, `REG-9` | Описано неполно | Живые replica одного target разошлись в retry policy. Добавить правило выбора retry и видимость skew при rollout. Владелец registry. |
+| registry (Y-1-1667) | `REG-14` | Описано неполно | Core read/write target и страница из больших records. Контракт страницы должен описывать sizing/cursor и значение ошибки oversized. Владелец registry, потребитель reconciliation. |
+| module-host (Y-1-1668) | `HST-6` | Описано неполно | NATS не держит первый pull после создания durable или истёк drain. Описать разные последствия на startup и после activation и порядок работы после исчерпания drain. Владелец module-host, зависимость process-lifecycle. |
+| process-lifecycle (Y-1-1669) | `IF-21` | Описано неполно | Сигнал остановки и исчерпание drain. Описать границу между drain и post-drain в process-lifecycle, увязать с HST-6. |
+| observability (Y-1-1670) | `OBS-2` | Расходится | Выключенный экспорт и входящий traceparent. Сценарий требует совпадения trace ID и выполняется. Основной текст об unchanged context и no-op tracer нужно привести в соответствие с кодом и OBS-4. |
+| procedure-runtime (Y-1-1671) | `PRC-15` | Описано неполно | Создание issue через ordered host. Нужно явно указать, кому принадлежит lookup и cache, и описать обработку ответов effector отдельно от прямого legacy клиента. |
+| migration (Y-1-1672) | `MIG-5`, `MIG-9` | Не подтверждено | Equivalence с v1 под нагрузкой и контролируемый rollout. Требования относятся к миграции; для чистой установки эту проверку не использовать как её критерий. |
+| migration (Y-1-1672) | `MIG-6` | Расходится | Consumer на F+1 и обработка сообщения старой формы. Перенос границы sequence и семантическая обработка исторического сообщения — разные гарантии. Расхождение ограничено путём миграции. |

@@ -227,9 +227,8 @@ func TestMIG8_ReplayLinksPublishesOneEventPerUnticketedOpenLink(t *testing.T) {
 	if err := json.Unmarshal(publication.Data, &event); err != nil {
 		t.Fatal(err)
 	}
-	// E-25 / F-88 mandatory fix: the replayed event is exactly the v1 LNK-9
-	// form {link, record, alert}; the v1 ticket procedure rejects a payload
-	// with more than three members.
+	// The MIG-8 replay step produces the three-member link event required by the legacy ordered
+	// ticket procedure.
 	if len(event) != 3 || event["link"] != "link.aaaa" || event["record"] != "record.01BBBB" || event["alert"] != float64(1) {
 		t.Fatalf("event = %+v, want exactly the v1 three-member form of the latest membership of episode 4711", event)
 	}

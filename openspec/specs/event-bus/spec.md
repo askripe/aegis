@@ -26,9 +26,7 @@ Publish SHALL wait for a JetStream acknowledgement and return the acknowledged s
 
 ### Requirement: IF-7 — Message-id deduplication
 
-Change (v1): the duplicate window is configured as `nats.duplicate_window` (default 10 min), read by every role, instead of the fixed 2 min in `internal/natsx/ensure.go`, because ingress deduplicates hook retries across replicas by message id (`ING-5`).
-
-Re-publishing within the stream duplicate window with the same message id SHALL create no second stream message and SHALL return the first message's sequence with the duplicate flag set. Recheck requests on `aegis.effect.recheck.<target>` SHALL use message id `recheck:<cmd_id>` (`RCN-14`, `EFC-19`), so a repeated request inside the window is one message. Every role that creates the stream SHALL create it with duplicate window `nats.duplicate_window` (2–60 min, default 10 min); on the existing stream the duplicate window is set by the values of the NATS platform component, which SHALL equal `nats.duplicate_window` (`IF-14`, `MIG-3` step 3); `ingress.dedup_window` SHALL be less than or equal to it (`ING-5`).
+Re-publishing within the stream duplicate window with the same message id SHALL create no second stream message and SHALL return the first message's sequence with the duplicate flag set. Recheck requests on `aegis.effect.recheck.<target>` SHALL use message id `recheck:<cmd_id>` (`RCN-14`, `EFC-19`), so a repeated request inside the window is one message. Every role that creates the stream SHALL create it with `nats.duplicate_window` (2–60 min, default 10 min). For a pre-created stream, the NATS platform settings SHALL match that configured value. The actual JetStream window is the effective ingress window and SHALL equal `ingress.dedup_window` (`ING-5`, `IF-14`).
 
 #### Scenario: Retry after 5 minutes
 

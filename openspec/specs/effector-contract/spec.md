@@ -203,7 +203,7 @@ When a command finishes with any status other than `ok`, the effector SHALL reco
 
 ### Requirement: EFC-10 — Expired command
 
-An effector SHALL NOT start an attempt after the command's `not_after`; it SHALL finish the command with status `expired` and class `expired` under `EFC-9`. A delivery that finds `sent.<cmd_id>` SHALL reconcile under `EFC-6`, including its reconcile grace, even after `not_after`, and SHALL NOT finish `expired` for that reason; a reconciliation that only lists and sends no write is not an attempt under this requirement.
+An effector SHALL NOT start a new attempt at or after the command's `not_after`. At that point a valid command with neither `done.<cmd_id>` nor `sent.<cmd_id>` SHALL finish with status and class `expired` under `EFC-9`. An existing `done.<cmd_id>` SHALL be reused under `EFC-6`. A delivery that finds `sent.<cmd_id>` and no final result SHALL honor the reconcile grace and reconcile even after `not_after` under `EFC-6` and `PRIM-17`. A repeat permitted by `PRIM-17` is part of settling the recorded write. It requires a reliable miss, the same external identity, and a remaining repeat budget. The final result SHALL follow `EFC-18`.
 
 #### Scenario: Command waited in backlog
 
@@ -211,11 +211,17 @@ An effector SHALL NOT start an attempt after the command's `not_after`; it SHALL
 - **WHEN** C is first delivered after t
 - **THEN** the effector SHALL make no external request and SHALL publish an `expired` result
 
-#### Scenario: Lost write answer reconciled after the deadline
+#### Scenario: Recorded write found after the deadline
 
 - **GIVEN** `sent.C` exists, `done.C` does not, and C is redelivered after its `not_after` and after the reconcile grace
-- **WHEN** the effector handles the delivery
-- **THEN** it SHALL list, finish `ok` with the found effect or `uncertain` `unreconciled` if absent, and SHALL NOT finish `expired`
+- **WHEN** reconciliation finds the recorded effect
+- **THEN** the effector SHALL finish `ok` with the found effect and SHALL NOT repeat the write
+
+#### Scenario: Recorded write cannot be confirmed after the deadline
+
+- **GIVEN** `sent.C` exists, `done.C` does not, the reconcile grace and `not_after` have passed, and the repeat budget is exhausted
+- **WHEN** reconciliation returns a reliable miss
+- **THEN** the effector SHALL publish one final `failed` result with class `permanent` and code `write_not_confirmed` under `EFC-18`
 
 ### Requirement: EFC-11 — Idempotent execution and external identities
 

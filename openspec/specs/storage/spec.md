@@ -102,18 +102,24 @@ No other bucket SHALL be created; the domain modules add no bucket of their own 
 
 The stream SHALL use discard policy **new**: when the stream reaches `max_bytes`, a publish SHALL be rejected rather than the oldest message being dropped, so that no unacknowledged message (including a hook not yet ingested) is lost silently; ingress SHALL answer such a rejected publication `503` and the sender SHALL retry (`ING-5`). Stream bytes above 70 % of `max_bytes` SHALL raise an alert; the fill ratio is an aegis saturation metric (observability capability), and the alert rule ships with the deployment. NATS server metrics are not aegis metrics (SRE-1258). The stream compatibility check at startup SHALL expect MaxAge 30 d, the configured `max_bytes` and discard new instead of MaxAge 0; the platform values apply these limits to the restored v1 stream (`MIG-3` step 3).
 
-A pre-existing store whose `max_bytes` differs SHALL be a warning. Concurrent ensure by several instances SHALL be safe: create-if-absent, then compare. A pre-existing store whose hard requirements (storage, subjects, TTL, and for the stream the discard policy) conflict (for the data bucket also per-message TTL not allowed, `STR-8`) SHALL stop that instance's startup; differences in duplicate window, history, `max_bytes` or replicas SHALL be warnings, except a duplicate window below `ingress.dedup_window`, which SHALL stop ingress startup. In particular a data bucket with any bucket TTL SHALL stop host startup, because records with a record location never expire (`STR-7`); a data bucket that does not allow per-key TTL (`STR-8`) SHALL stop host startup as well.
+A pre-existing store whose `max_bytes` differs SHALL be a warning. Concurrent ensure by several instances SHALL be safe: create-if-absent, then compare. A pre-existing store whose hard requirements (storage, subjects, TTL, and for the stream the discard policy) conflict (for the data bucket also per-message TTL not allowed, `STR-8`) SHALL stop that instance's startup. Differences in duplicate window, history, `max_bytes` or replicas SHALL be warnings, except that ingress SHALL refuse startup if the actual stream duplicate window differs in either direction from `ingress.dedup_window` (`IF-7`, `ING-5`). In particular a data bucket with any bucket TTL SHALL stop host startup, because records with a record location never expire (`STR-7`); a data bucket that does not allow per-key TTL (`STR-8`) SHALL stop host startup as well.
 
 #### Scenario: Ingress touches no bucket
 
 - **WHEN** an ingress instance starts
 - **THEN** it SHALL read stream and consumer info only and create or read no KV bucket
 
-#### Scenario: Short duplicate window
+#### Scenario: Mismatched duplicate window
 
-- **GIVEN** the stream duplicate window is 2 min and `ingress.dedup_window` is 10 min
+- **GIVEN** `ingress.dedup_window` is 10 min and the actual stream duplicate window is 2 min or 20 min
 - **WHEN** ingress starts
 - **THEN** startup SHALL fail naming `duplicate_window`
+
+#### Scenario: Matching duplicate window
+
+- **GIVEN** the actual stream duplicate window and `ingress.dedup_window` are equal and all other ingress prerequisites are met
+- **WHEN** ingress starts
+- **THEN** the duplicate-window check SHALL pass
 
 #### Scenario: Data bucket with a TTL
 

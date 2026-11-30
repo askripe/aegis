@@ -94,7 +94,7 @@ An authenticated state or comment hook whose body is not a JSON object or whose 
 
 ### Requirement: ING-5 — Publication, deduplication window and answer
 
-Ingress SHALL answer `200` with JSON `{"accepted":"in:<dedup_key>","duplicate":<bool>}` only after JetStream acknowledged the publication (`IF-6`), where `duplicate` is the acknowledgement's duplicate flag. Hook deduplication SHALL use `ingress.dedup_window` (default 10 min, range 2–60 min, subject to the Alertmanager gate of `ING-12`), which SHALL NOT exceed the stream duplicate window `nats.duplicate_window` (`IF-7`). A publication failure or timeout SHALL be answered `503` with the status text only; the hook MAY have been stored and a retry SHALL be deduplicated within the window. The stream named by `nats.stream` uses discard policy `new` with `max_age` 30 d and `max_bytes` 6 GiB (`IF-14`): a full stream SHALL reject the publication, ingress SHALL answer `503` and the sender retries, so no hook is dropped silently; the alert at 70 % of `max_bytes` is owned by `IF-14`. After the body is read, publication SHALL continue independently of client cancellation within its own deadline (`IF-23`).
+Ingress SHALL answer `200` with JSON `{"accepted":"in:<dedup_key>","duplicate":<bool>}` only after JetStream acknowledged the publication (`IF-6`), where `duplicate` is the acknowledgement's duplicate flag. Hook deduplication SHALL use the actual JetStream duplicate window (`IF-7`). `ingress.dedup_window` (default 10 min, range 2–60 min, subject to `ING-12`) SHALL equal that window. Ingress SHALL refuse startup on a mismatch under `IF-14`. A publication failure or timeout SHALL be answered `503` with the status text only; the hook MAY have been stored and a retry SHALL be deduplicated within the window. The stream named by `nats.stream` uses discard policy `new` with `max_age` 30 d and `max_bytes` 6 GiB (`IF-14`): a full stream SHALL reject the publication, ingress SHALL answer `503` and the sender retries, so no hook is dropped silently; the alert at 70 % of `max_bytes` is owned by `IF-14`. After the body is read, publication SHALL continue independently of client cancellation within its own deadline (`IF-23`).
 
 #### Scenario: Retry of a published hook
 
@@ -206,7 +206,7 @@ Identical Alertmanager bodies received within `ingress.dedup_window` SHALL be on
 
 - **GIVEN** one receiver has `group_interval` 5 min
 - **WHEN** the window is fixed
-- **THEN** `ingress.dedup_window` SHALL be set below 5 min and at least 2 min, for example 4 min, and `nats.duplicate_window` SHALL remain at least that value (`IF-7`)
+- **THEN** `ingress.dedup_window` SHALL be set below 5 min and at least 2 min, for example 4 min, and the actual stream duplicate window and `nats.duplicate_window` SHALL equal that selected value (`IF-7`, `IF-14`)
 
 ### Requirement: ING-13 — Trace context on hook messages
 

@@ -6,7 +6,7 @@ Prepare Aegis v2.0 for a clean installation. Retain the imported implementation 
 
 Prepare a separate GitHub history with exactly two commits: an audited v1 snapshot for historical reference, followed by the audited v2 snapshot. Keep the detailed working history locally.
 
-**Status: Phase 1 in progress. Y-1-1438 is complete. The first unchecked step is Y-1-1505.**
+**Status: Phase 1 in progress. Y-1-1505 is complete. The first unchecked step is Y-1-1440.**
 
 The local [v1 production plan](production-update-plan.md) is the model for checkpoints, explicit gates, and evidence. Its deployment procedures and production permissions do not carry over to this plan.
 
@@ -72,7 +72,9 @@ Use the existing OpenSpec and runbook as the basis for the clean profile. Preser
 - [x] **Y-1-1424 — Apply the architecture delta.** Verified 336 operations over enrichment and 471 unique IDs with 894 scenarios across 25 capabilities. Checkpoint `3bbf050`.
 - [x] **Y-1-1504 — Define the clean-install profile.** The [profile](docs/v2/clean-install.md) starts with empty stores, makes consumer and target readiness explicit, and scopes `MIG-*` to installations that choose migration. The runbook and code were checked. Runtime verification is Y-2-1506. This replaces the earlier broad clean-install rewrite Y-1-1426. Checkpoint `b1a1071`.
 - [x] **Y-1-1438 — Finish the ingress and bus contract.** Aligned `ING-4`, `ING-10`, `RV-3`, `RV-8`, `RV-12`, `RV-22` and `CLM-12` with mandatory `changed_at`. Reviewed valid publication, HTTP 400 with no publication for invalid input, rejection of malformed state messages that bypass ingress, duplicate identity and stale-event ordering. `MIG-6` records the legacy replay limitation. Implementation and executable tests follow in Y-2-1445.
-- [ ] **Y-1-1505 — Reconcile the remaining targeted contract conflicts.** Review effective duplicate-window equality and the `EFC-10`/`EFC-18` disagreement over write outcomes. Record the decision and test expectation for each conflict separately. The callback contract belongs to Y-1-1438.
+- [x] **Y-1-1505 — Reconcile the remaining targeted contract conflicts.** Aligned the specification with the behavior already implemented and tested. The callback contract remains in Y-1-1438.
+  - **Duplicate window (`IF-7`, `IF-14`, `ING-5`, `ING-12`).** The actual JetStream window equals `ingress.dedup_window`. A narrower or wider stream window prevents ingress startup. Docker checks passed: `TestV2IngressDedupWindowMustEqualStreamDuplicateWindow` and `TestIF7MessageIDDeduplication`.
+  - **Write outcomes (`EFC-10`, `EFC-18`).** An unstarted command without a recorded outcome expires at its deadline. A recorded write is reconciled after the grace period even beyond the deadline. Finding the effect returns `ok`. A reliable miss after the repeat budget is exhausted returns one `failed/permanent/write_not_confirmed` result. Docker checks passed: `TestEFC_10_ExpiredCommand` and `TestYTE_8_LostCreateAnswerFieldSearchAndRepeat`.
 - [ ] **Y-1-1440 — Review linking and ticketing release blockers.** Resolve the applicable `YT-9`/`TKM-7` comment rule and identify any link or ticket behavior that prevents clean acceptance. Confirm test expectations for first firing, repeat, closure and reopen. Retain legacy index fields and readers for v2.0.
 - [ ] **Y-1-1441 — Review storage and lifecycle release blockers.** Confirm resource ownership, consumer readiness and retention rules needed for a fresh install. Record gaps in the acceptance criteria. Defer comprehensive reconciliation of the inherited v1 requirements.
 - [ ] **Y-1-1427 — Set v2 specification and publication boundaries.** Identify the maintained OpenSpec, the applicable clean profile and the historical proposals. Check links and record which remaining issues must be resolved before v2.0.
@@ -158,3 +160,4 @@ Use Git-tracked summaries for decisions and reproducible checks. Raw logs, rende
 | 2026-11-30 | Y-1-1504 | Owner scoped v2.0 to clean installation and deferred legacy removal to v2.1. Added the clean profile and checked bootstrap against the runbook and code. | Rehearse from empty stores later under Y-2-1506. |
 | 2026-11-30 | Checklist order | Converted active steps and gates to checkboxes. Set the first unchecked step to Y-1-1438 and moved legacy retirement to the deferred v2.1 checklist. | Resume at Y-1-1438 after an explicit execution command. |
 | 2026-11-30 | Y-1-1438 | Completed the spec and scenario consistency check for mandatory `changed_at`, including `RV-3` and messages that bypass ingress. Recorded the legacy replay limit and left implementation for Y-2-1445. | Stop before Y-1-1505. |
+| 2026-11-30 | Y-1-1505 | Aligned the stream and ingress duplicate-window rules and the expired-command scenarios. Checked five requirement blocks, ran four focused Go tests in Docker with exit code 0, and left application code unchanged. | Stop before Y-1-1440. |

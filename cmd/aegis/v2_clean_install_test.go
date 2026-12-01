@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -130,14 +131,23 @@ func TestV2CleanInstallBootstrap(t *testing.T) {
 	startCleanInstallRole(t, cfg, config.EffectorRole("youtrack"))
 	checkHost := func(address string) map[string]time.Time {
 		t.Helper()
+		if server.ConsumerExists("AEGIS", "closure") {
+			t.Fatal("fresh installation created the legacy closure consumer")
+		}
 		ready := make(map[string]time.Time)
 		for _, name := range []string{"stage-ingest", "proc-aggregate", "proc-closure", "proc-link", "proc-ticket"} {
 			var info struct {
 				Created    time.Time `json:"created"`
 				NumWaiting int       `json:"num_waiting"`
+				Config     struct {
+					Filters []string `json:"filter_subjects"`
+				} `json:"config"`
 			}
 			if err := server.JS("CONSUMER.INFO.AEGIS."+name, nil, &info); err != nil || info.Created.IsZero() || info.NumWaiting < 1 {
 				t.Fatalf("%s is not fetching: %+v, error=%v", name, info, err)
+			}
+			if name == "proc-closure" && (!slices.Contains(info.Config.Filters, "aegis.in.youtrack.state") || slices.Contains(info.Config.Filters, "aegis.youtrack")) {
+				t.Fatalf("unexpected closure filters: %v", info.Config.Filters)
 			}
 			ready[name] = info.Created
 		}

@@ -78,21 +78,40 @@ func TestCMD18_ChangedAtIsTheWriteResolutionTime(t *testing.T) {
 // is published (ING-10 forbids a publication-time changed_at), while the
 // user-visible reply still runs.
 func TestCMD18_CommitWithoutResolutionTimeDeclinesTrigger(t *testing.T) {
-	h := newCommandHarness(t)
-	h.comment(t, "8-close-noon", "SRE-12", "ivanov", "/aegis close", "")
-	h.finishIndexAndOneLink(t, "SRE-12", "H", "42")
-	h.publisher.pop(t, "aegis.sig.link")
-	h.answerGroup(t, "8-close-noon", "H", "closed", "")
-	_, finalWrite := h.publisher.popCommand(t, "youtrack.set_state")
-	h.answer(t, finalWrite, "ok", map[string]any{"changed": true, "resolved": nil}, nil)
-	if got := h.publisher.count("aegis.in.youtrack.state"); got != 0 {
-		t.Fatalf("committed close without a resolution time published %d synthetic resolutions", got)
-	}
-	if got := h.publisher.count("aegis.cmd.youtrack.comment"); got != 1 {
-		t.Fatalf("committed close reply count = %d", got)
-	}
-	_, reply := h.publisher.popCommand(t, "youtrack.comment")
-	if reply.Args["text"] != "closed as Done" {
-		t.Fatalf("close reply = %+v", reply.Args)
+	for _, tc := range []struct {
+		name, text, step, outcome, reply string
+		writeOutput                      map[string]any
+	}{
+		{"close", "/aegis close", "close", "closed", "closed as Done", map[string]any{"changed": true, "resolved": nil}},
+		{"relink", "/aegis relink SRE-40", "relink", "relinked", "relinked to SRE-40", map[string]any{"changed": true}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h := newCommandHarness(t)
+			const comment = "8-no-resolution-time"
+			h.comment(t, comment, "SRE-12", "ivanov", tc.text, "")
+			h.finishIndexAndOneLink(t, "SRE-12", "H", "42")
+			step := decodeCommandPublication(t, h.publisher.pop(t, "aegis.sig.link"))
+			if step["signal"] != tc.step || h.publisher.count("aegis.in.youtrack.state") != 0 {
+				t.Fatalf("unexpected link step or early resolution: %+v", step)
+			}
+			h.answerGroup(t, comment, "H", tc.outcome, "")
+			if tc.name == "relink" {
+				_, linkWrite := h.publisher.popCommand(t, "youtrack.link_issues")
+				h.answer(t, linkWrite, "ok", map[string]any{"changed": true}, nil)
+			}
+			_, finalWrite := h.publisher.popCommand(t, "youtrack.set_state")
+			h.answer(t, finalWrite, "ok", tc.writeOutput, nil)
+			commit := decodeCommandPublication(t, h.publisher.pop(t, "aegis.sig.link"))
+			if commit["signal"] != "commit" || commit["op"] != step["op"] {
+				t.Fatalf("group commit = %+v, initial step = %+v", commit, step)
+			}
+			if count := h.publisher.count("aegis.in.youtrack.state"); count != 0 {
+				t.Fatalf("committed group without a resolution time published %d synthetic resolutions", count)
+			}
+			_, reply := h.publisher.popCommand(t, "youtrack.comment")
+			if reply.Args["text"] != tc.reply || h.publisher.count("aegis.cmd.youtrack.comment") != 0 {
+				t.Fatalf("unexpected reply: %+v", reply.Args)
+			}
+		})
 	}
 }

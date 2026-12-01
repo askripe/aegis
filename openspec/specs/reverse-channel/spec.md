@@ -345,23 +345,27 @@ with no mutation of closure state or link state.
 
 ### Requirement: CLM-14 — v1 closure procedure until cleanup
 
-The v1 ordered closure procedure, its durable consumer and the core route `/v1/youtrack` SHALL run unchanged until
-MIG-7 and SHALL then be removed; their v1 requirements (RV-6, RV-7, RV-14, RV-25, RV-27) are not restated. Before
-MIG-7 the v2 `closure` type runs only as migration sets it (shadow or cutover, MIG-1, MIG-5). The `closure` module
-introduces no expected difference for MIG-5 beyond the ingress dedup of resolutions (ING-4).
+During migration from v1, the v1 ordered closure procedure, its durable and its core route `/v1/youtrack` SHALL remain available for the coexistence and rollback paths until `MIG-7`. The native `closure` type SHALL follow the migration's shadow or cutover rules (`MIG-1`, `MIG-5`, `MIG-6`) during that period. The `closure` module introduces no expected difference for `MIG-5` beyond the ingress deduplication of resolutions (`ING-4`).
+
+A fresh v2 installation SHALL start the native `proc-closure` through normal provisioning and host readiness under `IF-15`. This path has no legacy closure durable or `MIG-7` prerequisite.
 
 #### Scenario: After cleanup
 - **GIVEN** MIG-7 has completed
 - **WHEN** a YouTrack resolution hook arrives
 - **THEN** only the `closure` process SHALL handle it and no v1 closure consumer SHALL exist
 
+#### Scenario: Fresh v2 installation
+- **GIVEN** empty v2 resources with `closure` enabled
+- **WHEN** provisioning and the normal host finish startup under `IF-15`
+- **THEN** `proc-closure` SHALL be fetching with `aegis.in.youtrack.state` among its filters, and no legacy `closure` durable SHALL exist
+
 ### Requirement: CLM-15 — Closure requested by a command
 
 `closure` SHALL accept, for an accepted `/aegis close` or `/aegis relink <ticket>` on ticket T (verbs, rights, the link
 operation and the YouTrack write owned by the commands capability as the owner of the group operation, CMD-16, CMD-17,
 EFR-28, Q-2955, Q-2956), a synthetic resolution on `aegis.in.youtrack.state` with `principal: "aegis"`,
-`source: "command"` and message id `cmdclose:<root key>` published by `command` after its group operation committed
-(CMD-18). `closure` SHALL treat it as a resolution of source `command`: in `known` it SHALL follow CLM-3, without a
+`source: "command"` in the body and message id `cmdclose:<root key>` when `CMD-18` publishes it after the group commits.
+`closure` SHALL treat it as a resolution of source `command`: in `known` it SHALL follow CLM-3, without a
 known link it SHALL follow CLM-2. Because the command's operation has already closed (`close`) or moved (`relink`)
 every current link of T, the close steps SHALL be answered `rejected closed` or `rejected stale` and the outcome SHALL
 be `skipped` with that reason (CLM-4); this is the expected bookkeeping end of a command resolution, not a failure
@@ -383,16 +387,7 @@ bound link is closed once.
 
 ### Requirement: CLM-16 — Command resolution after the command's own group operation
 
-After `/aegis close` on ticket T (CMD-16) or a `relink <ticket T2>` on T (CMD-17, LNM-14), the command-source
-resolution for T (CMD-18) arrives after the command's group operation has committed. For `close`, every current link of
-T is already closed by the command's operation, and the resolution's close steps SHALL be answered `rejected closed`;
-for `relink`, the links have moved to T2, and the close steps SHALL be answered `rejected stale` because they now carry
-T2. `closure` SHALL end with outcome `rejected:<reason>` (`closed` or `stale`; the episode is superseded, CLM-5
-terminal rule) and SHALL log `closure requested` with `source: command`; this outcome is the expected bookkeeping end
-of a command resolution, not a malfunction. The YouTrack side (state `Done` for `close`; state `Duplicate` and link
-type `duplicates` from T to T2 for `relink`) SHALL be written as the last step of the command's group operation through
-the YouTrack effector, using only the states and link types allowed by settings (CMD-15, CMD-16, CMD-17, YTE-20,
-Q-2955, Q-2956).
+The command group owns the changes to each link and the final YouTrack writes (`CMD-16`, `CMD-17`). If `CMD-18` publishes a resolution on `aegis.in.youtrack.state`, `closure` receives it after the command group commits. The notification records the resolution of the original ticket T. If `closure` evaluates close steps for that notification, links already closed by the group SHALL answer `rejected closed` and links moved to T2 SHALL answer `rejected stale`. In either case `closure` SHALL record `rejected:<reason>` and log `closure requested` with `source: command`. `CLM-5` and `CLM-12` still govern terminal or stale notifications. If the command's final event has no resolution time, the group can commit and reply without this notification under `CMD-18`.
 
 #### Scenario: Relink to another ticket
 

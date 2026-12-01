@@ -184,7 +184,7 @@ Within the first day after cutover (`MIG-6`), and before the observation period 
 
 ### Requirement: MIG-7 — Cleanup
 
-After the 7-day observation period (`MIG-8`) the v1 durable consumers SHALL be deleted, the `aegis.youtrack` subject SHALL receive no publications, the shadow ingress and dry-run effector Deployments, the shadow buckets and consumers SHALL be deleted, and HTTP-triggered procedures SHALL be removed from `procedures/` (`PRC-18`). As its last step cleanup SHALL run the one-off compaction of closed episodes' membership (`STR-9`) and SHALL then enable compaction on episode close; after that step rollback to v1 is no longer possible.
+For installations that cut over from v1 under `MIG-6`, after the 7-day observation period (`MIG-8`) the v1 durable consumers SHALL be deleted, the `aegis.youtrack` subject SHALL receive no publications, the shadow ingress and dry-run effector Deployments, the shadow buckets and consumers SHALL be deleted, and HTTP-triggered procedures SHALL be removed from `procedures/` (`PRC-18`). As its last step cleanup SHALL run the one-off compaction of closed episodes' membership (`STR-9`) and SHALL then enable compaction on episode close; after that step rollback to v1 is no longer possible. Fresh installations start native `proc-closure` under `IF-15`.
 
 #### Scenario: v1 consumer removed
 

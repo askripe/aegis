@@ -915,3 +915,25 @@ docker run --rm --pull=never --mount type=bind,source="$PWD",target=/src,readonl
 ```
 
 Пакеты ingress и closure прошли. Сквозной lifecycle прошёл за 89,71 с. После запроса без `changed_at` и после запроса с `issue: ""` и валидным `changed_at` получен HTTP 400, чтение `aegis.in.youtrack.state` оба раза вернуло `ErrMsgNotFound`. Следующий корректный callback вернул 200 и закрыл исходный link. В прогоне использованы локальный JetStream и HTTP-двойники. GAP-4 закрыт. Остановились перед Y-3-1766.
+
+## Y-3-1766 — пути закрытия и чистый запуск proc-closure
+
+Решение сверено с поставляемыми определениями `command` и `closure`, обработкой результата группы и созданием durables. `aegis.in.youtrack.state` — вход уведомлений о резолюции для `closure`. Команды `close` и `relink` меняют links шагами группы на `aegis.sig.link` до финальной записи в YouTrack. После коммита команда публикует уведомление о резолюции исходного тикета при наличии `changed_at` в финальном событии. При отсутствии времени сохраняются результат группы и штатный ответ. Если посткоммитное уведомление доходит до шагов закрытия, link отвечает `rejected:closed` или `rejected:stale`. [ING-10](openspec/specs/ingress/spec.md) · [CMD-16–18](openspec/specs/commands/spec.md) · [CLM-14–16](openspec/specs/reverse-channel/spec.md)
+
+`CLM-14` ограничивает сосуществование с v1 миграционным режимом. При пустых ресурсах `aegis provision` создаёт `proc-closure`, а обычный host при включённом типе начинает fetch. Очистка `MIG-7` относится к установкам после cutover. [IF-15](openspec/specs/process-lifecycle/spec.md) · [MIG-7](openspec/specs/migration/spec.md)
+
+```sh
+docker run --rm --pull=never --mount type=bind,source="$PWD",target=/src,readonly \
+  -w /src golang:1.26.10-alpine sh -ec '
+    go test -count=1 -v -run "Test(ING_10|CMD16|CMD17|CMD18|CLM12|CLM14|CLM16|RV3|RV8|LNM8|LNM14|IF15StartupOrder)" ./internal/ingress ./internal/modules/command ./internal/modules/closure ./internal/modules/link ./internal/host
+    go test -count=1 -v -run "^TestV2CleanInstall(Bootstrap|Workflow)$" ./cmd/aegis
+  '
+```
+
+| Проверка в Docker | Результат |
+|---|---|
+| `CMD-16–18`, `CLM-16`, `LNM-8`, `LNM-14` | Группа меняет link до финальной записи в YouTrack. При `resolved: null` для close и отсутствующем `resolved` для relink отправлен commit и ровно один штатный ответ, без state-публикации. При наличии времени уведомление относится к исходному тикету. Moved и closed links остаются без изменений при последующем уведомлении. |
+| Обычный и устаревший callbacks | `TestV2CleanInstallWorkflow` прошёл за 89,27 с. Корректная резолюция закрыла исходный эпизод. После открытия нового эпизода старый callback был подтверждён `proc-closure`, а новый link остался открыт на новом тикете. |
+| Чистый bootstrap | Первый прогон обнаружил, что добавленная проверка фильтров читала структуру до запроса к JetStream. После исправления порядка `TestV2CleanInstallBootstrap` прошёл отдельно за 59,37 с. `provision` создал `proc-closure`. На старте и после рестарта проверены фильтр state, ожидающий pull, сохранение durable и отсутствие legacy `closure`. |
+
+Изменены спецификации и тесты. Поставляемые переходы и код запуска проверены на локальном JetStream с HTTP-двойниками. Миграционный cleanup `MIG-7` не выполнялся. GAP-7 и GAP-8 закрыты. Остановились перед Y-3-1767.

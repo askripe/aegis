@@ -270,8 +270,8 @@ of the runtime (EFR-28, Q-2956) and write YouTrack as the operation's last step:
 ticket: T, steps, write}` with, in the list order of `ticket.<T>` (YT-5), one step per current link carrying
 `close {ticket: T, episode: E, from: "command", op}` on `aegis.sig.link` keyed `H` (LNM-8), and `write`
 `[{slot, target: youtrack.set_state, args: {issue: T, state: <close.state>}, timeout}]` (YTE-10). The runtime closes the
-links (each holds its `aegis.ticket.closed` until `commit`, LNM-17), then performs the write, then `commit`. On outcome
-`committed` `command` SHALL emit the closure trigger of CMD-18 and reply `closed as <state>`; on outcome `skipped` (no
+links through the group's `aegis.sig.link` steps (each holds its `aegis.ticket.closed` until `commit`, LNM-17), then performs the write, then `commit`. On outcome
+`committed` `command` SHALL reply `closed as <state>` and publish a state notification only under CMD-18; on outcome `skipped` (no
 current link carried `T`) it SHALL reply with the reason of the first step and write nothing to YouTrack; on outcome
 `compensated` or `compensation_failed` (a link step failed, or the YouTrack write failed finally — its final failure
 reopens the links the operation closed, LNM-17, Q-2956) it SHALL reply `close failed` with the reason. Repeated failures
@@ -281,7 +281,7 @@ eventual outcome, EFC-18).
 #### Scenario: Close accepted
 - **GIVEN** `ivanov` is allowed `close` and SRE-12 is the open ticket of `link.H` episode 42
 - **WHEN** `/aegis close` on SRE-12 is accepted and the group operation commits
-- **THEN** `link.H` SHALL have been closed before the write and `aegis.ticket.closed` SHALL be emitted with the commit, `youtrack.set_state SRE-12 Done` SHALL have been the last step of the operation, the closure trigger for SRE-12 SHALL be emitted and the reply SHALL say `closed as Done`
+- **THEN** `link.H` SHALL have been closed before the `youtrack.set_state SRE-12 Done` write, `aegis.ticket.closed` SHALL be emitted with the commit, and the reply SHALL say `closed as Done`; the notification follows CMD-18
 
 #### Scenario: Close refused by workflow
 - **WHEN** the group's `set_state` write ends finally `failed` `permanent`
@@ -300,8 +300,8 @@ the YouTrack writes are performed by the runtime in this order after every link 
 (Q-2955: «запись в YouTrack при relink … последний шаг групповой операции»). A target `T2` already bound to other links
 SHALL NOT be refused (Q-2935). On outcome `skipped` (every current link answered `rejected` `stale`) it SHALL reply
 with the reason (`stale`); the write SHALL NOT be performed. On outcome `committed` (every current link `relinked` and
-both writes `ok`) it SHALL emit the closure trigger of CMD-18 for `T` and reply `relinked to <T2>`, so that the
-resolution hook of `T` arriving afterwards finds every link on `T2` and does not close it (LNM-8). On outcome
+both writes `ok`) it SHALL reply `relinked to <T2>` and publish a state notification for `T` only under CMD-18.
+Every moved link already carries `T2`, so a later resolution of `T` cannot close it (`LNM-8`). On outcome
 `compensated` or `compensation_failed` (a link failed, or a YouTrack write failed finally — its final failure makes the
 runtime move the links back, LNM-17, Q-2955) it SHALL reply `relink failed`; repeated failures halt the `command` type
 (EFR-29). `command` SHALL NOT undo moves itself.
@@ -314,7 +314,7 @@ runtime move the links back, LNM-17, Q-2955) it SHALL reply `relink failed`; rep
 #### Scenario: Relink of two links
 - **GIVEN** SRE-12 is bound to `link.A` and `link.B`, both open with SRE-12
 - **WHEN** an allowed `/aegis relink SRE-40` on SRE-12 is accepted, both links answer `relinked` and both writes end `ok`
-- **THEN** `link.A` and `link.B` SHALL both carry SRE-40, SRE-12 SHALL get link `duplicates` to SRE-40 and state `Duplicate`, the closure trigger for SRE-12 SHALL close no link, and the reply SHALL say `relinked to SRE-40`
+- **THEN** `link.A` and `link.B` SHALL both carry SRE-40, SRE-12 SHALL get link `duplicates` to SRE-40 and state `Duplicate`, a subsequent resolution notification for SRE-12 SHALL close neither link, and the reply SHALL say `relinked to SRE-40`
 
 #### Scenario: One link fails during relink
 - **GIVEN** SRE-12 is bound to `link.A` and `link.B` and `link.A` answered `relinked`
@@ -332,14 +332,12 @@ runtime move the links back, LNM-17, Q-2955) it SHALL reply `relink failed`; rep
 
 ### Requirement: CMD-18 — Closure trigger from commands
 
-`close` and `relink` are closure conditions. After its group operation has committed (`EFR-28`) and its final transition event carries `changed_at` from the successful YouTrack write, `command` SHALL publish
-a synthetic resolution on `aegis.in.youtrack.state` (ING-10) with `principal: "aegis"`, `source: "command"`, `by`, the
-ticket, the written state and `changed_at` the YouTrack resolution time read with the write's final event (YTE-4,
-YTE-10), message id `cmdclose:<root key>`, through the pending path. If the final event lacks `changed_at`, the command SHALL continue its normal reply path and SHALL NOT publish a synthetic resolution. `closure` SHALL treat `command` as a
-closure source like `workflow`, `poll` and `reconcile` (CLM-6, RV-15 as changed by this edition); `command` itself
-SHALL NOT signal `closure`, and it reaches `link` only through the steps of its group operations (EFR-28, LNM-9). A
-duplicate arrival of the workflow hook for the same resolution SHALL be absorbed by closure dedup; the resolution's own
-close steps find the links already closed or moved and end `rejected:<reason>` (CLM-15, CLM-16).
+After the `close` or `relink` group has committed (`EFR-28`), `command` SHALL publish a synthetic resolution through the pending path only if its final event carries `changed_at` from the successful YouTrack write (`YTE-4`, `YTE-10`). It SHALL use `aegis.in.youtrack.state` (`ING-10`), message id `cmdclose:<root key>`, and the `ING-3` hook envelope with `principal: "aegis"`, `source: "youtrack"` and `type: "state"`. The body SHALL identify the original ticket, carry `resolved: true`, the written state, `by`, `source: "command"` and the resolution time in `changed_at`. If the final event lacks `changed_at`, the group result and normal reply SHALL stand without a synthetic resolution. Command link changes use the group's `aegis.sig.link` steps. `command` SHALL NOT signal `closure` directly. Post-commit notifications follow `CLM-12`, `CLM-15` and `CLM-16`.
+
+#### Scenario: Committed group without a resolution time
+- **GIVEN** a `close` or `relink` group commits and its final event omits `changed_at`
+- **WHEN** `command` handles the result
+- **THEN** the committed group result SHALL stand, the normal success reply SHALL be emitted, and no synthetic resolution SHALL be published
 
 #### Scenario: Close produces one closure
 - **GIVEN** `/aegis close` on SRE-12 ended `ok` (its group operation committed)

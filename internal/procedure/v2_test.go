@@ -88,10 +88,10 @@ actions:
   write:
     steps:
       - do: emit
-        key: '"ticket_created.SRE-12"'
+        key: '"ticket_created.OPS-12"'
         subject: aegis.ticket
-        msg_id: '"ticket-created:SRE-12"'
-        data: '{"ticket":"SRE-12"}'
+        msg_id: '"ticket-created:OPS-12"'
+        data: '{"ticket":"OPS-12"}'
 `
 	root := writeProcedureTree(t, map[string]string{"modules/helpers.yaml": module})
 	if _, err := Load(root); !errors.Is(err, ErrInvalid) || !strings.Contains(err.Error(), "emit inside an action") {

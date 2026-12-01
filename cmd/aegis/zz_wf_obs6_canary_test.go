@@ -43,17 +43,17 @@ func TestOBS6CanariesTraverseProductionPathsWithoutReachingSpans(t *testing.T) {
 		switch {
 		case r.URL.Path == "/api/users/me":
 			_, _ = io.WriteString(w, `{"login":"aegis-bot"}`)
-		case r.URL.Path == "/api/admin/projects/SRE/customFields":
+		case r.URL.Path == "/api/admin/projects/OPS/customFields":
 			_, _ = io.WriteString(w, `[{"field":{"name":"Aegis ID"}}]`)
-		case r.URL.Path == "/api/admin/projects/SRE":
+		case r.URL.Path == "/api/admin/projects/OPS":
 			_, _ = io.WriteString(w, `{"id":"project-1"}`)
 		case r.URL.Path == "/api/issues" && r.Method == http.MethodGet:
 			_, _ = io.WriteString(w, `[]`)
 		case r.URL.Path == "/api/issues" && r.Method == http.MethodPost:
-			_, _ = io.WriteString(w, `{"id":"1","idReadable":"SRE-1"}`)
-		case r.URL.Path == "/api/issues/SRE-1/comments" && r.Method == http.MethodGet:
+			_, _ = io.WriteString(w, `{"id":"1","idReadable":"OPS-1"}`)
+		case r.URL.Path == "/api/issues/OPS-1/comments" && r.Method == http.MethodGet:
 			_, _ = io.WriteString(w, `[]`)
-		case r.URL.Path == "/api/issues/SRE-1/comments" && r.Method == http.MethodPost:
+		case r.URL.Path == "/api/issues/OPS-1/comments" && r.Method == http.MethodPost:
 			_, _ = io.WriteString(w, `{"id":"c1","text":"created","created":1,"deleted":false,"author":{"login":"aegis-bot"}}`)
 		default:
 			w.WriteHeader(http.StatusNotFound)
@@ -64,7 +64,7 @@ func TestOBS6CanariesTraverseProductionPathsWithoutReachingSpans(t *testing.T) {
 	cfg := roleTestConfig(t, server.URL(), t.TempDir())
 	cfg.Telemetry = config.TelemetryConfig{Exporter: "otlp", Protocol: "grpc", SampleRatio: 1, ServiceName: "aegis"}
 	cfg.Effector = &config.EffectorConfig{Target: "youtrack", Operations: map[string]config.OperationConfig{},
-		YouTrack: &config.YouTrackConfig{BaseURL: upstream.URL, Token: canaryToken, Projects: []string{"SRE"}, CreateGrace: 10 * time.Second, RepeatMax: 1}}
+		YouTrack: &config.YouTrackConfig{BaseURL: upstream.URL, Token: canaryToken, Projects: []string{"OPS"}, CreateGrace: 10 * time.Second, RepeatMax: 1}}
 	checkConn, err := openV2Host(context.Background(), cfg, false, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
@@ -110,7 +110,7 @@ func TestOBS6CanariesTraverseProductionPathsWithoutReachingSpans(t *testing.T) {
 			Target: "youtrack", Op: "comment", Caller: effector.Caller{Type: "ticket", PID: "obs6-pid", Slot: "comment", Gen: 1},
 			ReplyTo: "aegis.res.ticket",
 			Args: map[string]any{
-				"issue": "SRE-1", "text": "comment body canary with query-label-canary",
+				"issue": "OPS-1", "text": "comment body canary with query-label-canary",
 				"marker": "v2:cmd:obs6c", "marker_kind": "Comment",
 			},
 			IssuedAt: now, NotAfter: now.Add(time.Hour),
@@ -121,7 +121,7 @@ func TestOBS6CanariesTraverseProductionPathsWithoutReachingSpans(t *testing.T) {
 			Target: "youtrack", Op: "create_issue", Caller: effector.Caller{Type: "ticket", PID: "obs6-pid-2", Slot: "create", Gen: 1},
 			ReplyTo: "aegis.res.ticket",
 			Args: map[string]any{
-				"project": "SRE", "summary": "canary run", "description": "description canary",
+				"project": "OPS", "summary": "canary run", "description": "description canary",
 				"marker": "aegis2i0000000000000000000000000000000000000000000000000000000000000001e42",
 			},
 			IssuedAt: now, NotAfter: now.Add(time.Hour),

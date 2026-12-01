@@ -16,9 +16,9 @@ import (
 )
 
 const d211VariablesModule = `kind: variables
-name: cbridge_prod
+name: example_prod
 values:
-  scope: {kubernetes_cluster_name: gk8seu52, namespace: prod}
+  scope: {kubernetes_cluster_name: example-primary, namespace: prod}
   datasources:
     vm: {type: prometheus}
   windows:
@@ -63,7 +63,7 @@ func TestD211VariablesCheckCountsNotChecked(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(dir, "variables"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(dir, "variables", "cbridge_prod.yaml"), []byte(d211VariablesModule), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "variables", "example_prod.yaml"), []byte(d211VariablesModule), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	cfg := config.V2Config{Effector: &config.EffectorConfig{Target: "grafana", Grafana: &config.GrafanaConfig{

@@ -14,27 +14,27 @@ func TestF1060EveryEntryIntoOpenArmsStatePoll(t *testing.T) {
 		name  string
 		enter func(*testing.T, *rig)
 	}{
-		{name: "existing_ticket_start", enter: func(t *testing.T, r *rig) { openExisting(t, r, "SRE-12") }},
+		{name: "existing_ticket_start", enter: func(t *testing.T, r *rig) { openExisting(t, r, "OPS-12") }},
 		{name: "attached", enter: func(t *testing.T, r *rig) {
-			createAndAttach(t, r, "SRE-12", false)
-			attachAnswer(r, "SRE-12")
+			createAndAttach(t, r, "OPS-12", false)
+			attachAnswer(r, "OPS-12")
 		}},
 		{name: "attached_pending_repeat", enter: func(t *testing.T, r *rig) {
-			createAndAttach(t, r, "SRE-12", false)
-			r.mustDeliver("aegis.link", repeatLink("SRE-12", "linking:813"), "linking:813")
-			attachAnswer(r, "SRE-12")
+			createAndAttach(t, r, "OPS-12", false)
+			r.mustDeliver("aegis.link", repeatLink("OPS-12", "linking:813"), "linking:813")
+			attachAnswer(r, "OPS-12")
 		}},
 		{name: "other_ticket", enter: func(t *testing.T, r *rig) {
-			createAndAttach(t, r, "SRE-12", false)
+			createAndAttach(t, r, "OPS-12", false)
 			r.mustDeliver("aegis.sig.ticket", map[string]any{
-				"signal": "rejected", "reason": "other_ticket", "ticket": "SRE-7",
+				"signal": "rejected", "reason": "other_ticket", "ticket": "OPS-7",
 				"link": "link." + testHash, "episode": "4868", "key": testHash + ":4868",
 			}, "rejected:other")
 		}},
 		{name: "attached_after_failure", enter: func(t *testing.T, r *rig) {
 			r.result(startTicket(t, r), "failed", nil, &effectrt.Error{Class: "invalid", Code: "bad_field"})
 			event := linkEvent(testHash)
-			event["ticket"] = "SRE-12"
+			event["ticket"] = "OPS-12"
 			r.mustDeliver("aegis.link", event, "linking:814")
 		}},
 	} {
@@ -60,7 +60,7 @@ func TestF1060EveryEntryIntoOpenArmsStatePoll(t *testing.T) {
 // cancels state_poll without a transition error and keeps the item.
 func TestF1060ClosingAPeriodicTicketWithCommentsArmed(t *testing.T) {
 	r := newTicketRig(t)
-	unresolved(r, openExisting(t, r, "SRE-12"))
+	unresolved(r, openExisting(t, r, "OPS-12"))
 	if len(r.commands("proc", "aggregate")) != 1 {
 		t.Fatal("the unresolved poll armed no comment item")
 	}
@@ -68,7 +68,7 @@ func TestF1060ClosingAPeriodicTicketWithCommentsArmed(t *testing.T) {
 	if before := r.requireRunning(ticketRecordKey).Timers["state_poll"]; before == nil || before.Status != "pending" {
 		t.Fatalf("periodic state_poll was not re-armed: %+v", before)
 	}
-	r.mustDeliver("aegis.ticket.closed", map[string]any{"ticket": "SRE-12", "link": "link." + testHash, "episode": "4868"}, "closed:periodic")
+	r.mustDeliver("aegis.ticket.closed", map[string]any{"ticket": "OPS-12", "link": "link." + testHash, "episode": "4868"}, "closed:periodic")
 	record := r.requireRunning(ticketRecordKey)
 	if record.Data["closing"] != true || record.Slots["comment.0"].Status != "armed" {
 		t.Fatalf("close of a periodic ticket did not keep the armed item: closing=%v slots=%+v", record.Data["closing"], record.Slots)

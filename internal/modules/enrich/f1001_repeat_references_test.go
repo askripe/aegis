@@ -28,7 +28,7 @@ func repeatReferenceSettings(t *testing.T) map[string]any {
 func TestF1001RepeatReferencesResolveToFullList(t *testing.T) {
 	t.Run("explore and compare of full-list items run in a slice", func(t *testing.T) {
 		r := newEnrichRig(t, repeatReferenceSettings(t))
-		const ticket = "SRE-F1001"
+		const ticket = "OPS-F1001"
 		finishFullPlan(t, r, ticket)
 		at := mustTime(t, "2026-11-22T11:00:00Z")
 		r.mustDeliver("aegis.ticket.repeat", "ticket-repeat:"+ticket+":1", repeatAt(t, ticket, "ticket-repeat:"+ticket+":1", at), at)
@@ -75,7 +75,7 @@ func TestF1001RepeatReferencesResolveToFullList(t *testing.T) {
 
 	t.Run("a referenced full-list query without its label omits the item", func(t *testing.T) {
 		r := newEnrichRig(t, repeatReferenceSettings(t))
-		const ticket = "SRE-F1002"
+		const ticket = "OPS-F1002"
 		finishFullPlan(t, r, ticket)
 		at := mustTime(t, "2026-11-22T11:00:00Z")
 		event := repeatAt(t, ticket, "ticket-repeat:"+ticket+":1", at)

@@ -32,9 +32,9 @@ func TestIF22EffectorConnectionFailureStopsRole(t *testing.T) {
 		switch {
 		case r.URL.Path == "/api/users/me":
 			_, _ = io.WriteString(w, `{"login":"aegis-bot"}`)
-		case r.URL.Path == "/api/admin/projects/SRE/customFields":
+		case r.URL.Path == "/api/admin/projects/OPS/customFields":
 			_, _ = io.WriteString(w, `[{"field":{"name":"Aegis ID"}}]`)
-		case r.URL.Path == "/api/admin/projects/SRE":
+		case r.URL.Path == "/api/admin/projects/OPS":
 			_, _ = io.WriteString(w, `{"id":"project-1"}`)
 		case r.URL.Path == "/api/issues":
 			_, _ = io.WriteString(w, `[]`)
@@ -45,7 +45,7 @@ func TestIF22EffectorConnectionFailureStopsRole(t *testing.T) {
 	defer upstream.Close()
 	server := testnats.Start(t)
 	cfg := roleTestConfig(t, server.URL(), t.TempDir())
-	cfg.Effector = &config.EffectorConfig{Target: "youtrack", Operations: map[string]config.OperationConfig{}, YouTrack: &config.YouTrackConfig{BaseURL: upstream.URL, Token: ytToken, Projects: []string{"SRE"}, CreateGrace: 10 * time.Second, RepeatMax: 1}}
+	cfg.Effector = &config.EffectorConfig{Target: "youtrack", Operations: map[string]config.OperationConfig{}, YouTrack: &config.YouTrackConfig{BaseURL: upstream.URL, Token: ytToken, Projects: []string{"OPS"}, CreateGrace: 10 * time.Second, RepeatMax: 1}}
 	var output lockedBuf
 	logger := slog.New(slog.NewJSONHandler(&output, nil))
 	ctx, cancel := context.WithCancel(context.Background())

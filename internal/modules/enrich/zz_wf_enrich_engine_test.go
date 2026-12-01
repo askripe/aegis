@@ -54,7 +54,7 @@ func loadShippedEngineSettings(t *testing.T) (map[string]any, string) {
 
 func shippedEvent(ticket, alertname string, labels map[string]string) map[string]any {
 	merged := map[string]any{
-		"kubernetes_cluster_name": "gk8seu52", "namespace": "prod", "team": "cbridge",
+		"kubernetes_cluster_name": "example-primary", "namespace": "prod", "team": "example",
 		"category": "latency", "client_id": "client-a", "pod": "pod-1",
 	}
 	for name, value := range labels {
@@ -64,7 +64,7 @@ func shippedEvent(ticket, alertname string, labels map[string]string) map[string
 		"schema_version": 1, "ticket": ticket, "link": "link.abc", "episode": "42",
 		"alertname": alertname, "labels": merged,
 		"starts_at": "2026-11-22T10:00:00Z", "created_at": "2026-11-22T10:00:00Z",
-		"runbook_url": "https://yt.example/articles/ITI-A-449",
+		"runbook_url": "https://yt.example/articles/example-latency",
 	}
 }
 
@@ -100,10 +100,10 @@ func itemIDs(items []map[string]any) []string {
 }
 
 const (
-	majorAlert   = "cBridgeRouterOrderExecutionLatencyMajor"
-	criticalAlt  = "cBridgeRouterOrderExecutionLatencyCritical"
-	quotesAlert  = "cBridgeGatewayIncomingQuotesRateMajor"
-	disconnMajor = "cBridgeRouterClientDisconnectionsMajor"
+	majorAlert   = "ExampleRouterOrderExecutionLatencyMajor"
+	criticalAlt  = "ExampleRouterOrderExecutionLatencyCritical"
+	quotesAlert  = "ExampleGatewayIncomingQuotesRateMajor"
+	disconnMajor = "ExampleRouterClientDisconnectionsMajor"
 )
 
 // TestWFShippedSettingsOnRealEngine checks GRL-17's effective-profile merge
@@ -121,7 +121,7 @@ func TestWFShippedSettingsOnRealEngine(t *testing.T) {
 		t.Fatalf("Major and Critical of one family planned different items:\n%v\n%v", itemIDs(majorItems), itemIDs(criticalItems))
 	}
 	for _, record := range []*effectrt.Record{r.record("T-major"), r.record("T-critical")} {
-		if record.Data["profile"] != "cb-rt-order-exec-latency" {
+		if record.Data["profile"] != "example-rt-order-exec-latency" {
 			t.Fatalf("profile = %v", record.Data["profile"])
 		}
 	}
@@ -131,18 +131,18 @@ func TestWFShippedSettingsOnRealEngine(t *testing.T) {
 	if panel["title"] != "Mean order execution latency / 5m" {
 		t.Fatalf("panel title not expanded: %#v", panel["title"])
 	}
-	if !strings.Contains(panel["link"].(string), "/d/cbridge-v2-orders?") {
+	if !strings.Contains(panel["link"].(string), "/d/example-v2-orders?") {
 		t.Fatalf("panel link not on the expanded dashboard: %s", panel["link"])
 	}
 	link := findPlanItem(t, majorItems, "l-svc")
-	if !strings.Contains(link["link"].(string), "/d/cbridge-v2-svc-router?") {
+	if !strings.Contains(link["link"].(string), "/d/example-v2-svc-router?") {
 		t.Fatalf("svc link not expanded: %s", link["link"])
 	}
 	// GRL-18 (F-178): the query item names the full registered template id.
 	query := findPlanItem(t, majorItems, "q-latency")
 	params, _ := query["params"].(map[string]any)
 	queryParams, _ := params["item"].(map[string]any)["query"].(map[string]any)
-	if queryParams["template_id"] != "enrich.cb-rt-order-exec-latency.q-latency" {
+	if queryParams["template_id"] != "enrich.example-rt-order-exec-latency.q-latency" {
 		t.Fatalf("template id = %#v", queryParams["template_id"])
 	}
 }
@@ -158,7 +158,7 @@ func TestWFLinkSafetyOnRealEngine(t *testing.T) {
 	items := planItems(t, r.record("T-evil"), "full")
 	panel := findPlanItem(t, items, "p-flow")
 	link, _ := panel["link"].(string)
-	if !strings.HasPrefix(link, "https://grafana.example/d/cbridge-v2-orders?") {
+	if !strings.HasPrefix(link, "https://grafana.example/d/example-v2-orders?") {
 		t.Fatalf("link left grafana_base: %s", link)
 	}
 	if strings.Contains(link, "https://evil.example/x") || !strings.Contains(link, "var-client_id=https%3A%2F%2Fevil.example%2Fx") {
@@ -169,7 +169,7 @@ func TestWFLinkSafetyOnRealEngine(t *testing.T) {
 // TestWFPilotSkipOnRealEngine checks pilot admission on the real engine with
 // the shipped enrichment.yaml: GRL-21 (F-180) a non-pilot profile's first
 // firing records decision skipped not_in_pilot naming the profile and issues
-// no call; GRL-24 (F-311) the cb-gw-lp-disconnects family, whose var-lp_id is
+// no call; GRL-24 (F-311) the example-gw-lp-disconnects family, whose var-lp_id is
 // not yet probed, stays outside the pilot the same way; GRL-17 an absent or
 // empty pilot admits every enabled profile.
 func TestWFPilotSkipOnRealEngine(t *testing.T) {
@@ -179,10 +179,10 @@ func TestWFPilotSkipOnRealEngine(t *testing.T) {
 		name, ticket, alertname, profile string
 		labels                           map[string]string
 	}{
-		{"gateway quote rate", "T-pilot", quotesAlert, "cb-gw-quote-rate", nil},
-		{"warehouse order latency", "T-wh", "cBridgeWarehouseOrderExecutionLatencyMajor", "cb-wh-order-exec-latency", nil},
-		{"lp disconnects with unprobed var-lp_id", "T-lp", "cBridgeGatewayLpDisconnectionsMajor", "cb-gw-lp-disconnects", map[string]string{"lp_id": "lp-1"}},
-		{"lp disconnects critical", "T-lp-crit", "cBridgeGatewayLpDisconnectionsCritical", "cb-gw-lp-disconnects", map[string]string{"lp_id": "lp-1"}},
+		{"gateway quote rate", "T-pilot", quotesAlert, "example-gw-quote-rate", nil},
+		{"warehouse order latency", "T-wh", "ExampleWarehouseOrderExecutionLatencyMajor", "example-wh-order-exec-latency", nil},
+		{"lp disconnects with unprobed var-lp_id", "T-lp", "ExampleGatewayLpDisconnectionsMajor", "example-gw-lp-disconnects", map[string]string{"lp_id": "lp-1"}},
+		{"lp disconnects critical", "T-lp-crit", "ExampleGatewayLpDisconnectionsCritical", "example-gw-lp-disconnects", map[string]string{"lp_id": "lp-1"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			settings := shipped
@@ -215,10 +215,10 @@ func TestWFPilotSkipOnRealEngine(t *testing.T) {
 			settings, _ := loadShippedEngineSettings(t)
 			tc.pilot(settings)
 			r := newEnrichRig(t, settings)
-			r.mustApplyStart("aegis.ticket", "T-open", "T-open", shippedEvent("T-open", "cBridgeWarehouseOrderExecutionLatencyMajor", nil), at)
+			r.mustApplyStart("aegis.ticket", "T-open", "T-open", shippedEvent("T-open", "ExampleWarehouseOrderExecutionLatencyMajor", nil), at)
 			record := r.record("T-open")
 			requireDecision(t, record, "started", "")
-			if record.Data["profile"] != "cb-wh-order-exec-latency" {
+			if record.Data["profile"] != "example-wh-order-exec-latency" {
 				t.Fatalf("started profile = %v", record.Data["profile"])
 			}
 			if commands := r.takeCommands(); len(commands) == 0 {
@@ -234,13 +234,13 @@ func TestWFPilotSkipOnRealEngine(t *testing.T) {
 func TestWFWindowKindsOnRealEngine(t *testing.T) {
 	settings, _ := loadShippedEngineSettings(t)
 	pilot, _ := settings["pilot"].(map[string]any)
-	pilot["profiles"] = append(pilot["profiles"].([]any), "cb-rt-client-disconnects")
+	pilot["profiles"] = append(pilot["profiles"].([]any), "example-rt-client-disconnects")
 	// Widen one effective item beyond window.max to exercise the clamp. The
 	// loader's expansion puts each profile's effective items on the profile.
 	profiles, _ := settings["profiles"].([]any)
 	for _, raw := range profiles {
 		profile, _ := raw.(map[string]any)
-		if profile["name"] != "cb-rt-client-disconnects" {
+		if profile["name"] != "example-rt-client-disconnects" {
 			continue
 		}
 		items, _ := profile["items"].([]any)

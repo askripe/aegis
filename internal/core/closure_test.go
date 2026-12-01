@@ -44,7 +44,7 @@ func bucketKeySet(t *testing.T, s *testnats.Server, bucket string) map[string]bo
 func TestCoreClosure(t *testing.T) {
 	s := testnats.Start(t)
 	yt := testyt.Start(t)
-	yt.Set("/api/admin/projects/SRE?fields=id", testyt.Answer{Status: 200, Body: `{"id":"0-7-7"}`})
+	yt.Set("/api/admin/projects/OPS?fields=id", testyt.Answer{Status: 200, Body: `{"id":"0-7-7"}`})
 	yt.Set("/api/issues?fields=idReadable",
 		testyt.Answer{Status: 200, Body: `{"idReadable":"T1"}`},
 		testyt.Answer{Status: 200, Body: `{"idReadable":"T2"}`})

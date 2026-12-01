@@ -58,7 +58,7 @@ states:
   done:
     terminal: true
 transitions:
-  start: '{"state":"waiting","data":{},"calls":[{"slot":"create","target":"youtrack.create_issue","args":{"project":"SRE","summary":"on the fly","description":"on the fly","marker":"aegis2i0000000000000000000000000000000000000000000000000000000000000001e42"},"timeout":duration("1m")}]}'
+  start: '{"state":"waiting","data":{},"calls":[{"slot":"create","target":"youtrack.create_issue","args":{"project":"OPS","summary":"on the fly","description":"on the fly","marker":"aegis2i0000000000000000000000000000000000000000000000000000000000000001e42"},"timeout":duration("1m")}]}'
   result: '{"state":"done","data":{},"result":{"outcome":"ok"}}'
 `
 	for name, text := range map[string]string{"fanon": fanon, "caller": caller} {
@@ -84,15 +84,15 @@ func TestWFC2_EffectorOnTheFlyUnblocksTheType(t *testing.T) {
 		switch {
 		case r.URL.Path == "/api/users/me":
 			_, _ = io.WriteString(w, `{"login":"aegis-bot"}`)
-		case r.URL.Path == "/api/admin/projects/SRE/customFields":
+		case r.URL.Path == "/api/admin/projects/OPS/customFields":
 			_, _ = io.WriteString(w, `[{"field":{"name":"Aegis ID"}}]`)
-		case r.URL.Path == "/api/admin/projects/SRE":
+		case r.URL.Path == "/api/admin/projects/OPS":
 			_, _ = io.WriteString(w, `{"id":"project-1"}`)
 		case r.URL.Path == "/api/issues" && r.Method == http.MethodGet:
 			_, _ = io.WriteString(w, `[]`)
 		case r.URL.Path == "/api/issues" && r.Method == http.MethodPost:
 			created.Add(1)
-			_, _ = io.WriteString(w, `{"id":"1","idReadable":"SRE-1"}`)
+			_, _ = io.WriteString(w, `{"id":"1","idReadable":"OPS-1"}`)
 		default:
 			w.WriteHeader(http.StatusNotFound)
 		}
@@ -100,7 +100,7 @@ func TestWFC2_EffectorOnTheFlyUnblocksTheType(t *testing.T) {
 	defer upstream.Close()
 	server := testnats.Start(t)
 	cfg := roleTestConfig(t, server.URL(), writeBlockedCallerProcess(t))
-	cfg.Effector = &config.EffectorConfig{Target: "youtrack", Operations: map[string]config.OperationConfig{}, YouTrack: &config.YouTrackConfig{BaseURL: upstream.URL, Token: ytToken, Projects: []string{"SRE"}, CreateGrace: 10 * time.Second, RepeatMax: 1}}
+	cfg.Effector = &config.EffectorConfig{Target: "youtrack", Operations: map[string]config.OperationConfig{}, YouTrack: &config.YouTrackConfig{BaseURL: upstream.URL, Token: ytToken, Projects: []string{"OPS"}, CreateGrace: 10 * time.Second, RepeatMax: 1}}
 	checkConn, err := openV2Host(context.Background(), cfg, false, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)

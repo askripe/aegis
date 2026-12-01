@@ -278,7 +278,7 @@ func TestSTR6RevisionConditionedWritesOnDataBucket(t *testing.T) {
 	c, _, _ := openV2Test(t, RoleHost, nil)
 	ctx := context.Background()
 	data := c.Data()
-	for _, key := range []string{"link.race", "tkr.race.4868", "ticket.CBR-12"} {
+	for _, key := range []string{"link.race", "tkr.race.4868", "ticket.DEMO-12"} {
 		t.Run(key, func(t *testing.T) {
 			revision, err := data.Create(ctx, key, []byte("initial"))
 			if err != nil {

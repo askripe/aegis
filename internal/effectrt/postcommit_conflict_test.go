@@ -16,7 +16,7 @@ import (
 func TestPostCommitPendingRemovalRetriesWithoutReevaluation(t *testing.T) {
 	r := newRig(t, rootYAML(`  start: '{"state":"working","calls":[{"slot":"q","target":"grafana.render_panel","args":{},"timeout":"1m"}]}'
   result: '{"state":"working"}'`))
-	startEvent(t, r.engine, "SRE-12", "m1", nil)
+	startEvent(t, r.engine, "OPS-12", "m1", nil)
 	command := latestCommand(t, r)
 	var updates atomic.Int32
 	r.proc.beforeUpdate = func(key string, revision uint64) {
@@ -35,7 +35,7 @@ func TestPostCommitPendingRemovalRetriesWithoutReevaluation(t *testing.T) {
 	if got := updates.Load(); got != 5 {
 		t.Fatalf("process updates = %d, want one commit, three conflicts and one removal", got)
 	}
-	record := currentRecord(t, r, "SRE-12")
+	record := currentRecord(t, r, "OPS-12")
 	if record.Slots["q"].Status != "completed" || len(record.Pending) != 0 {
 		t.Fatalf("committed result or pending removal was lost: %#v", record)
 	}
@@ -50,7 +50,7 @@ func TestPostCommitPendingRemovalRetriesWithoutReevaluation(t *testing.T) {
 func TestPostCommitPendingRemovalStopsAtContext(t *testing.T) {
 	r := newRig(t, rootYAML(`  start: '{"state":"working","calls":[{"slot":"q","target":"grafana.render_panel","args":{},"timeout":"1m"}]}'
   result: '{"state":"working"}'`))
-	startEvent(t, r.engine, "SRE-12", "m1", nil)
+	startEvent(t, r.engine, "OPS-12", "m1", nil)
 	command := latestCommand(t, r)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -121,7 +121,7 @@ func TestPostCommitAddLinkRetriesFreshRecord(t *testing.T) {
 			}
 		}
 	}
-	startEvent(t, r.engine, "SRE-12", "m1", nil)
+	startEvent(t, r.engine, "OPS-12", "m1", nil)
 	if !raced.Load() || updates.Load() < 2 {
 		t.Fatalf("add_link did not retry its deterministic conflict: raced=%v updates=%d", raced.Load(), updates.Load())
 	}

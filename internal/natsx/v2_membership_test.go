@@ -153,7 +153,7 @@ func TestSTR7RecordLocationForProcessTypes(t *testing.T) {
 	ctx := context.Background()
 
 	t.Run("link_record_readable_by_v1", func(t *testing.T) {
-		value := []byte(`{"state":"open","ticket":"CBR-12","episode":"4711","revision_bookkeeping":{"slot":2},"event_window":[10,11]}`)
+		value := []byte(`{"state":"open","ticket":"DEMO-12","episode":"4711","revision_bookkeeping":{"slot":2},"event_window":[10,11]}`)
 		if _, err := c.Data().Create(ctx, "link.H", value); err != nil {
 			t.Fatal(err)
 		}
@@ -169,7 +169,7 @@ func TestSTR7RecordLocationForProcessTypes(t *testing.T) {
 		if err := json.Unmarshal(entry.Value, &v1); err != nil {
 			t.Fatal(err)
 		}
-		if v1.State != "open" || v1.Ticket != "CBR-12" || v1.Episode != "4711" {
+		if v1.State != "open" || v1.Ticket != "DEMO-12" || v1.Episode != "4711" {
 			t.Fatalf("v1 view = %+v", v1)
 		}
 	})
@@ -197,7 +197,7 @@ func TestSTR7RecordLocationForProcessTypes(t *testing.T) {
 	})
 
 	t.Run("ticket_record_outside_process_bucket", func(t *testing.T) {
-		if _, err := c.Data().Create(ctx, "tkr.H.4868", []byte(`{"state":"open","ticket":"CBR-12"}`)); err != nil {
+		if _, err := c.Data().Create(ctx, "tkr.H.4868", []byte(`{"state":"open","ticket":"DEMO-12"}`)); err != nil {
 			t.Fatal(err)
 		}
 		if ttl := lastStoreMessage(t, c, "aegis", "tkr.H.4868").Header.Get(jetstream.MsgTTLHeader); ttl != "" {
@@ -242,7 +242,7 @@ func TestSTR8MembershipKeyTTL(t *testing.T) {
 				t.Fatalf("%s Nats-TTL = %q (%s), want 120d", key, header, err)
 			}
 		}
-		for _, key := range []string{"link.TTL", "tkr.TTL.1", "ticket.CBR-TTL"} {
+		for _, key := range []string{"link.TTL", "tkr.TTL.1", "ticket.DEMO-TTL"} {
 			if _, err := data.Create(ctx, key, []byte(`{}`)); err != nil {
 				t.Fatal(err)
 			}

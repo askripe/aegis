@@ -11,13 +11,13 @@ func TestIF14KeyPolicies(t *testing.T) {
 		allowed   []string
 		forbidden []string
 	}{
-		{KindData, []string{"link.H", "member.H.1.R.0", "memberc.H.1", "ticket.CBR-1", "tkr.H.1"}, []string{"", "link.", "tkx.H.1", "proc.link.1", "rl.x"}},
+		{KindData, []string{"link.H", "member.H.1.R.0", "memberc.H.1", "ticket.DEMO-1", "tkr.H.1"}, []string{"", "link.", "tkx.H.1", "proc.link.1", "rl.x"}},
 		{KindRecords, []string{"record.01ABC"}, []string{"link.H", "record.", "proc.link.1"}},
 		{KindProc, []string{"proc.link.1"}, []string{"link.H", "proc."}},
 		{KindEffects, []string{"done.c", "sent.c", "mark.h", "defer.c", "pre.c", "cancel.c", "bridge.cmd-1.1"}, []string{"rl.x", "done.", "other.c"}},
 		{KindOutbox, []string{"ticket.1", "reconcile.report-2"}, []string{"ticket", "", ".ticket.", ".ticket.1", "ticket.1.", "ticket..1"}},
 		{KindTimers, []string{"t.1", "cron.link.daily"}, []string{"scheduler", "t.", "other.1"}},
-		{KindLocks, []string{"scheduler", "outbox-sweep", "yt.CBR-1", "ytc.abcdef"}, []string{"yt.", "other", "scheduler.1"}},
+		{KindLocks, []string{"scheduler", "outbox-sweep", "yt.DEMO-1", "ytc.abcdef"}, []string{"yt.", "other", "scheduler.1"}},
 		{KindRate, []string{"rl.youtrack.write"}, []string{"rl.", "defer.c"}},
 		{KindRegistry, []string{"eff.youtrack.one", "mod.link.two"}, []string{"eff.", "proc.link.1"}},
 		{KindCatalog, []string{"manifest.youtrack", "module.link", "reg.youtrack.ticket", "halt.link"}, []string{"manifest.", "eff.youtrack.one"}},

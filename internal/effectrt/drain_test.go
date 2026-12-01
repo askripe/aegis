@@ -91,7 +91,7 @@ func TestHST6ProcessHandlerFinishesWithinDrain(t *testing.T) {
 		go func() {
 			done <- RunNamedProcessConsumer(fetchCtx, consumer, engine, 1, ProcessConsumerOptions{Name: cfg.Durable, MaxInFlight: cfg.MaxAckPending})
 		}()
-		if _, err := js.PublishMsg(ctx, &nats.Msg{Subject: "aegis.ticket", Data: []byte(`{"ticket":"SRE-12"}`),
+		if _, err := js.PublishMsg(ctx, &nats.Msg{Subject: "aegis.ticket", Data: []byte(`{"ticket":"OPS-12"}`),
 			Header: nats.Header{"Nats-Msg-Id": []string{"drain:start"}}}); err != nil {
 			t.Fatal(err)
 		}
@@ -121,7 +121,7 @@ func TestHST6ProcessHandlerFinishesWithinDrain(t *testing.T) {
 		case <-time.After(10 * time.Second):
 			t.Fatal("the consumer did not end after its handler finished")
 		}
-		location, _ := run.r.engine.locationFor("SRE-12", ProcessID("enrich", "SRE-12"))
+		location, _ := run.r.engine.locationFor("OPS-12", ProcessID("enrich", "OPS-12"))
 		if _, err := run.r.proc.Get(context.Background(), location.key); err != nil {
 			t.Fatalf("the drained handler did not commit: %v", err)
 		}
@@ -176,7 +176,7 @@ func TestHST6ProcessHandlerFinishesWithinDrain(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		msg := &fakeJSMsg{subject: "aegis.ticket", data: []byte(`{"ticket":"SRE-12"}`), headers: nats.Header{},
+		msg := &fakeJSMsg{subject: "aegis.ticket", data: []byte(`{"ticket":"OPS-12"}`), headers: nats.Header{},
 			metadata: &jetstream.MsgMetadata{Sequence: jetstream.SequencePair{Stream: 7}, NumDelivered: 20}}
 		ctx, cancel := context.WithCancel(context.Background())
 		cancel()

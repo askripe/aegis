@@ -43,7 +43,7 @@ func newHookFinalRig(t *testing.T, yamlText string) *hookFinalRig {
 
 func (r *hookFinalRig) handle(t *testing.T, subject, msgID string, seq uint64, headers map[string]string) {
 	t.Helper()
-	if err := r.engine.Handle(context.Background(), Delivery{Subject: subject, Data: []byte(`{"ticket":"SRE-12"}`), MsgID: msgID, Seq: seq, Headers: headers}); err != nil {
+	if err := r.engine.Handle(context.Background(), Delivery{Subject: subject, Data: []byte(`{"ticket":"OPS-12"}`), MsgID: msgID, Seq: seq, Headers: headers}); err != nil {
 		t.Fatalf("handle %s: %v", msgID, err)
 	}
 }

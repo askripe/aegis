@@ -26,7 +26,7 @@ const (
 	ticketTestName        = "bt-n1"
 	ticketTestExternalURL = "http://alertmanager-bt12.invalid:9093"
 	ticketTestStartsAt    = "2026-11-08T08:04:38.131039403Z"
-	ticketTestIssue       = "SRE-201"
+	ticketTestIssue       = "OPS-201"
 	ticketTestProjectID   = "0-9-9"
 	ticketTestToken       = "test-youtrack-token-not-secret"
 )
@@ -63,7 +63,7 @@ func ticketTestComment(status string) string {
 func TestCoreTicket(t *testing.T) {
 	s := testnats.Start(t)
 	yt := testyt.Start(t)
-	yt.Set("/api/admin/projects/SRE?fields=id", testyt.Answer{Status: 200, Body: fmt.Sprintf(`{"id":%q}`, ticketTestProjectID)})
+	yt.Set("/api/admin/projects/OPS?fields=id", testyt.Answer{Status: 200, Body: fmt.Sprintf(`{"id":%q}`, ticketTestProjectID)})
 	yt.Set("/api/issues?fields=idReadable", testyt.Answer{Status: 200, Body: fmt.Sprintf(`{"idReadable":%q}`, ticketTestIssue)})
 	yt.Set("/api/issues/"+ticketTestIssue+"/comments", testyt.Answer{Status: 200, Body: `{}`})
 
@@ -179,7 +179,7 @@ func TestCoreTicket(t *testing.T) {
 	// The fake YouTrack receives the project lookup and issue creation of the legacy ordered flow
 	// (PRC-15). The test checks the exact request, including the historical YT-8 description. Native
 	// ticket descriptions use YT-20.
-	if n := len(yt.RequestsOf("/api/admin/projects/SRE?fields=id")); n != 1 {
+	if n := len(yt.RequestsOf("/api/admin/projects/OPS?fields=id")); n != 1 {
 		t.Fatalf("%d resolve requests, want 1", n)
 	}
 	creates := yt.RequestsOf("/api/issues?fields=idReadable")

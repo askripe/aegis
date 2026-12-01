@@ -38,7 +38,7 @@ func TestTask92BridgeCrashLoop(t *testing.T) {
 	command := effector.Command{
 		V: 1, Kind: "command", CmdID: "crash", EffectKey: "effect-crash", Corr: "pid.create.1",
 		Target: "youtrack", Op: "create_issue", Caller: effector.Caller{Type: "ticket", PID: "pid", Slot: "create", Gen: 1},
-		ReplyTo: "aegis.res.ticket", Args: map[string]any{"project": "SRE"},
+		ReplyTo: "aegis.res.ticket", Args: map[string]any{"project": "OPS"},
 		IssuedAt: now.Add(-time.Second), NotAfter: now.Add(time.Hour),
 		Retry: effector.Retry{MaxAttempts: 5, Backoff: time.Millisecond, BackoffMax: time.Millisecond},
 	}

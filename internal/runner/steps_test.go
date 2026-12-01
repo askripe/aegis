@@ -763,7 +763,7 @@ func inProgressCases() []inProgressCase {
 				e.records.set(recordKey, goodRecord)
 				e.data.set(linkKey, `{"state":"open","episode":"7"}`)
 			},
-			[]string{"get data " + linkKey, "get records N1", "resolve SRE", "create 0-1", "create data ticket.SRE-1", "stage ticket_created.SRE-1", "put data " + linkKey},
+			[]string{"get data " + linkKey, "get records N1", "resolve OPS", "create 0-1", "create data ticket.OPS-1", "stage ticket_created.OPS-1", "put data " + linkKey},
 			[]string{tk("link read"), tk("record read"), tk("resolve"), tk("create"), tk("index write"), tk("ticket-created outbox write"), tk("link write")}},
 		{"ticket, comment", "ticket", linkPayload,
 			func(e *env) {

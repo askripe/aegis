@@ -21,7 +21,7 @@ func TestRunbookPreservesOperatorProcedures(t *testing.T) {
 	for _, fragment := range []string{
 		"aegis --config /etc/aegis/aegis.yaml migrate inventory",
 		"aegis --config /etc/aegis/aegis.yaml provision",
-		"aegis --config /etc/aegis/aegis.yaml migrate replay-hooks --v1-url http://aegis-v1.aegis.svc:8080",
+		"aegis --config /etc/aegis/aegis.yaml migrate replay-hooks --v1-url http://aegis-v1.example:8080",
 		"aegis --config /etc/aegis/aegis.yaml migrate replay-closure",
 		"aegis --config /etc/aegis/aegis.yaml migrate replay-links",
 		"nats kv get aegis_rate rl.youtrack.write",
@@ -36,7 +36,6 @@ func TestRunbookPreservesOperatorProcedures(t *testing.T) {
 		"seven days after the controlled run ends",
 		"Do not start cleanup or membership compaction before seven days have passed since the controlled run ended",
 		"Once cleanup starts, rollback is not offered",
-		"SRE-1258",
 	} {
 		if !strings.Contains(runbook, fragment) {
 			t.Errorf("runbook lost required operator procedure %q", fragment)
@@ -65,7 +64,7 @@ func TestRunbookRollbackReplaysOnlyRollbackTools(t *testing.T) {
 	runbook := string(readParentFile(t, "docs/v2/runbook.md"))
 	rollback := runbookSection(t, runbook, "8. Rollback")
 	for _, fragment := range []string{
-		"aegis --config /etc/aegis/aegis.yaml migrate replay-hooks --v1-url http://aegis-v1.aegis.svc:8080",
+		"aegis --config /etc/aegis/aegis.yaml migrate replay-hooks --v1-url http://aegis-v1.example:8080",
 		"aegis --config /etc/aegis/aegis.yaml migrate replay-links",
 	} {
 		if !strings.Contains(rollback, fragment) {
@@ -103,7 +102,7 @@ func TestRunbookRollbackReplaysOnlyRollbackTools(t *testing.T) {
 func TestRunbookCommandLinesAreAcceptedByTheBinary(t *testing.T) {
 	runbook := string(readParentFile(t, "docs/v2/runbook.md"))
 	for _, fragment := range []string{
-		"migrate replay-hooks --v1-url http://aegis-v1.aegis.svc:8080",
+		"migrate replay-hooks --v1-url http://aegis-v1.example:8080",
 		"migrate replay-closure",
 		"migrate replay-links",
 		"ships separately under `deploy/shadow/` with its own kustomization",
@@ -161,7 +160,7 @@ func TestRunbookDocumentsDeploymentAndRollingChanges(t *testing.T) {
 		"`PrometheusRule/aegis-rules`",
 		"`ConfigMap/aegis-dashboard-config`",
 		"grafana_dashboard: \"1\"",
-		"`aegis-core-core-env`",
+		"`aegis-example-auth`",
 		"maxSurge: 1",
 		"maxUnavailable: 0",
 		"Both hosts enable every type",
@@ -414,8 +413,8 @@ func TestRunbookDocumentsVariablesCheck(t *testing.T) {
 		"The live check of a variables module",
 		"the `failed` and `not_checked` counts",
 		"exits 1 when any entry failed or was not checked",
-		"Each Grafana request has the effector's call bound (PRIM-13) of the operation it mirrors (owner answer E-71 to F-1153): 10 s for a dashboard read, 25 s for a panel render, 10 s for a Prometheus Explore query and 15 s for a Loki Explore query",
-		"the error `not checked: deadline` (owner answer E-71 to blocker F-1057, option (a) of D-211, P-144)",
+		"Each Grafana request has the effector's call bound (PRIM-13) of the operation it mirrors: 10 s for a dashboard read, 25 s for a panel render, 10 s for a Prometheus Explore query and 15 s for a Loki Explore query",
+		"the error `not checked: deadline`",
 		"before the host rolling update",
 	} {
 		if !strings.Contains(paragraph, fragment) {
@@ -444,7 +443,7 @@ func TestRunbookDocumentsAdditionalDatasourceUIDChange(t *testing.T) {
 	section := runbookSection(t, string(readParentFile(t, "docs/v2/runbook.md")), "10. Deployment inventory")
 	paragraph := runbookParagraph(t, section, "Changing the uid of an additional datasource of a variables module")
 	fragments := []string{
-		"is an ordinary host rolling update with the new module revision; no effector restart is needed (owner answer E-71 to F-1061 and F-1117)",
+		"is an ordinary host rolling update with the new module revision; no effector restart is needed",
 		"The `aegis-effector-metrics` and `aegis-effector-logs` effectors keep the uids of such aliases per process type and settings revision",
 		"the running effectors accept it with the new uid",
 		"queries of the type use the uid of its current settings revision",
@@ -455,18 +454,15 @@ func TestRunbookDocumentsAdditionalDatasourceUIDChange(t *testing.T) {
 		"ERROR `process blocked` with `reason` `registration_rejected`",
 		"runs with the `enrich` type disabled for the rest of its run while it stays ready",
 		"replaces that revision's query templates and uids once it is accepted",
-		"(owner answer E-79 to blocker F-1221, option (a) of D-245, P-161)",
 		"keeps the uids of the last 5 settings revisions it accepted for a process type",
 		"removes the uids of an older revision",
 		"An older uid is kept among the retained revisions only as that fallback",
 		"hosts of the old revision do not get the old uid",
 		"Until the host rolling update is complete, queries of the hosts of the old revision also use the uid of the current revision",
-		"(owner answer E-79 to blocker F-1155, option (a) of D-238, P-158, P-159)",
 		"The preflight probe of the `aegis-effector-metrics` and `aegis-effector-logs` effectors checks an additional alias with the uid of the first process type in name order that declares it",
 		"`alerts.snapshot` (the `aegis-effector-alerts` effector) does not resolve an additional alias and answers `precondition` `unknown_datasource` for it",
 		"hosts of the old revision also run the new text",
 		"when the edit changes the entry's datasource alias, kind or placeholders, their queries fail `invalid` (`datasource_mismatch`, `template_kind_mismatch` or `placeholder_mismatch`)",
-		"(owner answer E-79 to blocker F-1157, option (a) of D-240, P-160)",
 	}
 	last := -1
 	for _, fragment := range fragments {
@@ -500,7 +496,6 @@ func TestRunbookDocumentsEnrichGeneratorCheck(t *testing.T) {
 		"`procedures/processes/enrich.yaml` is generated by `internal/modules/enrich/gen_definition.py` and equals its output byte for byte",
 		"the Go test `internal/modules/enrich.TestEnrichDefinitionMatchesGenerator` checks it wherever `python3` is on PATH and is skipped without it",
 		"make a change in `gen_definition.py` and regenerate the definition with it, never edit `enrich.yaml` by hand",
-		"(owner answer E-80 to blocker F-1219, option (a) of D-243, P-163)",
 	} {
 		at := strings.Index(paragraph, fragment)
 		if at < 0 {

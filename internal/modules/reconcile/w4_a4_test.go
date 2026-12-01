@@ -94,8 +94,8 @@ func TestF817ReportWriteFailureStillPublishesAndAnswers(t *testing.T) {
 			t.Fatalf("report event is not the report content: %#v", event)
 		}
 		comments := rig.commandsFor("youtrack.comment")
-		if len(comments) != 1 || comments[0].Args["issue"] != "SRE-1" {
-			t.Fatalf("reply comments = %#v, want one on SRE-1", comments)
+		if len(comments) != 1 || comments[0].Args["issue"] != "OPS-1" {
+			t.Fatalf("reply comments = %#v, want one on OPS-1", comments)
 		}
 		requireNotStoredText(t, comments[0], testInitialReportName)
 		requireSinkFailure(t, rig, "report", "precondition", "name_conflict")
@@ -105,7 +105,7 @@ func TestF817ReportWriteFailureStillPublishesAndAnswers(t *testing.T) {
 		fixtures := newTestFixtures()
 		failInitialReport(fixtures)
 		rig := newTestRig(t, "reconcile", fixtures, func(settings map[string]any) {
-			settings["report"] = map[string]any{"issue": "SRE-9"}
+			settings["report"] = map[string]any{"issue": "OPS-9"}
 		})
 		if err := rig.start("aegis.reconcile.run", "rcn-run:all:req-1", replyRun()); err != nil {
 			t.Fatal(err)
@@ -126,7 +126,7 @@ func TestF817ReportWriteFailureStillPublishesAndAnswers(t *testing.T) {
 		failInitialReport(fixtures)
 		rig := newTestRig(t, "reconcile", fixtures, nil)
 		run := testRun("force")
-		run["reply_to"] = map[string]any{"source": "youtrack", "issue": "SRE-1", "comment_id": "8-9"}
+		run["reply_to"] = map[string]any{"source": "youtrack", "issue": "OPS-1", "comment_id": "8-9"}
 		if err := rig.start("aegis.reconcile.run", "rcn-run:all:req-1", run); err != nil {
 			t.Fatal(err)
 		}
@@ -158,11 +158,11 @@ func TestF817ReportWriteFailureStillPublishesAndAnswers(t *testing.T) {
 
 	t.Run("repairs report failure still replies with the repair count", func(t *testing.T) {
 		fixtures := newTestFixtures()
-		fixtures.put("effects", "sent.c7", map[string]any{"target": "youtrack", "op": "comment", "issue": "SRE-1", "sent_at": testBaseTime.Add(-7200000000000).UnixMilli()})
+		fixtures.put("effects", "sent.c7", map[string]any{"target": "youtrack", "op": "comment", "issue": "OPS-1", "sent_at": testBaseTime.Add(-7200000000000).UnixMilli()})
 		failRepairsReport(fixtures)
 		rig := newTestRig(t, "reconcile", fixtures, nil)
 		run := testRun("force")
-		run["reply_to"] = map[string]any{"source": "youtrack", "issue": "SRE-1", "comment_id": "8-9"}
+		run["reply_to"] = map[string]any{"source": "youtrack", "issue": "OPS-1", "comment_id": "8-9"}
 		if err := rig.start("aegis.reconcile.run", "rcn-run:all:req-1", run); err != nil {
 			t.Fatal(err)
 		}
@@ -222,7 +222,7 @@ func TestF860SinkFailureInFinishedLogRecord(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			fixtures := newTestFixtures()
-			fixtures.put("effects", "sent.c7", map[string]any{"target": "youtrack", "op": "comment", "issue": "SRE-1", "sent_at": testBaseTime.Add(-7200000000000).UnixMilli()})
+			fixtures.put("effects", "sent.c7", map[string]any{"target": "youtrack", "op": "comment", "issue": "OPS-1", "sent_at": testBaseTime.Add(-7200000000000).UnixMilli()})
 			test.fail(fixtures)
 			rig := newTestRig(t, "reconcile", fixtures, nil)
 			if err := rig.start("aegis.reconcile.run", "rcn-run:all:req-1", testRun(test.mode)); err != nil {

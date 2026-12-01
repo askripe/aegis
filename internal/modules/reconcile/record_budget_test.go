@@ -65,7 +65,7 @@ func TestReconcileReducedFactsScaleAndBudget(t *testing.T) {
 		fixtures := newTestFixtures()
 		for i := 0; i < 5000; i++ {
 			key := fmt.Sprintf("link.%064d", i)
-			fixtures.put("data", key, testLink("closed", "1", fmt.Sprintf("SRE-%d", i+1), testBaseTime.Add(-time.Hour)))
+			fixtures.put("data", key, testLink("closed", "1", fmt.Sprintf("OPS-%d", i+1), testBaseTime.Add(-time.Hour)))
 		}
 		maximum := 0
 		observeReconcileRecordSize(fixtures, &maximum)
@@ -82,7 +82,7 @@ func TestReconcileReducedFactsScaleAndBudget(t *testing.T) {
 		fixtures := newTestFixtures()
 		for i := 0; i < 1000; i++ {
 			key := fmt.Sprintf("link.%064d", i)
-			fixtures.put("data", key, testLink("closed", "1", fmt.Sprintf("SRE-%d", i+1), testBaseTime.Add(-time.Hour)))
+			fixtures.put("data", key, testLink("closed", "1", fmt.Sprintf("OPS-%d", i+1), testBaseTime.Add(-time.Hour)))
 		}
 		maximum := 0
 		observeReconcileRecordSize(fixtures, &maximum)

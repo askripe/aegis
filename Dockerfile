@@ -3,7 +3,7 @@
 # /etc/aegis/aegis.yaml, and Deployments select roles with --roles. Procedure
 # and process definitions are loaded from the read-only /etc/aegis/procedures
 # tree at startup.
-# See openspec/changes/add-aegis-v2/specs/process-lifecycle/spec.md, IF-18.
+# See openspec/specs/process-lifecycle/spec.md, IF-18.
 
 FROM golang:1.26.10-alpine AS build
 ENV GOTOOLCHAIN=local

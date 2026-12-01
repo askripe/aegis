@@ -8,8 +8,6 @@ Provide reusable process modules that put Grafana-derived evidence into a ticket
 
 ### Requirement: GRL-1 — Layers and allowed calls
 
-Change (against add-alert-enrichment GRL-1): the render edge of `panel_render_attach` and the comment edge of `ticket_comment_once` go through `aggregate` (families `render_coalesce`, `yt_slices`), which is not a depth level; a low-level module may call `aggregate` and no other module.
-
 The library SHALL consist of these process modules (callable processes, EFR-2), each named by one token:
 - high-level: `context_alert`, `compare_past_period`, `snapshot_active_alerts`, `ticket_note`;
 - low-level single-task: `panel_resolve`, `panel_render_attach`, `query_run_summarize`, `alerts_query`, `ticket_comment_once`.
@@ -137,8 +135,6 @@ A module SHALL pass each child a `budget.max_renders` no larger than its own rem
 
 ### Requirement: GRL-9 — panel_render_attach
 
-Change (against add-alert-enrichment GRL-9): the render goes through `aggregate` family `render_coalesce` instead of a direct `grafana.render_panel` call; the attach stays direct.
-
 `panel_render_attach` SHALL take `{ticket, uid, panel_id, vars, size, attachment}` and the call `window`, and SHALL
 request the render by calling `aggregate` (AGG-2) with `{family: "render_coalesce", key: sha256(canonical
 sink_args)[0:32], item_key: <ticket>:<sha256(plan_key|attachment)[0:32]>, payload: {}, sink_args: {uid, panel_id,
@@ -185,7 +181,7 @@ Dashboard variables SHALL be filled only from the profile's `vars` mapping, whos
 The caller SHALL pass `params.matchers` (label → value) built from its triggering event's values of the item's `filter_labels` (default `kubernetes_cluster_name`, `team`, `category`; always including `team` and `kubernetes_cluster_name`, PRIM-11, checked by ENR-29). `snapshot_active_alerts` SHALL pass them with the instant `window.to_ms` to `alerts_query`, which SHALL call `alerts.snapshot`. The snapshot item SHALL list at most `limits.max_alerts` entries grouped by severity in the fixed order critical, warning, other (one `filter` per level), in primitive order within a group.
 
 #### Scenario: related alerts
-- **GIVEN** three cbridge alerts firing on the event's cluster
+- **GIVEN** three example alerts firing on the event's cluster
 - **WHEN** the snapshot item runs
 - **THEN** its text SHALL list all three with severity and key labels
 
@@ -198,8 +194,6 @@ The caller SHALL pass `params.matchers` (label → value) built from its trigger
 - **THEN** each call SHALL carry the window `[F − 24h, T − 24h]`
 
 ### Requirement: GRL-14 — ticket_comment_once
-
-Change (against add-alert-enrichment GRL-14): the slice note goes through `aggregate` family `yt_slices` instead of one direct `youtrack.comment` call; the once guarantee rests on the aggregator's `item_key` dedup and batch identity.
 
 `ticket_comment_once` SHALL take `{ticket, text, marker}` and submit the slice note by one call to `aggregate` (AGG-2,
 AGG-1) with `{family: "yt_slices", key: <ticket>, item_key: "slice:<ticket>:<sha256(marker)[0:32]>", payload: {text,
@@ -214,12 +208,12 @@ appear as a line of the text (YTE-2 rejects marker lines in text, `marker_in_tex
 (including `expired` `unconfirmed`, AGG-7) SHALL be outcome `failed` with that error and SHALL NOT be resubmitted.
 
 #### Scenario: Redelivered slice
-- **GIVEN** item `slice:SRE-12:<h>` was posted in batch 2
+- **GIVEN** item `slice:OPS-12:<h>` was posted in batch 2
 - **WHEN** a re-armed `ticket_comment_once` submits the same item
 - **THEN** its item outcome SHALL be `complete` with the answer of batch 2 and no second comment SHALL be posted
 
 #### Scenario: Two slices within the window
-- **GIVEN** two slice notes for SRE-12 within the `yt_slices` window
+- **GIVEN** two slice notes for OPS-12 within the `yt_slices` window
 - **WHEN** the window flushes
 - **THEN** one YouTrack comment SHALL carry both and each `ticket_comment_once` SHALL be outcome `complete`
 
@@ -256,7 +250,7 @@ The settings file SHALL have exactly these top-level fields: `enabled`, `links`,
 Items are defined in GRL-27. `render.mode: disabled` SHALL make panel items text items with links (ENR-5). An absent or empty `pilot` section SHALL mean all enabled profiles produce plans. The effective profile SHALL be defaults ← family ← profile, merged field by field: maps merge and lists in the profile replace lists in the family. There SHALL be no global budget or storm guard field.
 
 #### Scenario: Major/Critical pair
-- **GIVEN** one profile with `match: [{alertnames: [cBridgeRouterOrderExecutionLatencyMajor, cBridgeRouterOrderExecutionLatencyCritical]}]`
+- **GIVEN** one profile with `match: [{alertnames: [ExampleRouterOrderExecutionLatencyMajor, ExampleRouterOrderExecutionLatencyCritical]}]`
 - **WHEN** either alert creates a ticket
 - **THEN** both SHALL use the same items
 
@@ -295,14 +289,14 @@ Every window SHALL be clamped to `window.max` by moving `from` later: `from = to
 A missing panel, an absent metric or an empty result SHALL produce an item note and SHALL NOT fail the caller, unless every item failed (ENR-17).
 
 #### Scenario: metric with no series
-- **GIVEN** `cbridge:gw_order_error_res:rate1m` has no series in the window
+- **GIVEN** `example:gw_order_error_res:rate1m` has no series in the window
 - **WHEN** its query item runs
 - **THEN** the comment SHALL note `no data` for that item
 
 ### Requirement: GRL-21 — Runbook coverage and pilot
 Each installation SHALL configure its own `runbooks[]` list, which MAY be empty. At load, each entry SHALL have a unique `runbook` matching `^[A-Za-z0-9][A-Za-z0-9._-]*$`, a non-empty installation `catalog_id`, at least one non-empty alert name and exactly one of an existing profile or a non-empty disabled reason. `catalog_id` identifies an alert in the installation catalog. When `pilot.profiles` is non-empty, only the profiles it lists SHALL produce plans. Another matched profile SHALL be skipped with reason `not_in_pilot`.
 
-The internal reference profile SHALL cover families F1…F7 and the 47 reviewed runbooks. Its offline CI check SHALL compare the complete ledger to the frozen internal inventory and report missing, extra, duplicate or changed entries. This check is specific to that profile.
+The shipped example SHALL exercise coverage across its synthetic families. Its offline check SHALL compare the example catalog to a fixed synthetic reference and report missing, extra, duplicate or changed entries. Each installation supplies its own catalog independently.
 
 #### Scenario: Independent installation catalog
 - **GIVEN** a fresh installation supplies a local runbook ID and a mapping to a profile it defines
@@ -310,7 +304,7 @@ The internal reference profile SHALL cover families F1…F7 and the 47 reviewed 
 - **THEN** it SHALL accept the valid mapping and SHALL reject duplicate runbook IDs or references to unknown profiles
 
 #### Scenario: pilot only
-- **GIVEN** `pilot.profiles: [cb-rt-order-exec-latency]`
+- **GIVEN** `pilot.profiles: [example-rt-order-exec-latency]`
 - **WHEN** a Warehouse latency alert creates a ticket
 - **THEN** it SHALL be skipped with reason `not_in_pilot`
 
@@ -318,8 +312,8 @@ The internal reference profile SHALL cover families F1…F7 and the 47 reviewed 
 The first line of every enrichment comment SHALL name the profile, the `seq` and the first 12 characters of `settings_revision`, and SHALL link the event's `runbook_url` when it starts with one of `links.runbook_prefixes`. When `runbook_url` is empty or not allowed, the header SHALL carry no runbook link.
 
 #### Scenario: comment header
-- **GIVEN** `runbook_prefixes: [https://yt.ctrader.com/articles/]`
-- **WHEN** plan `full` is posted for an alert with `runbook_url` `https://yt.ctrader.com/articles/ITI-A-449`
+- **GIVEN** `runbook_prefixes: [https://yt.example/articles/]`
+- **WHEN** plan `full` is posted for an alert with `runbook_url` `https://yt.example/articles/example-latency`
 - **THEN** its first line SHALL name the profile and link that URL
 
 #### Scenario: absent runbook_url
@@ -329,8 +323,6 @@ The first line of every enrichment comment SHALL name the profile, the `seq` and
 
 ### Requirement: GRL-23 — Callers other than enrichment
 
-Change (against add-alert-enrichment GRL-23): `command` shall not call library modules (refresh goes through `aegis.enrich.refresh`), and callers other than enrichment call high-level modules at depth 1 only.
-
 High-level modules SHALL accept calls from any loaded process that sends the GRL-4 `args`. The `command` module SHALL
 NOT call library modules directly; a `refresh` SHALL go through `aegis.enrich.refresh` so that ENR-8 and ENR-9 bound
 it. Other callers SHALL supply their own `plan_key`, frozen `window`, `budget` and attachment names. A caller other
@@ -338,7 +330,7 @@ than the enrichment process SHALL call high-level modules at depth 1 only, so th
 EFR-16 is kept (GRL-1, EFR-27).
 
 #### Scenario: Command refresh
-- **WHEN** `/aegis refresh` is accepted on SRE-12
+- **WHEN** `/aegis refresh` is accepted on OPS-12
 - **THEN** no call to `context_alert` SHALL come from `command`
 
 #### Scenario: another process calls snapshot_active_alerts
@@ -347,18 +339,18 @@ EFR-16 is kept (GRL-1, EFR-27).
 - **THEN** it SHALL receive one result in its own slot
 
 ### Requirement: GRL-24 — Acceptance probes before enabling a profile
-A profile SHALL be added to `pilot.profiles`, or enabled after the pilot (empty or absent `pilot`, GRL-21), only after the acceptance probes listed in `probes.md` for it have passed: every configured panel title or id exists on its dashboard, every `required_vars` entry exists as a dashboard variable, and every query template returns series for a recent firing. These probes SHALL NOT gate primitives at run time.
+A profile SHALL be added to `pilot.profiles`, or enabled after the pilot (empty or absent `pilot`, GRL-21), only after checking its target Grafana installation. Every configured panel title or ID SHALL exist on its dashboard, every `required_vars` entry SHALL exist as a dashboard variable, and each expanded query template SHALL return series using the matchers and time window for a recent firing. These checks SHALL NOT gate primitives at run time.
 
 #### Scenario: missing variable blocks enablement
-- **GIVEN** the probe shows that `var-lp_id` does not exist on `cbridge-v2-pricing`
-- **WHEN** enabling `cb-gw-lp-disconnects` is reviewed
+- **GIVEN** the probe shows that `var-lp_id` does not exist on `example-v2-pricing`
+- **WHEN** enabling `example-gw-lp-disconnects` is reviewed
 - **THEN** the profile SHALL stay out of `pilot.profiles`
 
 ### Requirement: GRL-25 — context_alert
 `context_alert` SHALL take `{ticket, item: panel | query, vars, attachment?, size?}`. For a panel item it SHALL call `panel_resolve` and, on success, `panel_render_attach` with the resolved `uid` and `panel_id`, `vars`, `size`, the caller's `attachment` and the call window, passing its whole `budget.max_renders` to that call; a resolve failure SHALL end the item without a render. For a query item it SHALL call only `query_run_summarize`. Its `output.items` SHALL hold one item.
 
 #### Scenario: panel item
-- **GIVEN** a panel item `{dashboard: cbridge-v2-orders, title: T}` and `budget.max_renders: 1`
+- **GIVEN** a panel item `{dashboard: example-v2-orders, title: T}` and `budget.max_renders: 1`
 - **WHEN** `context_alert` runs
 - **THEN** it SHALL call `panel_resolve`, then `panel_render_attach` with the resolved uid and panel id
 - **AND** it SHALL report `cost.renders` 1
@@ -367,14 +359,14 @@ A profile SHALL be added to `pilot.profiles`, or enabled after the pilot (empty 
 At settings load, before template registration (GRL-18, EFC-15, PRIM-24) and before the GRL-15 uid check, the loader SHALL expand `${profile.<name>}` with the effective profile's `params` value in `query.template`, `panel.dashboard`, `panel.title` and `link.dashboard` only. The value SHALL be literal text matching `^[A-Za-z0-9_:-]{1,128}$`. A `${…}` in any other field, an unknown name, a `${…}` inside a value or any other `${…}` form SHALL make the settings invalid (no nesting). The expansion is per profile: a family item used by several profiles SHALL yield one expanded template per profile, registered under `enrich.<profile>.<item id>`. The expanded text SHALL contain no `${`, so the query effector never meets a load-time reference; the run-time placeholders of PRIM-24 are not touched by the expansion and the expanded text is not scanned for `${…}` again.
 
 #### Scenario: dashboard uid from a profile param
-- **GIVEN** `panel.dashboard: "cbridge-v2-svc-${profile.svc}"` and `params.svc: router`
+- **GIVEN** `panel.dashboard: "example-v2-svc-${profile.svc}"` and `params.svc: router`
 - **WHEN** the settings are loaded
-- **THEN** the panel's dashboard SHALL be `cbridge-v2-svc-router` and SHALL pass the uid check
+- **THEN** the panel's dashboard SHALL be `example-v2-svc-router` and SHALL pass the uid check
 
 #### Scenario: one family template, two profiles
-- **GIVEN** family item `q-latency` with template `cbridge:${profile.c}_lat:mean5m{ {{selector}} }` and profiles `p-rt` (`params.c: rt`) and `p-gw` (`params.c: gw`)
+- **GIVEN** family item `q-latency` with template `example:${profile.c}_lat:mean5m{ {{selector}} }` and profiles `p-rt` (`params.c: rt`) and `p-gw` (`params.c: gw`)
 - **WHEN** the settings are loaded
-- **THEN** `enrich.p-rt.q-latency` SHALL be registered with `cbridge:rt_lat:mean5m{ {{selector}} }` and `enrich.p-gw.q-latency` with `cbridge:gw_lat:mean5m{ {{selector}} }`
+- **THEN** `enrich.p-rt.q-latency` SHALL be registered with `example:rt_lat:mean5m{ {{selector}} }` and `enrich.p-gw.q-latency` with `example:gw_lat:mean5m{ {{selector}} }`
 
 ### Requirement: GRL-27 — Item model
 An item SHALL be a map with `id` (`[a-z0-9-]{1,40}`, unique within its list), optional `window` (GRL-19) and exactly one of:

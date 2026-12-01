@@ -61,7 +61,7 @@ func TestING9FanoutAfterDuplicateWindow(t *testing.T) {
 	cfg.Host.GrafanaBaseURL = "https://grafana.example"
 	cfg.Host.GrafanaDatasources = map[string]string{"vm": "metrics-test", "loki": "logs-test"}
 	cfg.Effector = &config.EffectorConfig{Target: "youtrack", YouTrack: &config.YouTrackConfig{
-		BaseURL: upstream.URL, Token: ytToken, Projects: []string{"SRE"}, CreateGrace: 10 * time.Second, RepeatMax: 1,
+		BaseURL: upstream.URL, Token: ytToken, Projects: []string{"OPS"}, CreateGrace: 10 * time.Second, RepeatMax: 1,
 	}}
 	logger := slog.New(slog.DiscardHandler)
 	conn, err := openV2Host(ctx, cfg, false, logger)
@@ -154,7 +154,7 @@ func TestING9FanoutAfterDuplicateWindow(t *testing.T) {
 	counts := func() (int, int) {
 		yt.mu.Lock()
 		defer yt.mu.Unlock()
-		return yt.creates, len(yt.comments["SRE-1"])
+		return yt.creates, len(yt.comments["OPS-1"])
 	}
 	nextProgress := time.Now().Add(5 * time.Second)
 	waitFor := func(timeout time.Duration, condition func() bool, failure string) {
@@ -176,7 +176,7 @@ func TestING9FanoutAfterDuplicateWindow(t *testing.T) {
 			}
 			nextProgress = time.Now().Add(5 * time.Second)
 		}
-		return readLink() && link.State == "open" && link.Ticket == "SRE-1" && link.Data.Members == 1
+		return readLink() && link.State == "open" && link.Ticket == "OPS-1" && link.Data.Members == 1
 	}, "first firing did not attach exactly one ticket and member before redelivery")
 	firstEpisode := link.Episode
 	if err := message.InProgress(); err != nil {
@@ -211,7 +211,7 @@ func TestING9FanoutAfterDuplicateWindow(t *testing.T) {
 		return err == nil && linkInfo.AckFloor.Stream >= lastAlert.Sequence
 	}, "the stage and link durables did not settle the replayed alerts")
 	issues, comments := counts()
-	if !readLink() || link.State != "open" || link.Episode != firstEpisode || link.Ticket != "SRE-1" || link.Data.Members != 1 || issues != 1 || comments != 0 {
+	if !readLink() || link.State != "open" || link.Episode != firstEpisode || link.Ticket != "OPS-1" || link.Data.Members != 1 || issues != 1 || comments != 0 {
 		t.Fatalf("redelivery changed the open episode or ticket: %+v", link)
 	}
 	verifyGAP1Stream(t, ctx, stream, conn.Records(), metadata.Sequence.Stream, first, false)
@@ -221,7 +221,7 @@ func TestING9FanoutAfterDuplicateWindow(t *testing.T) {
 	}
 	waitFor(55*time.Second, func() bool {
 		issues, comments := counts()
-		return issues == 1 && comments == 1 && readLink() && link.Data.Members == 2 && link.Episode == firstEpisode && link.Ticket == "SRE-1"
+		return issues == 1 && comments == 1 && readLink() && link.Data.Members == 2 && link.Episode == firstEpisode && link.Ticket == "OPS-1"
 	}, "new HTTP delivery outside the window did not produce its legitimate repeat")
 	verifyGAP1Stream(t, ctx, stream, conn.Records(), metadata.Sequence.Stream, first, true)
 	t.Logf("new HTTP notification: unchanged episode=%s, members 1 -> 2, issues=1, comments 0 -> 1", link.Episode)

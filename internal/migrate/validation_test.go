@@ -32,7 +32,7 @@ func TestMigrationInventoryValidationAndEmptyReports(t *testing.T) {
 		{name: "malformed_link", key: "link.h", value: `{`},
 		{name: "link_without_state", key: "link.h", value: `{"episode":"1"}`},
 		{name: "link_without_episode", key: "link.h", value: `{"state":"open"}`},
-		{name: "malformed_index", key: "ticket.CBR-1", value: `[]`},
+		{name: "malformed_index", key: "ticket.DEMO-1", value: `[]`},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			data := newTestStore()
@@ -65,12 +65,12 @@ func TestMigrationInventoryValidationAndEmptyReports(t *testing.T) {
 
 	t.Run("empty_index_and_empty_collections_are_explicit", func(t *testing.T) {
 		data := newTestStore()
-		data.seed("ticket.CBR-EMPTY", `{"link":"","links":[]}`)
+		data.seed("ticket.DEMO-EMPTY", `{"link":"","links":[]}`)
 		report, err := Inventory(ctx, InventoryOptions{Data: data})
 		if err != nil {
 			t.Fatal(err)
 		}
-		if len(report.IndexWithoutLink) != 1 || report.IndexWithoutLink[0] != "CBR-EMPTY" {
+		if len(report.IndexWithoutLink) != 1 || report.IndexWithoutLink[0] != "DEMO-EMPTY" {
 			t.Fatalf("empty index report = %+v", report.IndexWithoutLink)
 		}
 		var output bytes.Buffer

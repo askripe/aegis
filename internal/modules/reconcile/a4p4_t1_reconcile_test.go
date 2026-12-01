@@ -34,8 +34,8 @@ type f1132Case struct {
 func f1132Cases() []f1132Case {
 	openWithTicket := func(f *testFixtures) {
 		linkKey := "link." + testHashA
-		f.put("data", linkKey, testLink("open", "4868", "SRE-12", testBaseTime.Add(-time.Hour)))
-		f.put("data", "ticket.SRE-12", map[string]any{"link": linkKey, "links": []any{linkKey}})
+		f.put("data", linkKey, testLink("open", "4868", "OPS-12", testBaseTime.Add(-time.Hour)))
+		f.put("data", "ticket.OPS-12", map[string]any{"link": linkKey, "links": []any{linkKey}})
 	}
 	openWithoutTicket := func(f *testFixtures) {
 		f.put("data", "link."+testHashA, testLink("open", "4868", "", testBaseTime.Add(-time.Hour)))

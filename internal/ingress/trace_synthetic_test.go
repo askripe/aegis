@@ -21,8 +21,8 @@ func TestING_10_YouTrackHookConsumers(t *testing.T) {
 	t.Run("Two closure inputs one path", func(t *testing.T) {
 		b := newFakeBus()
 		s := newTestServer(t, b, noneSources())
-		// SRE-12 resolved at 2026-11-22T10:00:00.123Z (epoch ms 1795430400123).
-		body := []byte(`{"issue":"SRE-12","resolved":true,"changed_at":1795430400123}`)
+		// OPS-12 resolved at 2026-11-22T10:00:00.123Z (epoch ms 1795430400123).
+		body := []byte(`{"issue":"OPS-12","resolved":true,"changed_at":1795430400123}`)
 		for range 2 {
 			if w := performRequest(s, "POST", YouTrackPath, body, nil); w.Code != 200 {
 				t.Fatalf("workflow hook = %d: %s", w.Code, w.Body.String())

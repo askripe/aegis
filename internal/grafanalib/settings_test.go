@@ -90,12 +90,12 @@ func effectiveByName(t *testing.T, s *Settings, name string) *EffectiveProfile {
 func TestGRL17SettingsModel(t *testing.T) {
 	s, _ := loadShipped(t)
 	t.Run("Major Critical pair shares one effective profile", func(t *testing.T) {
-		p := effectiveByName(t, s, "cb-rt-order-exec-latency")
+		p := effectiveByName(t, s, "example-rt-order-exec-latency")
 		var alertnames []string
 		for _, m := range p.Match {
 			alertnames = append(alertnames, m.Alertnames...)
 		}
-		for _, alert := range []string{"cBridgeRouterOrderExecutionLatencyMajor", "cBridgeRouterOrderExecutionLatencyCritical"} {
+		for _, alert := range []string{"ExampleRouterOrderExecutionLatencyMajor", "ExampleRouterOrderExecutionLatencyCritical"} {
 			if !slices.Contains(alertnames, alert) {
 				t.Fatalf("effective profile %s does not match %s: %v", p.Name, alert, alertnames)
 			}
@@ -105,7 +105,7 @@ func TestGRL17SettingsModel(t *testing.T) {
 		}
 	})
 	t.Run("maps merge and profile lists replace family lists", func(t *testing.T) {
-		p := effectiveByName(t, s, "cb-gw-lp-disconnects")
+		p := effectiveByName(t, s, "example-gw-lp-disconnects")
 		if p.Vars["namespace"] != "prod" || p.Vars["lp_id"] != "label:lp_id" || !reflect.DeepEqual(p.RequiredVars, []string{"lp_id"}) {
 			t.Fatalf("effective vars = %#v, required = %#v", p.Vars, p.RequiredVars)
 		}
@@ -137,8 +137,8 @@ func TestGRL18QueryTemplatesAndRegistration(t *testing.T) {
 				t.Fatalf("unexpanded reference in %s", r.ID)
 			}
 		}
-		if !strings.Contains(found["enrich.cb-rt-order-exec-latency.q-latency"].Text, "cbridge:rt_order_execution") {
-			t.Fatalf("unexpected router registration: %#v", found["enrich.cb-rt-order-exec-latency.q-latency"])
+		if !strings.Contains(found["enrich.example-rt-order-exec-latency.q-latency"].Text, "example:rt_order_execution") {
+			t.Fatalf("unexpected router registration: %#v", found["enrich.example-rt-order-exec-latency.q-latency"])
 		}
 		_ = s
 	})
@@ -174,7 +174,7 @@ func TestGRL18QueryTemplatesAndRegistration(t *testing.T) {
 			f.Items[1].Query.Template = "up{{{matchers}}}"
 			s.Families["order-latency"] = f
 		})
-		if !strings.Contains(err.Error(), "enrich.cb-rt-order-exec-latency.q-latency") {
+		if !strings.Contains(err.Error(), "enrich.example-rt-order-exec-latency.q-latency") {
 			t.Fatalf("error = %v", err)
 		}
 	})
@@ -189,23 +189,23 @@ func TestGRL18QueryTemplatesAndRegistration(t *testing.T) {
 
 func TestGRL21RunbookCoverageAndPilot(t *testing.T) {
 	s, _ := loadShipped(t)
-	t.Run("shipped ledger has seven families and 47 equal rows", func(t *testing.T) {
-		if len(s.Families) != 7 || len(s.Runbooks) != 47 {
+	t.Run("shipped ledger has seven families and eight matching rows", func(t *testing.T) {
+		if len(s.Families) != 7 || len(s.Runbooks) != 8 {
 			t.Fatalf("families=%d runbooks=%d", len(s.Families), len(s.Runbooks))
 		}
 		if err := ValidateShippedLedger(s.Runbooks); err != nil {
 			t.Fatal(err)
 		}
 	})
-	t.Run("missing extra duplicate", func(t *testing.T) {
+	t.Run("missing extra duplicate and changed", func(t *testing.T) {
 		expected := append([]Runbook(nil), s.Runbooks...)
 		for _, tc := range []struct {
 			name string
 			rows []Runbook
 			want string
 		}{
-			{"missing", expected[:46], "missing"},
-			{"extra", append(append([]Runbook(nil), expected...), Runbook{Runbook: "ITI-A-999"}), "extra"},
+			{"missing", expected[:len(expected)-1], "missing"},
+			{"extra", append(append([]Runbook(nil), expected...), Runbook{Runbook: "example-extra"}), "extra"},
 			{"duplicate", append(append([]Runbook(nil), expected...), expected[0]), "duplicate"},
 		} {
 			t.Run(tc.name, func(t *testing.T) {
@@ -214,11 +214,16 @@ func TestGRL21RunbookCoverageAndPilot(t *testing.T) {
 				}
 			})
 		}
+		changed := append([]Runbook(nil), expected...)
+		changed[0].CatalogID = "changed"
+		if err := ValidateShippedLedger(changed); err == nil || !strings.Contains(err.Error(), "ledger row differs") {
+			t.Fatalf("changed ledger entry: %v", err)
+		}
 	})
 }
 
 func TestGRL21InstallationRunbookCatalog(t *testing.T) {
-	local := Runbook{Runbook: "local-availability", CatalogID: "local-up", Alertnames: []string{"LocalAvailability"}, Profile: "cb-rt-order-exec-latency"}
+	local := Runbook{Runbook: "local-availability", CatalogID: "local-up", Alertnames: []string{"LocalAvailability"}, Profile: "example-rt-order-exec-latency"}
 	for _, tc := range []struct {
 		name string
 		rows []Runbook
@@ -247,11 +252,11 @@ func TestGRL26ProfileSubstitutionAtLoad(t *testing.T) {
 	t.Run("dashboard uid from profile param", func(t *testing.T) {
 		s, _ := loadShippedMutation(t, func(s *Settings) {
 			f := s.Families["order-latency"]
-			f.Items[0].Panel.Dashboard = "cbridge-v2-svc-${profile.svc}"
+			f.Items[0].Panel.Dashboard = "example-v2-svc-${profile.svc}"
 			s.Families["order-latency"] = f
 		})
-		p := effectiveByName(t, s, "cb-rt-order-exec-latency")
-		if got := p.Items[0].Panel.Dashboard; got != "cbridge-v2-svc-router" {
+		p := effectiveByName(t, s, "example-rt-order-exec-latency")
+		if got := p.Items[0].Panel.Dashboard; got != "example-v2-svc-router" {
 			t.Fatalf("expanded uid = %q", got)
 		}
 		if !uidRE.MatchString(p.Items[0].Panel.Dashboard) {
@@ -262,14 +267,14 @@ func TestGRL26ProfileSubstitutionAtLoad(t *testing.T) {
 		_, registrations := loadShipped(t)
 		texts := map[string]string{}
 		for _, r := range registrations {
-			if r.ID == "enrich.cb-rt-order-exec-latency.q-latency" || r.ID == "enrich.cb-gw-order-exec-latency.q-latency" {
+			if r.ID == "enrich.example-rt-order-exec-latency.q-latency" || r.ID == "enrich.example-gw-order-exec-latency.q-latency" {
 				texts[r.ID] = r.Text
 			}
 		}
-		if !strings.Contains(texts["enrich.cb-rt-order-exec-latency.q-latency"], "cbridge:rt_") || !strings.Contains(texts["enrich.cb-gw-order-exec-latency.q-latency"], "cbridge:gw_") {
+		if !strings.Contains(texts["enrich.example-rt-order-exec-latency.q-latency"], "example:rt_") || !strings.Contains(texts["enrich.example-gw-order-exec-latency.q-latency"], "example:gw_") {
 			t.Fatalf("registrations = %#v", texts)
 		}
-		if !strings.Contains(texts["enrich.cb-rt-order-exec-latency.q-latency"], "{{selector}}") {
+		if !strings.Contains(texts["enrich.example-rt-order-exec-latency.q-latency"], "{{selector}}") {
 			t.Fatal("runtime placeholder was touched by profile expansion")
 		}
 	})
@@ -374,7 +379,7 @@ func TestGRL27ItemModel(t *testing.T) {
 		}{
 			{"absent explore", []Item{{ID: "x-absent", Explore: &Explore{From: "absent"}}}, "repeat.items: x-absent.explore.from"},
 			{"absent compare", []Item{{ID: "c-absent", Compare: &Compare{Offset: Duration(24 * time.Hour), Items: []string{"absent"}}}}, "repeat.items: c-absent.compare.items"},
-			{"repeat entry wins on a duplicate id", []Item{{ID: "q-latency", Link: &Link{Dashboard: "cbridge-v2-logs"}}, {ID: "x-dup", Explore: &Explore{From: "q-latency"}}}, "repeat.items: x-dup.explore.from"},
+			{"repeat entry wins on a duplicate id", []Item{{ID: "q-latency", Link: &Link{Dashboard: "example-v2-logs"}}, {ID: "x-dup", Explore: &Explore{From: "q-latency"}}}, "repeat.items: x-dup.explore.from"},
 		} {
 			t.Run(tc.name, func(t *testing.T) {
 				err := loadShippedError(t, func(s *Settings) {

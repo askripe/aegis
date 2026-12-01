@@ -95,7 +95,7 @@ func makeGroupCaller(t *testing.T, spec groupSpec) *effectrt.Definition {
 	steps := make([]string, len(spec.keys))
 	for i, key := range spec.keys {
 		if spec.kind == "relink" {
-			steps[i] = fmt.Sprintf(`{"key":%q,"signal":{"signal":"relink","key":%q,"ticket":%q,"to":"SRE-40","episode":"42","from":%q,"by":"tester","reply_key":event.data.key}}`, key, key, spec.ticket, spec.from)
+			steps[i] = fmt.Sprintf(`{"key":%q,"signal":{"signal":"relink","key":%q,"ticket":%q,"to":"OPS-40","episode":"42","from":%q,"by":"tester","reply_key":event.data.key}}`, key, key, spec.ticket, spec.from)
 		} else {
 			steps[i] = fmt.Sprintf(`{"key":%q,"signal":{"signal":"close","key":%q,"ticket":%q,"episode":"42","from":%q,"reply_key":event.data.key}}`, key, key, spec.ticket, spec.from)
 		}
@@ -108,7 +108,7 @@ func makeGroupCaller(t *testing.T, spec groupSpec) *effectrt.Definition {
 			args := fmt.Sprintf(`{"issue":%q,"state":"Done"}`, spec.ticket)
 			if operation == "link_issues" {
 				slot = "write_link"
-				args = fmt.Sprintf(`{"issue":%q,"other":"SRE-40","link_type":"duplicates"}`, spec.ticket)
+				args = fmt.Sprintf(`{"issue":%q,"other":"OPS-40","link_type":"duplicates"}`, spec.ticket)
 			}
 			calls[i] = fmt.Sprintf(`{"slot":%q,"target":%q,"args":%s,"timeout":duration("1m")}`, slot, "youtrack."+operation, args)
 		}
@@ -241,7 +241,7 @@ func (r *groupRig) answerCommand(publication effectrt.Publication) error {
 	result := effectrt.Result{
 		V: 1, Kind: "result", CmdID: command.CmdID, EffectKey: command.EffectKey, Corr: command.Corr,
 		Target: command.Target, Op: command.Op, Caller: command.Caller, Status: status,
-		Output: map[string]any{"outcome": "ok", "issue": "SRE-1"}, Error: resultError,
+		Output: map[string]any{"outcome": "ok", "issue": "OPS-1"}, Error: resultError,
 		Attempts: 1, FinishedAt: r.now.UTC().Format("2006-01-02T15:04:05.000Z"),
 	}
 	data, err := json.Marshal(result)

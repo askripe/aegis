@@ -60,8 +60,6 @@ A transition SHALL be a CEL program evaluated with exactly the variables `state`
 
 ### Requirement: EFR-4 — Transition output
 
-Change (against add-alert-enrichment EFR-4): adds the members `decline`, `puts`, `compact` (`LNM-16`), `publish`, `outcome`, `wait` (`EFR-25`) and `replies` (`EFR-27`), and the per-call `opts` of `EFC-2`, which the domain modules (`LNM-2`, `LNM-5`, `TKM-1`, `CLM-3`, `CMD-9`) use.
-
 A transition SHALL return a map with string `state` and optional `data` (map, replaces the stored data), `calls` (list of `{slot, target, args, timeout, key?, opts?}`, `key` under `EFR-27`, `opts` under `EFC-2`), `timers` (list of `{name, after}`), `cancel` (list of slot names), `result` (map), `note` (a scalar string of at most 200 characters stating why the transition decided as it did; it SHALL NOT be stored in the record and SHALL be logged as `reason` under `EFR-20`), `puts` (list of `{bucket_alias, key, value, mode}`; `bucket_alias` SHALL be `data` (`REG-14`); `mode` SHALL be `create_or_keep` with a `key` starting with `member.` (the membership side write of `LNM-5`), or `add_link` with a `key` starting with `ticket.` (the ticket index of `LNM-7` and `LNM-14`): the runtime SHALL create an absent key with `{"link": L, "links": [L]}`, where `L` is `value.link`, and otherwise add `L` to `links` by a revision-conditioned update (`STR-6`) unless it is already present, never changing `link`, so a replay is a no-op; a put item SHALL carry no TTL: the runtime SHALL apply the per-key TTL `nats.member_ttl` of `STR-8` to every `member.` put itself, and a create-or-keep replay of an existing key SHALL NOT extend it), `compact` (list of `{link, episode, value}`, allowed only for process type `link` (`LNM-16`); the runtime SHALL apply each item as one pending item: a create-only write of `memberc.<H>.<episode>` = `value` with the `STR-8` TTL, keeping an existing key, then a listing of the keys `member.<H>.<episode>.*` and a delete of each key still listed; a replay repeats the listing and the deletes and is therefore idempotent; the key and value are those of `STR-9`), `publish` (list of `{subject, data, msg_id}`, `msg_id` supplied by the transition; `subject` SHALL NOT match `aegis.cmd.>`, `aegis.res.>`, `aegis.wait.>`, `aegis.timer.>`, `aegis.dlq.>` or `aegis.in.>`, except `aegis.in.youtrack.state` for a synthetic resolution (`RV-19`, `ING-10`), published only by the types that declare it), `outcome` (a scalar string naming the outcome record the host logs for the transition, not stored), `wait` (the boolean `true`, allowed only in an `on_waiting` transition of a callable module; the runtime then forwards the received waiting signal to the module's invoking caller as stated in `EFR-25`; any other value or use is a transition error) and `replies` (`EFR-27`). A `puts` item with another alias, mode or key prefix (or a mode not allowed for its prefix), a `compact` item from another process type, and a `publish` item on a forbidden subject, SHALL be a transition error under `EFR-14`: nothing of the transition SHALL be committed or published. `puts`, `compact` and `publish` SHALL be pending items of the same write as the new state and SHALL be applied after the commit under `EFR-8`, each `publish` item with its `msg_id` as `Nats-Msg-Id`. A transition of a start event for which no record exists MAY instead return only `{decline: <reason>}`; then, in addition to the cases of `EFR-6`, no record SHALL be created, nothing SHALL be published, the message SHALL be acknowledged and `event dropped` SHALL be logged with reason `declined:<reason>`. A state declared `terminal` SHALL require `result`. Any other shape SHALL be a transition error under `EFR-14`.
 
 #### Scenario: Call list is not a list
@@ -102,9 +100,9 @@ A transition SHALL return a map with string `state` and optional `data` (map, re
 
 #### Scenario: Ticket index gains a second link
 
-- **GIVEN** `ticket.SRE-40` = `{"link": "link.K", "links": ["link.K"]}`
-- **WHEN** a committed transition of `link.H` carries `puts: [{bucket_alias: "data", key: "ticket.SRE-40", value: {link: "link.H"}, mode: "add_link"}]` and the pending item is applied twice
-- **THEN** `ticket.SRE-40` SHALL be `{"link": "link.K", "links": ["link.K", "link.H"]}`
+- **GIVEN** `ticket.OPS-40` = `{"link": "link.K", "links": ["link.K"]}`
+- **WHEN** a committed transition of `link.H` carries `puts: [{bucket_alias: "data", key: "ticket.OPS-40", value: {link: "link.H"}, mode: "add_link"}]` and the pending item is applied twice
+- **THEN** `ticket.OPS-40` SHALL be `{"link": "link.K", "links": ["link.K", "link.H"]}`
 
 #### Scenario: Compaction item replayed
 
@@ -122,8 +120,8 @@ A root process type MAY instead declare a record location `record: {bucket, key}
 
 #### Scenario: Duplicate start event
 
-- **GIVEN** process `enrich` keyed by ticket and an existing record for ticket `SRE-12`
-- **WHEN** a second `aegis.ticket` event for `SRE-12` with a different message id arrives
+- **GIVEN** process `enrich` keyed by ticket and an existing record for ticket `OPS-12`
+- **WHEN** a second `aegis.ticket` event for `OPS-12` with a different message id arrives
 - **THEN** it SHALL address the existing record and SHALL NOT create a second process
 
 #### Scenario: Link record in the data bucket
@@ -161,8 +159,8 @@ A start event whose process record is absent SHALL create the record in the defi
 
 #### Scenario: Repeat arrives before the created event
 
-- **GIVEN** process `enrich` declares `aegis.ticket` and `aegis.ticket.repeat` both as start subjects and as signals, and no record exists for ticket `SRE-12`
-- **WHEN** an `aegis.ticket.repeat` event for `SRE-12` arrives and later the `aegis.ticket` event for `SRE-12`
+- **GIVEN** process `enrich` declares `aegis.ticket` and `aegis.ticket.repeat` both as start subjects and as signals, and no record exists for ticket `OPS-12`
+- **WHEN** an `aegis.ticket.repeat` event for `OPS-12` arrives and later the `aegis.ticket` event for `OPS-12`
 - **THEN** the repeat SHALL create the record with a `start` transition and the created event SHALL be applied to the same record as a `signal`
 
 ### Requirement: EFR-7 — Compare-and-set state commit
@@ -407,8 +405,8 @@ A root process definition MAY declare `lifetime: open` with an OPTIONAL `close_o
 
 #### Scenario: Ticket closes
 
-- **GIVEN** open-lifetime process `enrich` for ticket `SRE-12` declares `close_on: [aegis.ticket.closed]` and has slot `snap` armed
-- **WHEN** an `aegis.ticket.closed` event for `SRE-12` is applied
+- **GIVEN** open-lifetime process `enrich` for ticket `OPS-12` declares `close_on: [aegis.ticket.closed]` and has slot `snap` armed
+- **WHEN** an `aegis.ticket.closed` event for `OPS-12` is applied
 - **THEN** the process SHALL become terminal with status `closed` and slot `snap` SHALL be cancelled
 
 #### Scenario: Open ticketed link does not expire
@@ -458,9 +456,9 @@ The correctness of processes, effectors, the `ingest` stage, the outbox relay, t
 
 #### Scenario: Two effector instances write to one issue
 
-- **GIVEN** two YouTrack effector instances receive comment commands for issue CBR-7 at once
+- **GIVEN** two YouTrack effector instances receive comment commands for issue DEMO-7 at once
 - **WHEN** the operation requires per-issue serialization
-- **THEN** at most one SHALL write at a time, coordinated through the `yt.CBR-7` lock in `aegis_locks` (`YTE-12`)
+- **THEN** at most one SHALL write at a time, coordinated through the `yt.DEMO-7` lock in `aegis_locks` (`YTE-12`)
 
 ### Requirement: EFR-25 — Waiting signal delivery
 
@@ -538,14 +536,14 @@ The runtime SHALL provide, as a primitive below the domain modules (owner Q-2943
 The operation SHALL commit only when every step is `done` or `skipped` and its write step, when declared, has ended `ok` («либо все, либо никто», Q-2943). Compensation SHALL be these automatic compensating steps of the runtime, not a NATS transaction and not an operator action (Q-2944). The group operation SHALL live in the runtime and SHALL NOT be implemented by the `closure` or `command` module or by an effector (Q-2944 revised). Each operation SHALL log INFO `group committed` or WARN `group compensated` / ERROR `group compensation failed` (`op`, `kind`, `ticket`, `failed_step`, `reason`) and count `aegis_group_ops_total` (OBS-10); `compensated` and `compensation_failed` SHALL count as a failure under EFR-29.
 
 #### Scenario: All links close
-- **GIVEN** `ticket.SRE-40` lists `link.K` and `link.H`, both open with SRE-40
-- **WHEN** `closure` SRE-40 starts a group operation of kind `close` with steps `[K, H]`
+- **GIVEN** `ticket.OPS-40` lists `link.K` and `link.H`, both open with OPS-40
+- **WHEN** `closure` OPS-40 starts a group operation of kind `close` with steps `[K, H]`
 - **THEN** `close` SHALL be sent to `link.K`, then after `closed` to `link.H`, then `commit` to both, and the caller SHALL receive outcome `committed` with `done` `[K, H]`
 
 #### Scenario: One link fails and compensation reopens
 - **GIVEN** a group operation of kind `close` with steps `[K, H, M]` and `link.K` and `link.H` answered `closed`
 - **WHEN** `link.M` gives no answer within two step waits
-- **THEN** `undo` SHALL be sent to `link.H` and then to `link.K`, both links SHALL be `open` with SRE-40 again after `undone`, no `commit` SHALL be sent, and the caller SHALL receive outcome `compensated` with `failed_step` M and reason `no_answer`
+- **THEN** `undo` SHALL be sent to `link.H` and then to `link.K`, both links SHALL be `open` with OPS-40 again after `undone`, no `commit` SHALL be sent, and the caller SHALL receive outcome `compensated` with `failed_step` M and reason `no_answer`
 
 #### Scenario: Stale link is skipped
 - **GIVEN** steps `[K, H]` and `link.H` was relinked away
@@ -553,24 +551,24 @@ The operation SHALL commit only when every step is `done` or `skipped` and its w
 - **THEN** the step SHALL be `skipped`, `commit` SHALL be sent to `link.K` only and the outcome SHALL be `committed`
 
 #### Scenario: Relink of two links
-- **GIVEN** SRE-12 is bound to `link.A` and `link.B`, both open
-- **WHEN** a group operation of kind `relink` to SRE-40 runs with steps `[A, B]` and `link.B` answers `rejected` with a reason other than `stale` or `closed`
-- **THEN** `undo` SHALL be sent to `link.A`, `link.A` SHALL carry SRE-12 again after `undone`, and the outcome SHALL be `compensated`
+- **GIVEN** OPS-12 is bound to `link.A` and `link.B`, both open
+- **WHEN** a group operation of kind `relink` to OPS-40 runs with steps `[A, B]` and `link.B` answers `rejected` with a reason other than `stale` or `closed`
+- **THEN** `undo` SHALL be sent to `link.A`, `link.A` SHALL carry OPS-12 again after `undone`, and the outcome SHALL be `compensated`
 
 #### Scenario: The close write fails finally
-- **GIVEN** a group operation of kind `close` with steps `[K]` and `write` `[{target: youtrack.set_state, args: {issue: SRE-40, state: Done}}]`, and `link.K` answered `closed`
+- **GIVEN** a group operation of kind `close` with steps `[K]` and `write` `[{target: youtrack.set_state, args: {issue: OPS-40, state: Done}}]`, and `link.K` answered `closed`
 - **WHEN** the write ends finally `failed` `permanent`
-- **THEN** `undo` SHALL be sent to `link.K`, `link.K` SHALL be open with SRE-40 again after `undone`, no `commit` SHALL be sent, no `aegis.ticket.closed` SHALL have been emitted and the caller SHALL receive outcome `compensated` with `failed_step` `write`
+- **THEN** `undo` SHALL be sent to `link.K`, `link.K` SHALL be open with OPS-40 again after `undone`, no `commit` SHALL be sent, no `aegis.ticket.closed` SHALL have been emitted and the caller SHALL receive outcome `compensated` with `failed_step` `write`
 
 #### Scenario: The relink write fails finally
 - **GIVEN** a group operation of kind `relink` with steps `[A, B]`, both answered `relinked`, and `write` `[{target: youtrack.link_issues, …}, {target: youtrack.set_state, …}]`
 - **WHEN** the first item, `link_issues`, ends finally `failed` `permanent`, so nothing was written
-- **THEN** no further item SHALL be published, `undo` SHALL be sent to `link.B` and then to `link.A`, both SHALL carry SRE-12 again after `undone`, no `commit` SHALL be sent and the outcome SHALL be `compensated` with `failed_step` `write`
+- **THEN** no further item SHALL be published, `undo` SHALL be sent to `link.B` and then to `link.A`, both SHALL carry OPS-12 again after `undone`, no `commit` SHALL be sent and the outcome SHALL be `compensated` with `failed_step` `write`
 
 #### Scenario: The relink write fails after a written item
-- **GIVEN** a group operation of kind `relink` from SRE-12 to SRE-7 with steps `[A]`, `link.A` answered `relinked`, and `write` `[{target: youtrack.link_issues, args: {issue: SRE-12, other: SRE-7, link_type: duplicates}}, {target: youtrack.set_state, args: {issue: SRE-12, state: Duplicate}}]`
+- **GIVEN** a group operation of kind `relink` from OPS-12 to OPS-7 with steps `[A]`, `link.A` answered `relinked`, and `write` `[{target: youtrack.link_issues, args: {issue: OPS-12, other: OPS-7, link_type: duplicates}}, {target: youtrack.set_state, args: {issue: OPS-12, state: Duplicate}}]`
 - **WHEN** the `link_issues` item ends `ok` and the `set_state` item ends finally `failed` `permanent`
-- **THEN** `undo` SHALL be sent to `link.A`, `link.A` SHALL carry SRE-12 again after `undone`, no `commit` SHALL be sent, the `duplicates` link SHALL stay in YouTrack, and the outcome SHALL be `compensation_failed` with `failed_step` `write` and `not_undone` `[write:0 youtrack.link_issues SRE-12 duplicates SRE-7]`, counted as a failure under EFR-29
+- **THEN** `undo` SHALL be sent to `link.A`, `link.A` SHALL carry OPS-12 again after `undone`, no `commit` SHALL be sent, the `duplicates` link SHALL stay in YouTrack, and the outcome SHALL be `compensation_failed` with `failed_step` `write` and `not_undone` `[write:0 youtrack.link_issues OPS-12 duplicates OPS-7]`, counted as a failure under EFR-29
 
 #### Scenario: Every step skipped, no write
 - **GIVEN** a group operation of kind `close` with steps `[K]` and `link.K` answers `rejected closed`
@@ -596,6 +594,6 @@ Resume SHALL be an operator action: the operator tool `aegis module resume <type
 - **THEN** `failures` SHALL be 0
 
 #### Scenario: Resume reconciles
-- **GIVEN** `closure` is halted and SRE-12 was resolved in YouTrack while its links were reopened by compensation
+- **GIVEN** `closure` is halted and OPS-12 was resolved in YouTrack while its links were reopened by compensation
 - **WHEN** the operator runs `aegis module resume closure`
-- **THEN** the hosts SHALL fetch the `closure` consumers again, a `force` reconciliation of scope `all` SHALL run, and it SHALL report SRE-12 as `state_mismatch` and publish its synthetic resolution
+- **THEN** the hosts SHALL fetch the `closure` consumers again, a `force` reconciliation of scope `all` SHALL run, and it SHALL report OPS-12 as `state_mismatch` and publish its synthetic resolution

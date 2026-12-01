@@ -23,7 +23,7 @@ error_prefix: pre
 steps:
   - name: t
     do: create_ticket
-    project: SRE
+    project: OPS
     summary: '"sum " + input.data.s'
     description: '"desc " + input.data.s'
     in_progress_resolve: '"ipr: " + cause'
@@ -43,10 +43,10 @@ steps:
 
 // Paths of the YouTrack REST requests made by the ticket adapter.
 const (
-	pathResolve = "/api/admin/projects/SRE?fields=id"
+	pathResolve = "/api/admin/projects/OPS?fields=id"
 	pathCreate  = "/api/issues?fields=idReadable"
-	pathComment = "/api/issues/SRE-9/comments"
-	pathPoll    = "/api/issues/SRE-9?fields=resolved"
+	pathComment = "/api/issues/OPS-9/comments"
+	pathPoll    = "/api/issues/OPS-9?fields=resolved"
 )
 
 // TestStepYouTrack verifies create_ticket, comment, and get_ticket through the
@@ -57,7 +57,7 @@ func TestStepYouTrack(t *testing.T) {
 	newYT := func(t *testing.T) (*testyt.Server, *env) {
 		yt := testyt.Start(t)
 		yt.Set(pathResolve, testyt.Answer{Body: `{"id":"0-7"}`})
-		yt.Set(pathCreate, testyt.Answer{Body: `{"idReadable":"SRE-9"}`})
+		yt.Set(pathCreate, testyt.Answer{Body: `{"idReadable":"OPS-9"}`})
 		yt.Set(pathPoll, testyt.Answer{Body: `{"resolved":null}`})
 		e := newEnv(t, set)
 		e.rn = New(set, Deps{Records: e.records, Data: e.data, Bus: e.bus,
@@ -117,7 +117,7 @@ func TestStepYouTrack(t *testing.T) {
 			t.Errorf("comment body %s", reqs[2].Body)
 		}
 		lines := e.logs.lines()
-		if len(lines) != 2 || !strings.HasSuffix(lines[0], `"seq":1,"t":"SRE-9","resolved":false}`) || !strings.HasSuffix(lines[1], `"seq":2,"t":"SRE-9","resolved":true}`) {
+		if len(lines) != 2 || !strings.HasSuffix(lines[0], `"seq":1,"t":"OPS-9","resolved":false}`) || !strings.HasSuffix(lines[1], `"seq":2,"t":"OPS-9","resolved":true}`) {
 			t.Errorf("lines %v", lines)
 		}
 	})
@@ -146,10 +146,10 @@ func TestStepYouTrack(t *testing.T) {
 
 	t.Run("failed calls keep the client's text", func(t *testing.T) {
 		for _, c := range []struct{ path, text string }{
-			{pathResolve, "ticket: GET /api/admin/projects/SRE?fields=id: HTTP 500"},
+			{pathResolve, "ticket: GET /api/admin/projects/OPS?fields=id: HTTP 500"},
 			{pathCreate, "ticket: POST /api/issues?fields=idReadable: HTTP 500"},
-			{pathComment, "ticket: POST /api/issues/SRE-9/comments: HTTP 500"},
-			{pathPoll, "ticket: GET /api/issues/SRE-9?fields=resolved: HTTP 500"},
+			{pathComment, "ticket: POST /api/issues/OPS-9/comments: HTTP 500"},
+			{pathPoll, "ticket: GET /api/issues/OPS-9?fields=resolved: HTTP 500"},
 		} {
 			yt, e := newYT(t)
 			yt.Set(c.path, testyt.Answer{Status: 500})
@@ -175,9 +175,9 @@ func TestStepYouTrack(t *testing.T) {
 		}
 		// Poll answers outside the readable forms.
 		for _, c := range []struct{ body, text string }{
-			{`{}`, "ticket: GET /api/issues/SRE-9?fields=resolved: poll answer has no resolved field"},
-			{`{"resolved":"x"}`, "ticket: GET /api/issues/SRE-9?fields=resolved: poll answer resolved is neither a number nor null"},
-			{`{"resolved":5}`, "ticket: GET /api/issues/SRE-9?fields=resolved: poll answer resolved is outside the epoch-ms range"},
+			{`{}`, "ticket: GET /api/issues/OPS-9?fields=resolved: poll answer has no resolved field"},
+			{`{"resolved":"x"}`, "ticket: GET /api/issues/OPS-9?fields=resolved: poll answer resolved is neither a number nor null"},
+			{`{"resolved":5}`, "ticket: GET /api/issues/OPS-9?fields=resolved: poll answer resolved is outside the epoch-ms range"},
 		} {
 			yt, e := newYT(t)
 			yt.Set(pathPoll, testyt.Answer{Body: c.body})
@@ -275,7 +275,7 @@ func (b blockingYT) Resolve(ctx context.Context, _ string) (string, error) {
 }
 
 func (b blockingYT) Create(ctx context.Context, _, _, _ string) (string, error) {
-	return "SRE-9", b.wait(ctx, "create")
+	return "OPS-9", b.wait(ctx, "create")
 }
 
 func (b blockingYT) Comment(ctx context.Context, _, _ string) error {

@@ -38,10 +38,10 @@ func TestHST9RuntimePublicationAndHandlers(t *testing.T) {
 			if mode == ShadowMode {
 				subject = "aegis.shadow.in.youtrack.state"
 			}
-			if err := runtimeSet.Types[0].Handler(context.Background(), fakeMessage{subject: subject, data: []byte(`{"key":"SRE-1"}`), seq: 1}); err != nil {
+			if err := runtimeSet.Types[0].Handler(context.Background(), fakeMessage{subject: subject, data: []byte(`{"key":"OPS-1"}`), seq: 1}); err != nil {
 				t.Fatal(err)
 			}
-			if err := runtimeSet.Publisher.Publish(context.Background(), effectrt.Publication{Subject: "aegis.cmd.youtrack.set_state", MsgID: "cmd:fixed", Data: []byte(`{"issue":"SRE-1"}`)}); err != nil {
+			if err := runtimeSet.Publisher.Publish(context.Background(), effectrt.Publication{Subject: "aegis.cmd.youtrack.set_state", MsgID: "cmd:fixed", Data: []byte(`{"issue":"OPS-1"}`)}); err != nil {
 				t.Fatal(err)
 			}
 			publications, _ := publisher.snapshot()
@@ -60,7 +60,7 @@ func TestHST9RuntimePublicationAndHandlers(t *testing.T) {
 			if publications[1].publication.Subject != wantCommand || publications[1].publication.MsgID != "cmd:fixed" {
 				t.Fatalf("mode %s command = %+v", mode, publications[1].publication)
 			}
-			entry, err := proc.Get(context.Background(), "proc.writer."+effectrt.ProcessID("writer", "SRE-1"))
+			entry, err := proc.Get(context.Background(), "proc.writer."+effectrt.ProcessID("writer", "OPS-1"))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -85,7 +85,7 @@ func TestHST9RuntimePublicationAndHandlers(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := runtimeSet.Types[0].Handler(context.Background(), fakeMessage{subject: "aegis.shadow.in.youtrack.state", data: []byte(`{"key":"SRE-1"}`)}); err == nil {
+		if err := runtimeSet.Types[0].Handler(context.Background(), fakeMessage{subject: "aegis.shadow.in.youtrack.state", data: []byte(`{"key":"OPS-1"}`)}); err == nil {
 			t.Fatal("normal host accepted shadow delivery")
 		}
 	})
@@ -129,7 +129,7 @@ states:
   done:
     terminal: true
 transitions:
-  start: '{"state":"done","data":{},"result":{"outcome":"ok"},"publish":[{"subject":"aegis.link","msg_id":"cmd:fixed","data":{"issue":"SRE-1"}}]}'
+  start: '{"state":"done","data":{},"result":{"outcome":"ok"},"publish":[{"subject":"aegis.link","msg_id":"cmd:fixed","data":{"issue":"OPS-1"}}]}'
 `
 	if err := os.WriteFile(filepath.Join(dir, "processes", "writer.yaml"), []byte(yaml), 0o600); err != nil {
 		t.Fatal(err)

@@ -40,8 +40,8 @@ from `attach` answers; it SHALL NOT read the link record. An empty `ticket` SHAL
 ticket procedure read the JSON link value at `link.<H>`.)
 
 #### Scenario: Repeat carries the attached ticket
-- **WHEN** `aegis.link` arrives with `opened: false` and `ticket` `SRE-12`
-- **THEN** `ticket` SHALL use SRE-12 without a store read
+- **WHEN** `aegis.link` arrives with `opened: false` and `ticket` `OPS-12`
+- **THEN** `ticket` SHALL use OPS-12 without a store read
 
 #### Scenario: Open link has null ticket
 - **WHEN** ticketing receives an `aegis.link` payload for an open link whose `ticket` is JSON null
@@ -53,8 +53,8 @@ Ticketing SHALL attach a created or found issue only by signalling `attach` to `
 link.
 
 #### Scenario: Issue created
-- **WHEN** `create_issue` returns SRE-12
-- **THEN** `ticket` SHALL emit signal `attach {SRE-12, episode}` and move to `attaching`
+- **WHEN** `create_issue` returns OPS-12
+- **THEN** `ticket` SHALL emit signal `attach {OPS-12, episode}` and move to `attaching`
 
 #### Scenario: New issue is attached
 - **WHEN** issue T is created for open episode E
@@ -79,9 +79,9 @@ treat a listed link as bound to the issue only while `link.<H>` carries the issu
 - **THEN** it SHALL retain the existing value and continue
 
 #### Scenario: Second link bound by relink
-- **GIVEN** `ticket.SRE-40` = `{"link":"link.K","links":["link.K"]}`
-- **WHEN** `link.H` is relinked to SRE-40 (LNM-14)
-- **THEN** `ticket.SRE-40` SHALL be `{"link":"link.K","links":["link.K","link.H"]}`
+- **GIVEN** `ticket.OPS-40` = `{"link":"link.K","links":["link.K"]}`
+- **WHEN** `link.H` is relinked to OPS-40 (LNM-14)
+- **THEN** `ticket.OPS-40` SHALL be `{"link":"link.K","links":["link.K","link.H"]}`
 
 ### Requirement: YT-6 — Ticket creation commit order
 
@@ -215,10 +215,10 @@ entries, orphaned outbox entries and repeated comments after a lost result, dupl
 as a duplicate.
 
 #### Scenario: Lost create answer
-- **GIVEN** SRE-12 was created and the `create` slot timed out before any result arrived
+- **GIVEN** OPS-12 was created and the `create` slot timed out before any result arrived
 - **WHEN** timer `create_retry` re-arms `create_issue` with the same marker
-- **THEN** the effector SHALL find SRE-12 by `Aegis ID` and answer `ok` `reused: true`, and `ticket` SHALL attach
-  SRE-12 without a second issue
+- **THEN** the effector SHALL find OPS-12 by `Aegis ID` and answer `ok` `reused: true`, and `ticket` SHALL attach
+  OPS-12 without a second issue
 
 #### Scenario: Link update acknowledgement is lost
 - **WHEN** the attach commit succeeded but the `aegis.link` event is redelivered
@@ -256,7 +256,7 @@ NOT poll its new issue; repeats in other states SHALL be held (TKM-5) or ignored
 ticket polled, read from the link.)
 
 #### Scenario: Repeat after attach
-- **GIVEN** `ticket` `H:4868` is `open` with SRE-12
+- **GIVEN** `ticket` `H:4868` is `open` with OPS-12
 - **WHEN** a repeat arrives
 - **THEN** one `get_issue` SHALL be armed before any comment
 
@@ -296,8 +296,8 @@ write and flush), the comment goes through the `yt_repeat` aggregation family an
 `ticket` CAS commit; there is no outbox entry and no acknowledgement ordering of an ordered run.
 
 #### Scenario: Unresolved repeat
-- **WHEN** repeat seq 812 polls unresolved for SRE-12
-- **THEN** one `yt_repeat` item `repeat:SRE-12:812` and, on its `ok`, one `aegis.ticket.repeat` `ticket-repeat:SRE-12:812` SHALL follow
+- **WHEN** repeat seq 812 polls unresolved for OPS-12
+- **THEN** one `yt_repeat` item `repeat:OPS-12:812` and, on its `ok`, one `aegis.ticket.repeat` `ticket-repeat:OPS-12:812` SHALL follow
 
 #### Scenario: Poll says unresolved
 - **WHEN** an existing ticket poll succeeds with unresolved state and the ticket is not snoozed
@@ -315,12 +315,12 @@ the real YouTrack hook for the same change. It SHALL NOT publish on `aegis.youtr
 A non-null poll resolution SHALL be an integer epoch millisecond value at or after 2000-01-01T00:00:00Z and before 2100-01-01T00:00:00Z. A poll result outside that range or with a non-integer resolution SHALL follow the `poll_failed` branch and SHALL NOT publish a synthetic resolution. The HTTP ingress uses the separate `ING-4` validation rule.
 
 #### Scenario: Poll says resolved
-- **GIVEN** SRE-12 was resolved in YouTrack at epoch ms 1795430400123
-- **WHEN** repeat seq 812 polls resolved for SRE-12
-- **THEN** one `aegis.in.youtrack.state` message with body `{issue: SRE-12, resolved: true, changed_at: 1795430400123}` and message id `in:yts:<h40>` SHALL be published
+- **GIVEN** OPS-12 was resolved in YouTrack at epoch ms 1795430400123
+- **WHEN** repeat seq 812 polls resolved for OPS-12
+- **THEN** one `aegis.in.youtrack.state` message with body `{issue: OPS-12, resolved: true, changed_at: 1795430400123}` and message id `in:yts:<h40>` SHALL be published
 
 #### Scenario: Real hook already arrived
-- **GIVEN** the YouTrack workflow already delivered the resolution of SRE-12 with the same `changed_at`
+- **GIVEN** the YouTrack workflow already delivered the resolution of OPS-12 with the same `changed_at`
 - **WHEN** the poll publishes the synthetic resolution within the duplicate window
 - **THEN** the stream SHALL keep one message for that change
 
@@ -374,8 +374,8 @@ attach transition instead of the core ticketing run, and `created_at` is the att
 entry time.
 
 #### Scenario: Attach emits
-- **WHEN** `link.H` attaches SRE-12
-- **THEN** `aegis.ticket` SHALL carry the TEV-1 members with message id `ticket-created:SRE-12`
+- **WHEN** `link.H` attaches OPS-12
+- **THEN** `aegis.ticket` SHALL carry the TEV-1 members with message id `ticket-created:OPS-12`
 
 #### Scenario: Oversized label value
 - **GIVEN** the alert has label `description` with a 3 KiB value
@@ -433,7 +433,7 @@ Change: against the enrichment text, the event is a pending item of the `ticket`
 `ticket_repeat.<T>.<S>`, it follows the aggregated comment item's `ok` answer, and it gains the optional `snoozed`.
 
 #### Scenario: Snoozed repeat
-- **GIVEN** SRE-12 is snoozed
+- **GIVEN** OPS-12 is snoozed
 - **WHEN** repeat 812 polls unresolved
 - **THEN** no comment SHALL be posted and `aegis.ticket.repeat` SHALL carry `snoozed: true`
 
@@ -449,8 +449,8 @@ guarded by the data-store link `state`), the payload and message id are unchange
 transition and the event is a pending item of that commit, so no guard and no write-order rule are needed.
 
 #### Scenario: Close emits
-- **WHEN** `link.H` closes for SRE-12 episode 4868
-- **THEN** `aegis.ticket.closed` SHALL be published once with message id `ticket-closed:SRE-12:4868`
+- **WHEN** `link.H` closes for OPS-12 episode 4868
+- **THEN** `aegis.ticket.closed` SHALL be published once with message id `ticket-closed:OPS-12:4868`
 
 ### Requirement: TKM-1 — Ticket process type
 
@@ -473,7 +473,7 @@ cleanup, MIG-7).
 - **THEN** the host SHALL block the `ticket` type, keep its consumer without fetching, log ERROR `process blocked` naming the missing target, and start fetching once the target registers (REG-8)
 
 #### Scenario: Quiet open ticket
-- **GIVEN** `ticket` `H:4868` is `open` with SRE-12 and no event arrives for 30 days
+- **GIVEN** `ticket` `H:4868` is `open` with OPS-12 and no event arrives for 30 days
 - **WHEN** the next repeat arrives
 - **THEN** the record at `tkr.H.4868` SHALL still exist and the repeat SHALL be handled under RV-16
 
@@ -501,9 +501,9 @@ The description SHALL follow [YT-20](#requirement-yt-20--v2-issue-description).
 - **THEN** one `create_issue` SHALL be armed with `marker` `aegis2i<H>e4868`
 
 #### Scenario: Re-arm finds the earlier issue
-- **GIVEN** the first `create` slot timed out after the effector had created SRE-12 with `Aegis ID` `aegis2i<H>e4868`
+- **GIVEN** the first `create` slot timed out after the effector had created OPS-12 with `Aegis ID` `aegis2i<H>e4868`
 - **WHEN** `create_retry` re-arms the create
-- **THEN** the result SHALL be `ok` SRE-12 `reused: true` and `attach SRE-12` SHALL be signalled
+- **THEN** the result SHALL be `ok` OPS-12 `reused: true` and `attach OPS-12` SHALL be signalled
 
 ### Requirement: TKM-3 — Create outcome owned by the effector
 
@@ -516,8 +516,8 @@ result, when present, SHALL be logged as WARN `duplicate tickets` and left to re
 
 #### Scenario: Effector answers after its own reconciliation
 - **GIVEN** the YouTrack answer to the create request was lost
-- **WHEN** the effector finds SRE-12 by `Aegis ID` and publishes `ok` SRE-12 `reused: true`
-- **THEN** `ticket` SHALL signal `attach SRE-12` and SHALL arm no search and no second create
+- **WHEN** the effector finds OPS-12 by `Aegis ID` and publishes `ok` OPS-12 `reused: true`
+- **THEN** `ticket` SHALL signal `attach OPS-12` and SHALL arm no search and no second create
 
 #### Scenario: No uncertain state
 - **WHEN** any `create` result arrives
@@ -531,9 +531,9 @@ WARN `duplicate ticket` naming both issues; it SHALL make no comment on its own 
 `marked_no_link` and `check --force` closes as a duplicate of the link's ticket (RCN-16). `rejected stale` or `rejected closed` SHALL end `closed`.
 
 #### Scenario: Lost race
-- **GIVEN** `ticket` created SRE-12 while the link already carries SRE-11
-- **WHEN** the link answers `rejected other_ticket SRE-11`
-- **THEN** `ticket` SHALL be `open` serving SRE-11 with `data.duplicate` SRE-12, and later repeats SHALL poll SRE-11
+- **GIVEN** `ticket` created OPS-12 while the link already carries OPS-11
+- **WHEN** the link answers `rejected other_ticket OPS-11`
+- **THEN** `ticket` SHALL be `open` serving OPS-11 with `data.duplicate` OPS-12, and later repeats SHALL poll OPS-11
 
 ### Requirement: TKM-5 — Repeats before attach
 
@@ -567,9 +567,9 @@ SHALL be held in `pending_repeat`. TEV-5 SHALL be emitted per item on that item'
 call SHALL NOT count as a depth level (EFR-16, EFR-27).
 
 #### Scenario: Waiting then repeat
-- **GIVEN** item `repeat:SRE-12:812` is armed and received a waiting signal
+- **GIVEN** item `repeat:OPS-12:812` is armed and received a waiting signal
 - **WHEN** repeat 813 polls unresolved
-- **THEN** item `repeat:SRE-12:813` SHALL be submitted to key `yt_repeat:SRE-12`, the first item SHALL stay armed, and one TEV-5 SHALL follow each item's `ok`
+- **THEN** item `repeat:OPS-12:813` SHALL be submitted to key `yt_repeat:OPS-12`, the first item SHALL stay armed, and one TEV-5 SHALL follow each item's `ok`
 
 ### Requirement: TKM-8 — Waiting reaction
 
@@ -595,14 +595,14 @@ While `event.at < until` a repeat SHALL poll but SHALL NOT submit a comment item
 SHALL NOT stop or delay the periodic state poll (TKM-19).
 
 #### Scenario: Snooze stops new comments
-- **GIVEN** item `repeat:SRE-12:812` is armed
+- **GIVEN** item `repeat:OPS-12:812` is armed
 - **WHEN** snooze until 12:00 arrives at 10:00 and repeat 813 polls unresolved at 10:05
 - **THEN** item 812 SHALL stay armed, no item for 813 SHALL be submitted and TEV-5 for 813 SHALL carry `snoozed: true`
 
 #### Scenario: Snoozed ticket is still polled
-- **GIVEN** SRE-12 is snoozed until tomorrow
+- **GIVEN** OPS-12 is snoozed until tomorrow
 - **WHEN** the `state_poll` timer fires
-- **THEN** one `get_issue` SHALL be armed for SRE-12
+- **THEN** one `get_issue` SHALL be armed for OPS-12
 
 ### Requirement: TKM-10 — Termination
 
@@ -617,8 +617,8 @@ has no idle expiry (TKM-1).
 - **THEN** the slot SHALL be cancelled and the process SHALL be terminal
 
 #### Scenario: Closed by command
-- **GIVEN** `/aegis close` on SRE-12 set SRE-12 to `Done` and the closure path closed `link.H` episode 4868
-- **WHEN** `aegis.ticket.closed {ticket: SRE-12, episode: 4868}` arrives
+- **GIVEN** `/aegis close` on OPS-12 set OPS-12 to `Done` and the closure path closed `link.H` episode 4868
+- **WHEN** `aegis.ticket.closed {ticket: OPS-12, episode: 4868}` arrives
 - **THEN** `ticket` `H:4868` SHALL end `closed` and its `state_poll` timer SHALL be cancelled
 
 ### Requirement: TKM-11 — Snooze signal key
@@ -657,8 +657,8 @@ Every `ticket` transition SHALL emit an outcome record (logged by the host, EFR-
 `resolved`), `poll failed` and WARN `duplicate ticket`. (Replaces YT-19.)
 
 #### Scenario: Reused issue
-- **WHEN** a re-armed create is answered `ok` SRE-12 `reused: true`
-- **THEN** `ticket created` SHALL be logged with `ticket` SRE-12 and `reused: true`
+- **WHEN** a re-armed create is answered `ok` OPS-12 `reused: true`
+- **THEN** `ticket created` SHALL be logged with `ticket` OPS-12 and `reused: true`
 
 ### Requirement: TKM-14 — No secrets or bodies in records
 
@@ -706,9 +706,9 @@ that ticket and handle the event as a repeat (RV-16).
 - **THEN** one `create_issue` SHALL be armed and the later opening event SHALL arm none
 
 #### Scenario: Link ticketed before cutover
-- **GIVEN** v1 attached SRE-12 to `link.H` episode 4868 and no `ticket` record `H:4868` exists
-- **WHEN** `aegis.link {opened:false, ticket:"SRE-12"}` arrives
-- **THEN** a new record SHALL be `open` with SRE-12 and one `get_issue` SHALL be armed
+- **GIVEN** v1 attached OPS-12 to `link.H` episode 4868 and no `ticket` record `H:4868` exists
+- **WHEN** `aegis.link {opened:false, ticket:"OPS-12"}` arrives
+- **THEN** a new record SHALL be `open` with OPS-12 and one `get_issue` SHALL be armed
 
 ### Requirement: TKM-17 — Expected differences from v1
 
@@ -722,7 +722,7 @@ resolution is a message on `aegis.in.youtrack.state` deduplicated against the re
 host rewrites (MIG-4) the subjects declared by `ticket` with the `aegis.shadow.` prefix; the definition SHALL NOT carry it.
 
 #### Scenario: Three repeats inside the window
-- **WHEN** three unresolved repeats of SRE-12 arrive within 30 s in the replay
+- **WHEN** three unresolved repeats of OPS-12 arrive within 30 s in the replay
 - **THEN** one YouTrack comment and three `aegis.ticket.repeat` events SHALL be accepted as equivalent to v1's three comments
 
 ### Requirement: TKM-18 — Relinked ticket
@@ -734,9 +734,9 @@ was relinked by the `relink` command, LNM-14), the transition SHALL set `data.re
 comment items already armed for the old ticket SHALL complete unchanged (TKM-7).
 
 #### Scenario: Repeat after relink
-- **GIVEN** `ticket` `H:4868` is `open` with SRE-12 and `link.H` was relinked to SRE-40
-- **WHEN** a repeat `aegis.link {opened:false, ticket:"SRE-40"}` arrives
-- **THEN** `data.ticket` SHALL be SRE-40, `data.relinked_from` SRE-12, and one `get_issue` SHALL be armed for SRE-40
+- **GIVEN** `ticket` `H:4868` is `open` with OPS-12 and `link.H` was relinked to OPS-40
+- **WHEN** a repeat `aegis.link {opened:false, ticket:"OPS-40"}` arrives
+- **THEN** `data.ticket` SHALL be OPS-40, `data.relinked_from` OPS-12, and one `get_issue` SHALL be armed for OPS-40
 
 ### Requirement: TKM-19 — Periodic state poll
 
@@ -749,10 +749,10 @@ closure path for a lost YouTrack hook and SHALL continue regardless of `snooze` 
 entering `open` and cancelled on `closed`.
 
 #### Scenario: Lost hook is caught within the hour
-- **GIVEN** SRE-12 was resolved in YouTrack and the state hook was lost
+- **GIVEN** OPS-12 was resolved in YouTrack and the state hook was lost
 - **WHEN** the next `state_poll` timer fires within `poll.every`
 - **THEN** `get_issue` SHALL report it resolved and one synthetic resolution SHALL be published on `aegis.in.youtrack.state`
 
 #### Scenario: Unresolved hourly poll
-- **WHEN** the `state_poll` poll reports SRE-12 unresolved
+- **WHEN** the `state_poll` poll reports OPS-12 unresolved
 - **THEN** no comment and no TEV-5 SHALL follow and the timer SHALL be due 1 h later

@@ -11,8 +11,8 @@ import (
 // is the closed ING-3 hook envelope with the ING-3 received_at form.
 func TestCMD18_ChangedAtIsTheWriteResolutionTime(t *testing.T) {
 	h := newCommandHarness(t)
-	h.comment(t, "8-close-time", "SRE-12", "ivanov", "/aegis close", "")
-	h.finishIndexAndOneLink(t, "SRE-12", "H", "42")
+	h.comment(t, "8-close-time", "OPS-12", "ivanov", "/aegis close", "")
+	h.finishIndexAndOneLink(t, "OPS-12", "H", "42")
 	h.publisher.pop(t, "aegis.sig.link")
 	h.answerGroup(t, "8-close-time", "H", "closed", "")
 	resolved := int64(1795430400123)
@@ -47,7 +47,7 @@ func TestCMD18_ChangedAtIsTheWriteResolutionTime(t *testing.T) {
 		t.Fatalf("closure changed_at = %#v, want %d", body["changed_at"], resolved)
 	}
 	wantBody := map[string]any{
-		"issue": "SRE-12", "ticket": "SRE-12", "resolved": true, "changed_at": float64(1795430400123),
+		"issue": "OPS-12", "ticket": "OPS-12", "resolved": true, "changed_at": float64(1795430400123),
 		"state": "Done", "by": "ivanov", "source": "command", "comment_id": "8-close-time",
 	}
 	if !reflect.DeepEqual(body, wantBody) {
@@ -56,10 +56,10 @@ func TestCMD18_ChangedAtIsTheWriteResolutionTime(t *testing.T) {
 	if envelope["ingress"] != "test-ingress" {
 		t.Fatalf("closure ingress = %#v", envelope["ingress"])
 	}
-	// The real hook's dedup key for SRE-12 resolved at 1795430400123:
-	// "yts:" + sha256("SRE-12\ntrue\n1795430400123")[:40 hex], computed once
+	// The real hook's dedup key for OPS-12 resolved at 1795430400123:
+	// "yts:" + sha256("OPS-12\ntrue\n1795430400123")[:40 hex], computed once
 	// and pasted.
-	if envelope["dedup_key"] != "yts:9bdcb46547fb0120d2520626ca970db610bb08ba" {
+	if envelope["dedup_key"] != "yts:9b386acbd92a40a868a82a0913e3ef9eb1241b62" {
 		t.Fatalf("closure dedup_key = %v", envelope["dedup_key"])
 	}
 	// received_at is stamped by the runtime in the ingress form (ING-3), not
@@ -83,13 +83,13 @@ func TestCMD18_CommitWithoutResolutionTimeDeclinesTrigger(t *testing.T) {
 		writeOutput                      map[string]any
 	}{
 		{"close", "/aegis close", "close", "closed", "closed as Done", map[string]any{"changed": true, "resolved": nil}},
-		{"relink", "/aegis relink SRE-40", "relink", "relinked", "relinked to SRE-40", map[string]any{"changed": true}},
+		{"relink", "/aegis relink OPS-40", "relink", "relinked", "relinked to OPS-40", map[string]any{"changed": true}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			h := newCommandHarness(t)
 			const comment = "8-no-resolution-time"
-			h.comment(t, comment, "SRE-12", "ivanov", tc.text, "")
-			h.finishIndexAndOneLink(t, "SRE-12", "H", "42")
+			h.comment(t, comment, "OPS-12", "ivanov", tc.text, "")
+			h.finishIndexAndOneLink(t, "OPS-12", "H", "42")
 			step := decodeCommandPublication(t, h.publisher.pop(t, "aegis.sig.link"))
 			if step["signal"] != tc.step || h.publisher.count("aegis.in.youtrack.state") != 0 {
 				t.Fatalf("unexpected link step or early resolution: %+v", step)

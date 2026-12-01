@@ -17,7 +17,7 @@ targets `youtrack.comment`, `youtrack.set_state` (YTE-10), `youtrack.link_issues
 SHALL declare no Telegram start subject and no `aggregate` target (CMD-13).
 
 #### Scenario: Comment hook
-- **WHEN** comment 8-123 on SRE-12 arrives
+- **WHEN** comment 8-123 on OPS-12 arrives
 - **THEN** the root key SHALL be `yt:8-123`
 
 ### Requirement: CMD-2 — Dedup by source id
@@ -111,12 +111,12 @@ counted. Telegram rights are out of this change (TODO).
 
 #### Scenario: Status for anyone
 - **GIVEN** `verbs.status.allow` is the default
-- **WHEN** `petrov`, not listed anywhere, writes `/aegis status` on SRE-12
+- **WHEN** `petrov`, not listed anywhere, writes `/aegis status` on OPS-12
 - **THEN** the status SHALL be read and replied
 
 #### Scenario: Recreate not allowed by default
 - **GIVEN** `verbs.recreate.allow` is not configured
-- **WHEN** `/aegis recreate` is written on SRE-12
+- **WHEN** `/aegis recreate` is written on OPS-12
 - **THEN** the command SHALL be `denied`, no `retry_create` SHALL be signalled and no comment SHALL be written
 
 ### Requirement: CMD-7 — Ticket binding
@@ -126,8 +126,8 @@ target, not the binding, CMD-17). Binding a command to a ticket from another cha
 TODO, B-1.4).
 
 #### Scenario: Comment binding
-- **WHEN** `/aegis snooze 2h` is written on SRE-12
-- **THEN** the command SHALL bind to SRE-12
+- **WHEN** `/aegis snooze 2h` is written on OPS-12
+- **THEN** the command SHALL bind to OPS-12
 
 ### Requirement: CMD-8 — Aegis ticket check
 
@@ -144,12 +144,12 @@ open`; `refresh` without a non-terminal `enrich` record SHALL reply `enrichment 
 nothing. The `store.get` result SHALL be the trigger of the next read or of the dispatch transition.
 
 #### Scenario: Foreign ticket
-- **WHEN** `/aegis refresh` is written on SRE-999 without `ticket.SRE-999`
+- **WHEN** `/aegis refresh` is written on OPS-999 without `ticket.OPS-999`
 - **THEN** no refresh signal SHALL be sent
 
 #### Scenario: Refresh without enrichment
-- **GIVEN** `ticket.SRE-12` exists and no `enrich` record for SRE-12
-- **WHEN** an allowed `/aegis refresh` on SRE-12 is accepted
+- **GIVEN** `ticket.OPS-12` exists and no `enrich` record for OPS-12
+- **WHEN** an allowed `/aegis refresh` on OPS-12 is accepted
 - **THEN** the reply SHALL say enrichment is not active and no `aegis.enrich.refresh` SHALL be emitted
 
 ### Requirement: CMD-9 — Dispatch
@@ -166,13 +166,13 @@ operations (sent by the runtime, which also performs their write step and sends 
 behalf, EFR-28, LNM-17).
 
 #### Scenario: Snooze dispatch
-- **GIVEN** SRE-12 belongs to `link.H` episode 4868
+- **GIVEN** OPS-12 belongs to `link.H` episode 4868
 - **WHEN** an allowed `/aegis snooze 2h` on comment 8-123 is accepted
 - **THEN** one `aegis.ticket.snooze` keyed `H:4868` SHALL be emitted with message id `sig:<pid(command yt:8-123)>:<event.id>:0` and the reply SHALL say the snooze was requested
 
 #### Scenario: Recreate dispatch
-- **GIVEN** `ivanov` is allowed `recreate` and SRE-12 belongs to `link.H` episode 4868
-- **WHEN** `/aegis recreate` on SRE-12 is accepted
+- **GIVEN** `ivanov` is allowed `recreate` and OPS-12 belongs to `link.H` episode 4868
+- **WHEN** `/aegis recreate` on OPS-12 is accepted
 - **THEN** one `retry_create {from: command, by: ivanov}` keyed `H:4868` SHALL be emitted and the reply SHALL say the request was accepted
 
 ### Requirement: CMD-10 — Reply through effectors
@@ -279,9 +279,9 @@ halt the `command` type (EFR-29). `command` SHALL NOT retry or reconcile the wri
 eventual outcome, EFC-18).
 
 #### Scenario: Close accepted
-- **GIVEN** `ivanov` is allowed `close` and SRE-12 is the open ticket of `link.H` episode 42
-- **WHEN** `/aegis close` on SRE-12 is accepted and the group operation commits
-- **THEN** `link.H` SHALL have been closed before the `youtrack.set_state SRE-12 Done` write, `aegis.ticket.closed` SHALL be emitted with the commit, and the reply SHALL say `closed as Done`; the notification follows CMD-18
+- **GIVEN** `ivanov` is allowed `close` and OPS-12 is the open ticket of `link.H` episode 42
+- **WHEN** `/aegis close` on OPS-12 is accepted and the group operation commits
+- **THEN** `link.H` SHALL have been closed before the `youtrack.set_state OPS-12 Done` write, `aegis.ticket.closed` SHALL be emitted with the commit, and the reply SHALL say `closed as Done`; the notification follows CMD-18
 
 #### Scenario: Close refused by workflow
 - **WHEN** the group's `set_state` write ends finally `failed` `permanent`
@@ -307,24 +307,24 @@ runtime move the links back, LNM-17, Q-2955) it SHALL reply `relink failed`; rep
 (EFR-29). `command` SHALL NOT undo moves itself.
 
 #### Scenario: Relink accepted
-- **GIVEN** SRE-12 is the open ticket of `link.H` episode 42 (SRE-40 may already be bound to other links)
-- **WHEN** an allowed `/aegis relink SRE-40` on SRE-12 is accepted and the group operation commits
-- **THEN** `link.H` SHALL carry SRE-40, the writes `link_issues` `duplicates` and `set_state` `Duplicate` SHALL have been the last step of the operation, SRE-12 SHALL get link `duplicates` to SRE-40 and state `Duplicate`, and the reply SHALL say `relinked to SRE-40`
+- **GIVEN** OPS-12 is the open ticket of `link.H` episode 42 (OPS-40 may already be bound to other links)
+- **WHEN** an allowed `/aegis relink OPS-40` on OPS-12 is accepted and the group operation commits
+- **THEN** `link.H` SHALL carry OPS-40, the writes `link_issues` `duplicates` and `set_state` `Duplicate` SHALL have been the last step of the operation, OPS-12 SHALL get link `duplicates` to OPS-40 and state `Duplicate`, and the reply SHALL say `relinked to OPS-40`
 
 #### Scenario: Relink of two links
-- **GIVEN** SRE-12 is bound to `link.A` and `link.B`, both open with SRE-12
-- **WHEN** an allowed `/aegis relink SRE-40` on SRE-12 is accepted, both links answer `relinked` and both writes end `ok`
-- **THEN** `link.A` and `link.B` SHALL both carry SRE-40, SRE-12 SHALL get link `duplicates` to SRE-40 and state `Duplicate`, a subsequent resolution notification for SRE-12 SHALL close neither link, and the reply SHALL say `relinked to SRE-40`
+- **GIVEN** OPS-12 is bound to `link.A` and `link.B`, both open with OPS-12
+- **WHEN** an allowed `/aegis relink OPS-40` on OPS-12 is accepted, both links answer `relinked` and both writes end `ok`
+- **THEN** `link.A` and `link.B` SHALL both carry OPS-40, OPS-12 SHALL get link `duplicates` to OPS-40 and state `Duplicate`, a subsequent resolution notification for OPS-12 SHALL close neither link, and the reply SHALL say `relinked to OPS-40`
 
 #### Scenario: One link fails during relink
-- **GIVEN** SRE-12 is bound to `link.A` and `link.B` and `link.A` answered `relinked`
+- **GIVEN** OPS-12 is bound to `link.A` and `link.B` and `link.A` answered `relinked`
 - **WHEN** `link.B` does not answer within two step waits
-- **THEN** the runtime SHALL send `undo` to `link.A`, `link.A` SHALL carry SRE-12 again, no YouTrack write SHALL be sent and the reply SHALL say `relink failed`
+- **THEN** the runtime SHALL send `undo` to `link.A`, `link.A` SHALL carry OPS-12 again, no YouTrack write SHALL be sent and the reply SHALL say `relink failed`
 
 #### Scenario: The relink write fails finally
-- **GIVEN** SRE-12 is bound to `link.A` and `link.B`, both answered `relinked`, and the `link_issues` write ended `ok`
+- **GIVEN** OPS-12 is bound to `link.A` and `link.B`, both answered `relinked`, and the `link_issues` write ended `ok`
 - **WHEN** the `set_state` write ends finally `failed` `permanent`
-- **THEN** the runtime SHALL send `undo` to `link.B` and then to `link.A`, both SHALL carry SRE-12 again, no `commit` SHALL be sent, no closure trigger SHALL be emitted and the reply SHALL say `relink failed`
+- **THEN** the runtime SHALL send `undo` to `link.B` and then to `link.A`, both SHALL carry OPS-12 again, no `commit` SHALL be sent, no closure trigger SHALL be emitted and the reply SHALL say `relink failed`
 
 #### Scenario: Relink rejected as stale
 - **WHEN** every current link answers `rejected` `stale`
@@ -340,14 +340,14 @@ After the `close` or `relink` group has committed (`EFR-28`), `command` SHALL pu
 - **THEN** the committed group result SHALL stand, the normal success reply SHALL be emitted, and no synthetic resolution SHALL be published
 
 #### Scenario: Close produces one closure
-- **GIVEN** `/aegis close` on SRE-12 ended `ok` (its group operation committed)
+- **GIVEN** `/aegis close` on OPS-12 ended `ok` (its group operation committed)
 - **WHEN** both the synthetic resolution `source: command` and the YouTrack workflow hook arrive
-- **THEN** every link bound to SRE-12 (`ticket.SRE-12`) SHALL have been closed exactly once, by the group operation of CMD-16, and the resolution and the hook SHALL close none again (the close steps are answered `rejected closed`, CLM-15)
+- **THEN** every link bound to OPS-12 (`ticket.OPS-12`) SHALL have been closed exactly once, by the group operation of CMD-16, and the resolution and the hook SHALL close none again (the close steps are answered `rejected closed`, CLM-15)
 
 #### Scenario: Relink closes the old ticket only
-- **GIVEN** `link.H` was relinked from SRE-12 to SRE-40
-- **WHEN** the synthetic resolution for SRE-12 reaches `closure`
-- **THEN** `link` SHALL answer `rejected` `stale` and `link.H` SHALL stay open with SRE-40; a later resolution of SRE-40 SHALL close `link.H` and every other link bound to SRE-40
+- **GIVEN** `link.H` was relinked from OPS-12 to OPS-40
+- **WHEN** the synthetic resolution for OPS-12 reaches `closure`
+- **THEN** `link` SHALL answer `rejected` `stale` and `link.H` SHALL stay open with OPS-40; a later resolution of OPS-40 SHALL close `link.H` and every other link bound to OPS-40
 
 ### Requirement: CMD-19 — Check and check --force
 
@@ -364,8 +364,8 @@ setting, at host start (RCN-1).
 - **THEN** one `aegis.reconcile.request` with `scope: all` and `mode: report` SHALL be published
 
 #### Scenario: Forced check repairs
-- **WHEN** an allowed `/aegis check SRE-12 --force` is accepted
-- **THEN** one `aegis.reconcile.request` with `scope: SRE-12` and `mode: force` SHALL be published
+- **WHEN** an allowed `/aegis check OPS-12 --force` is accepted
+- **THEN** one `aegis.reconcile.request` with `scope: OPS-12` and `mode: force` SHALL be published
 
 #### Scenario: Force by an unlisted author
 - **WHEN** `petrov`, not in `verbs.check.allow`, writes `/aegis check --force`

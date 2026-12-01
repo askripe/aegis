@@ -37,7 +37,7 @@ func TestPRIM_4_DataOutcomesAreNotErrors(t *testing.T) {
 	t.Run("Absent dashboard", func(t *testing.T) {
 		server := httptest.NewServer(http.NotFoundHandler())
 		defer server.Close()
-		output, failure := testGrafana(t, server, nil, newMemoryBlobs(), NewGateSet()).Dashboard(context.Background(), "cbridge-v2-gone")
+		output, failure := testGrafana(t, server, nil, newMemoryBlobs(), NewGateSet()).Dashboard(context.Background(), "example-v2-gone")
 		if failure != nil || output["outcome"] != "not_found" {
 			t.Fatalf("output=%#v failure=%#v", output, failure)
 		}
@@ -136,18 +136,18 @@ func (f roundTripFunc) RoundTrip(request *http.Request) (*http.Response, error) 
 func TestPRIM_7_GrafanaSearch(t *testing.T) {
 	t.Run("Search by uid", func(t *testing.T) {
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if r.Method != http.MethodGet || r.URL.Path != "/api/search" || r.URL.Query().Get("type") != "dash-db" || r.URL.Query().Get("dashboardUIDs") != "cbridge-v2-orders" {
+			if r.Method != http.MethodGet || r.URL.Path != "/api/search" || r.URL.Query().Get("type") != "dash-db" || r.URL.Query().Get("dashboardUIDs") != "example-v2-orders" {
 				t.Errorf("unexpected request: %s %s", r.Method, r.URL.String())
 			}
-			writeJSON(t, w, []map[string]any{{"uid": "cbridge-v2-orders", "title": "Orders", "folderUid": "folder-1", "tags": []string{"sre"}}})
+			writeJSON(t, w, []map[string]any{{"uid": "example-v2-orders", "title": "Orders", "folderUid": "folder-1", "tags": []string{"sre"}}})
 		}))
 		defer server.Close()
-		output, failure := testGrafana(t, server, nil, newMemoryBlobs(), NewGateSet()).Search(context.Background(), SearchArgs{DashboardUIDs: []string{"cbridge-v2-orders"}})
+		output, failure := testGrafana(t, server, nil, newMemoryBlobs(), NewGateSet()).Search(context.Background(), SearchArgs{DashboardUIDs: []string{"example-v2-orders"}})
 		if failure != nil || output["outcome"] != "ok" {
 			t.Fatalf("output=%#v failure=%#v", output, failure)
 		}
 		items := output["items"].([]any)
-		if len(items) != 1 || items[0].(map[string]any)["uid"] != "cbridge-v2-orders" || items[0].(map[string]any)["folder_uid"] != "folder-1" {
+		if len(items) != 1 || items[0].(map[string]any)["uid"] != "example-v2-orders" || items[0].(map[string]any)["folder_uid"] != "folder-1" {
 			t.Fatalf("items = %#v", items)
 		}
 	})

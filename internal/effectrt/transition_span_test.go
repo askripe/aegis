@@ -147,7 +147,7 @@ func TestOBSSixTransitionSpan(t *testing.T) {
 	t.Run("committed transition", func(t *testing.T) {
 		sink, tele := startSpanSink(t)
 		r := newTracedRig(t, rootYAML("  start: '{\"state\":\"working\"}'"), tele, nil)
-		startEvent(t, r.engine, "SRE-12", "m1", nil)
+		startEvent(t, r.engine, "OPS-12", "m1", nil)
 		flushTelemetry(t, tele)
 		span := sink.find(t, "proc.transition enrich")
 		if span.Kind != tracepb.Span_SPAN_KIND_CONSUMER {
@@ -161,7 +161,7 @@ func TestOBSSixTransitionSpan(t *testing.T) {
 				t.Fatalf("span %s = %q, want %q", key, got, want)
 			}
 		}
-		if got := sink.attribute(span, "aegis.pid"); got != ProcessID("enrich", "SRE-12") {
+		if got := sink.attribute(span, "aegis.pid"); got != ProcessID("enrich", "OPS-12") {
 			t.Fatalf("span aegis.pid = %q", got)
 		}
 		if span.Status.Code == tracepb.Status_STATUS_CODE_ERROR {
@@ -173,8 +173,8 @@ func TestOBSSixTransitionSpan(t *testing.T) {
 		sink, tele := startSpanSink(t)
 		r := newTracedRig(t, rootYAML(`  start: '{"state":"working"}'
   signal: '{"state":"done","result":{},"publish":[{"subject":"aegis.cmd.youtrack.comment","data":{},"msg_id":"x:1"}]}'`), tele, nil)
-		startEvent(t, r.engine, "SRE-12", "m1", nil)
-		if err := r.engine.Handle(context.Background(), Delivery{Subject: "aegis.ticket", Data: []byte(`{"ticket":"SRE-12"}`), MsgID: "m2", Seq: 2}); err != nil {
+		startEvent(t, r.engine, "OPS-12", "m1", nil)
+		if err := r.engine.Handle(context.Background(), Delivery{Subject: "aegis.ticket", Data: []byte(`{"ticket":"OPS-12"}`), MsgID: "m2", Seq: 2}); err != nil {
 			t.Fatal(err)
 		}
 		flushTelemetry(t, tele)
@@ -200,7 +200,7 @@ func TestOBSSixTransitionSpan(t *testing.T) {
 		r := newTracedRig(t, rootYAML("  start: '{\"state\":\"working\"}'"), tele, nil)
 		traceparent := "00-" + strings.Repeat("ab", 16) + "-" + strings.Repeat("cd", 8) + "-01"
 		err := r.engine.Handle(context.Background(), Delivery{Subject: "aegis.ticket",
-			Data: []byte(`{"ticket":"SRE-12"}`), MsgID: "m1", Seq: 1,
+			Data: []byte(`{"ticket":"OPS-12"}`), MsgID: "m1", Seq: 1,
 			Headers: map[string]string{"traceparent": traceparent}})
 		if err != nil {
 			t.Fatal(err)
@@ -254,7 +254,7 @@ transitions:
 	r := newTracedRig(t, yamlText, tele, logger)
 	hookTraceparent := "00-" + strings.Repeat("12", 16) + "-" + strings.Repeat("34", 8) + "-01"
 	err = r.engine.Handle(context.Background(), Delivery{Subject: "aegis.ticket",
-		Data: []byte(`{"ticket":"SRE-12"}`), MsgID: "m1", Seq: 1,
+		Data: []byte(`{"ticket":"OPS-12"}`), MsgID: "m1", Seq: 1,
 		Headers: map[string]string{"traceparent": hookTraceparent}})
 	if err != nil {
 		t.Fatal(err)

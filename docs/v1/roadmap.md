@@ -64,9 +64,9 @@ Ticket enrichment may include client, component, and maintenance context from CM
 
 A future procedure may add links or images of relevant Grafana panels to a new ticket. Design must define a reliable alert-to-panel mapping, accessible render API, attachment limits, and retry semantics. This roadmap does not approve particular annotations, dashboard tags, panel limits, or new step syntax.
 
-## `procedures/later/` prototypes
+## Prototype scope
 
-Files in [`procedures/later/`](../../procedures/later/) and [`procedures/templates/runbook-procedure.later.yaml`](../../procedures/templates/runbook-procedure.later.yaml) may inform future proposals. They are not loaded from `procedures/now/`, are not specifications, and do not promise that their steps, CEL functions, or integrations will be implemented.
+Future integrations described here are design ideas. The historical v1 installation uses the active procedures shipped for that version.
 
 ## Intentionally undefined
 

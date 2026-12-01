@@ -88,7 +88,7 @@ Nats-Msg-Id: linking:42
 The `ticket` procedure creates an issue:
 
 ```text
-project: SRE
+project: OPS
 summary: test AEGIS-00000042 DiskFull
 description:
 https://alertmanager.example

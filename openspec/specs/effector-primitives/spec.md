@@ -89,7 +89,7 @@ A query with no series or streams SHALL finish with status `ok` and `output.outc
 
 #### Scenario: Absent dashboard
 
-- **GIVEN** Grafana answers 404 for uid `cbridge-v2-gone`
+- **GIVEN** Grafana answers 404 for uid `example-v2-gone`
 - **WHEN** `grafana.dashboard` is handled
 - **THEN** the result SHALL have status `ok` and `output.outcome` `not_found`
 
@@ -143,7 +143,7 @@ The Grafana client SHALL send only GET requests and only to `/api/health`, `/api
 
 #### Scenario: Search by uid
 
-- **GIVEN** dashboard `cbridge-v2-orders` exists
+- **GIVEN** dashboard `example-v2-orders` exists
 - **WHEN** search is called with that uid
 - **THEN** `output.items` SHALL contain one item with that uid and `output.outcome` SHALL be `ok`
 
@@ -249,7 +249,7 @@ The Grafana client SHALL send only GET requests and only to `/api/health`, `/api
 
 #### Scenario: Missing cluster matcher
 
-- **GIVEN** matchers are `team="cbridge"` and `category="router"` without `kubernetes_cluster_name`
+- **GIVEN** matchers are `team="example"` and `category="router"` without `kubernetes_cluster_name`
 - **WHEN** the command is validated
 - **THEN** the result SHALL have class `invalid`, code `missing_matcher`, and no request SHALL be sent, so that demo and uat copies of the same rules are never mixed into the snapshot
 

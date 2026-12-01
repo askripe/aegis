@@ -76,7 +76,7 @@ func TestEFR28_29_HostAppliesConfiguredGroupSettings(t *testing.T) {
 			readyResponse := getEventually(t, "http://"+admin+"/readyz")
 			readyResponse.Body.Close()
 
-			ticket := "SRE-" + tc.name
+			ticket := "OPS-" + tc.name
 			pid := effectrt.ProcessID("grouper", ticket)
 			op := "grp:" + pid + ":start-" + tc.name
 			if _, err := checkConn.BusV2().PublishMessage(context.Background(), bus.Publication{

@@ -42,7 +42,7 @@ func runWatchTimers(rig *testRig) map[string]effectrt.Timer {
 
 func TestRCN1MalformedRequestsDeclineBadPayload(t *testing.T) {
 	validReply := func() map[string]any {
-		return map[string]any{"source": "youtrack", "issue": "SRE-77", "comment_id": "8-9"}
+		return map[string]any{"source": "youtrack", "issue": "OPS-77", "comment_id": "8-9"}
 	}
 	for _, test := range []struct {
 		name      string
@@ -53,24 +53,24 @@ func TestRCN1MalformedRequestsDeclineBadPayload(t *testing.T) {
 		{name: "Missing scope", request: map[string]any{"by": "cli"}, key: "__bad_scope__"},
 		{name: "Non-string scope", request: map[string]any{"scope": 12, "by": "cli"}, key: "__bad_scope__"},
 		{name: "Empty scope", request: map[string]any{"scope": "", "by": "cli"}, key: "__bad_scope__"},
-		{name: "Colon scope", request: map[string]any{"scope": "SRE:12", "by": "cli", "reply_to": validReply()}, key: "__bad_scope__", wantReply: true},
-		{name: "Extra hyphen", request: map[string]any{"scope": "SRE-12-extra", "by": "cli"}, key: "__bad_scope__"},
+		{name: "Colon scope", request: map[string]any{"scope": "OPS:12", "by": "cli", "reply_to": validReply()}, key: "__bad_scope__", wantReply: true},
+		{name: "Extra hyphen", request: map[string]any{"scope": "OPS-12-extra", "by": "cli"}, key: "__bad_scope__"},
 		{name: "Missing project", request: map[string]any{"scope": "-12", "by": "cli"}, key: "__bad_scope__"},
-		{name: "Missing issue number", request: map[string]any{"scope": "SRE-", "by": "cli"}, key: "__bad_scope__"},
+		{name: "Missing issue number", request: map[string]any{"scope": "OPS-", "by": "cli"}, key: "__bad_scope__"},
 		{name: "Lowercase project", request: map[string]any{"scope": "sre-12", "by": "cli"}, key: "__bad_scope__"},
-		{name: "Digit starts project", request: map[string]any{"scope": "1SRE-12", "by": "cli"}, key: "__bad_scope__"},
-		{name: "Underscore starts project", request: map[string]any{"scope": "_SRE-12", "by": "cli"}, key: "__bad_scope__"},
+		{name: "Digit starts project", request: map[string]any{"scope": "1OPS-12", "by": "cli"}, key: "__bad_scope__"},
+		{name: "Underscore starts project", request: map[string]any{"scope": "_OPS-12", "by": "cli"}, key: "__bad_scope__"},
 		{name: "Project punctuation", request: map[string]any{"scope": "S.RE-12", "by": "cli"}, key: "__bad_scope__"},
-		{name: "Non-numeric issue number", request: map[string]any{"scope": "SRE-12a", "by": "cli"}, key: "__bad_scope__"},
-		{name: "Issue number too long", request: map[string]any{"scope": "SRE-1234567890", "by": "cli"}, key: "__bad_scope__"},
+		{name: "Non-numeric issue number", request: map[string]any{"scope": "OPS-12a", "by": "cli"}, key: "__bad_scope__"},
+		{name: "Issue number too long", request: map[string]any{"scope": "OPS-1234567890", "by": "cli"}, key: "__bad_scope__"},
 		{name: "Missing by", request: map[string]any{"scope": "all"}, key: "all"},
 		{name: "Non-string by", request: map[string]any{"scope": "all", "by": 7}, key: "all"},
 		{name: "Empty by replies", request: map[string]any{"scope": "all", "by": "", "reply_to": validReply()}, key: "all", wantReply: true},
-		{name: "Scalar reply_to", request: map[string]any{"scope": "all", "by": "cli", "reply_to": "SRE-77"}, key: "all"},
+		{name: "Scalar reply_to", request: map[string]any{"scope": "all", "by": "cli", "reply_to": "OPS-77"}, key: "all"},
 		{name: "Reply without issue", request: map[string]any{"scope": "all", "by": "cli", "reply_to": map[string]any{"source": "youtrack"}}, key: "all"},
 		{name: "Non-string reply issue", request: map[string]any{"scope": "all", "by": "cli", "reply_to": map[string]any{"issue": 77}}, key: "all"},
 		{name: "Empty reply issue", request: map[string]any{"scope": "all", "by": "cli", "reply_to": map[string]any{"issue": ""}}, key: "all"},
-		{name: "Bad payload precedes bad mode", request: map[string]any{"scope": "SRE:12", "mode": "repair", "by": "cli"}, key: "__bad_scope__"},
+		{name: "Bad payload precedes bad mode", request: map[string]any{"scope": "OPS:12", "mode": "repair", "by": "cli"}, key: "__bad_scope__"},
 		{name: "Bad payload precedes force values", request: map[string]any{"scope": "all", "mode": "force", "by": ""}, key: "all"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
@@ -89,7 +89,7 @@ func TestRCN1MalformedRequestsDeclineBadPayload(t *testing.T) {
 			}
 			comments := rig.commandsFor("youtrack.comment")
 			if test.wantReply {
-				if len(comments) != 1 || comments[0].Args["issue"] != "SRE-77" ||
+				if len(comments) != 1 || comments[0].Args["issue"] != "OPS-77" ||
 					comments[0].Args["text"] != "Reconciliation declined: bad_payload." {
 					t.Fatalf("bad_payload reply = %#v", comments)
 				}
@@ -112,7 +112,7 @@ func TestRCN1MalformedRequestsDeclineBadPayload(t *testing.T) {
 
 func TestRCN1ScopeGrammarAcceptsAllAndPRIM14Issues(t *testing.T) {
 	longProject := strings.Repeat("A", 40) + "_9"
-	for _, scope := range []string{"all", "SRE-12", "A-0", "A1_2-000000001", longProject + "-123456789"} {
+	for _, scope := range []string{"all", "OPS-12", "A-0", "A1_2-000000001", longProject + "-123456789"} {
 		t.Run(scope, func(t *testing.T) {
 			rig := newTestRig(t, "reconcile_gate", nil, nil)
 			request := map[string]any{"scope": scope, "mode": "report", "by": "cli"}
@@ -152,7 +152,7 @@ func TestRCN2MalformedRequestPreservesValidGate(t *testing.T) {
 	}
 
 	bad := map[string]any{"scope": "all", "mode": "force", "by": "",
-		"reply_to": map[string]any{"source": "youtrack", "issue": "SRE-77"}}
+		"reply_to": map[string]any{"source": "youtrack", "issue": "OPS-77"}}
 	if err := rig.start("aegis.reconcile.request", "req:bad", bad); err != nil {
 		t.Fatal(err)
 	}

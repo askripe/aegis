@@ -15,12 +15,12 @@ import (
 func TestSyntheticHookReceivedAtStamp(t *testing.T) {
 	t.Run("engine stamps the pending publication", func(t *testing.T) {
 		text := strings.Replace(rootYAML(`  start: '{"state":"working"}'
-  signal: '{"state":"done","result":{},"publish":[{"subject":"aegis.in.youtrack.state","data":{"v":1,"kind":"hook","source":"youtrack","type":"state","dedup_key":"yts:1","received_at":"2026-11-22T10:00:00Z","ingress":"","principal":"aegis","body":{"issue":"SRE-12"}},"msg_id":"in:yts:1"}]}'`),
+  signal: '{"state":"done","result":{},"publish":[{"subject":"aegis.in.youtrack.state","data":{"v":1,"kind":"hook","source":"youtrack","type":"state","dedup_key":"yts:1","received_at":"2026-11-22T10:00:00Z","ingress":"","principal":"aegis","body":{"issue":"OPS-12"}},"msg_id":"in:yts:1"}]}'`),
 			"targets:", "publishes: [aegis.in.youtrack.state]\ntargets:", 1)
 		r := newRig(t, text)
 		r.clock.Set(time.Date(2026, 11, 22, 12, 34, 56, 123456789, time.UTC))
-		startEvent(t, r.engine, "SRE-12", "m1", nil)
-		if err := r.engine.Handle(context.Background(), Delivery{Subject: "aegis.ticket", Data: []byte(`{"ticket":"SRE-12"}`), MsgID: "m2", Seq: 2}); err != nil {
+		startEvent(t, r.engine, "OPS-12", "m1", nil)
+		if err := r.engine.Handle(context.Background(), Delivery{Subject: "aegis.ticket", Data: []byte(`{"ticket":"OPS-12"}`), MsgID: "m2", Seq: 2}); err != nil {
 			t.Fatal(err)
 		}
 		publications := r.publisher.bySubject("aegis.in.youtrack.state")
@@ -39,7 +39,7 @@ func TestSyntheticHookReceivedAtStamp(t *testing.T) {
 	})
 
 	t.Run("trailing zeros keep three milliseconds", func(t *testing.T) {
-		raw := []byte(`{"v":1,"kind":"hook","source":"youtrack","received_at":"2026-11-22T12:34:56.12Z","body":{"issue":"SRE-12"}}`)
+		raw := []byte(`{"v":1,"kind":"hook","source":"youtrack","received_at":"2026-11-22T12:34:56.12Z","body":{"issue":"OPS-12"}}`)
 		out, err := stampHookReceivedAt("aegis.in.youtrack.state", raw, time.Date(2026, 11, 22, 12, 34, 56, 120000000, time.UTC))
 		if err != nil {
 			t.Fatal(err)

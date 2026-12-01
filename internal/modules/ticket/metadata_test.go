@@ -183,10 +183,10 @@ func TestTKM_17_ExpectedDifferencesFromV1(t *testing.T) {
 			return nil
 		}
 
-		openExisting(t, ticketRig, "SRE-12")
+		openExisting(t, ticketRig, "OPS-12")
 		unresolved(ticketRig, ticketRig.command("youtrack", "get_issue"))
 		for _, id := range []string{"linking:813", "linking:814"} {
-			ticketRig.mustDeliver("aegis.link", repeatLink("SRE-12", id), id)
+			ticketRig.mustDeliver("aegis.link", repeatLink("OPS-12", id), id)
 			unresolved(ticketRig, ticketRig.command("youtrack", "get_issue"))
 		}
 		if len(ticketRig.commands("proc", "aggregate")) != 3 {
@@ -366,13 +366,13 @@ func TestYT_19_RemovedTicketingOutcomeRecords(t *testing.T) {
 	t.Run("Transitions log TKM-13 outcomes without consumer or seq", func(t *testing.T) {
 		r := newTicketRig(t)
 		cmd := startTicket(t, r)
-		r.result(cmd, "ok", map[string]any{"issue": "SRE-12", "reused": false}, nil)
-		attachAnswer(r, "SRE-12")
+		r.result(cmd, "ok", map[string]any{"issue": "OPS-12", "reused": false}, nil)
+		attachAnswer(r, "OPS-12")
 		r.fireTimer("state_poll")
-		r.result(r.command("youtrack", "get_issue"), "ok", effectorGetIssueOutput(t, "SRE-12", int64(1795430400123), false), nil)
+		r.result(r.command("youtrack", "get_issue"), "ok", effectorGetIssueOutput(t, "OPS-12", int64(1795430400123), false), nil)
 		created := r.outcomeRecord("ticket created")
 		polled := r.outcomeRecord("state polled")
-		if created["ticket"] != "SRE-12" || polled["ticket"] != "SRE-12" {
+		if created["ticket"] != "OPS-12" || polled["ticket"] != "OPS-12" {
 			t.Fatalf("TKM-13 outcome records lost their ticket member:\ncreated: %+v\npolled: %+v", created, polled)
 		}
 		for _, line := range strings.Split(strings.TrimSpace(r.logs.String()), "\n") {

@@ -19,7 +19,7 @@ const ticketRecordKey = "tkr." + testHash + ".4868"
 func assertRearmedCreate(t *testing.T, first, retry effectrt.Command, wantGeneration int) {
 	t.Helper()
 	wantArgs := map[string]any{
-		"project":     "SRE",
+		"project":     "OPS",
 		"summary":     "test AEGIS-00004868 CbRtOrderExecLatency",
 		"description": "http://am.example/#/alerts?receiver=aegis\n\nfiring  CbRtOrderExecLatency  since 2026-11-22T10:00:00Z",
 		"fields":      map[string]any{},
@@ -80,8 +80,8 @@ func TestYT_2_TicketingInput(t *testing.T) {
 			}
 			return nil
 		}
-		cmd := openExisting(t, r, "SRE-12")
-		if cmd.Args["issue"] != "SRE-12" {
+		cmd := openExisting(t, r, "OPS-12")
+		if cmd.Args["issue"] != "OPS-12" {
 			t.Fatalf("poll issue = %v", cmd.Args["issue"])
 		}
 	})
@@ -90,8 +90,8 @@ func TestYT_2_TicketingInput(t *testing.T) {
 func TestYT_3_TicketReadableLink(t *testing.T) {
 	t.Run("Repeat carries the attached ticket", func(t *testing.T) {
 		r := newTicketRig(t)
-		cmd := openExisting(t, r, "SRE-12")
-		if cmd.Args["issue"] != "SRE-12" {
+		cmd := openExisting(t, r, "OPS-12")
+		if cmd.Args["issue"] != "OPS-12" {
 			t.Fatalf("ticket came from somewhere other than the payload: %v", cmd.Args)
 		}
 	})
@@ -104,7 +104,7 @@ func TestYT_3_TicketReadableLink(t *testing.T) {
 			t.Fatal("null ticket was treated as ticketless")
 		}
 		existing := newTicketRig(t)
-		openExisting(t, existing, "SRE-12")
+		openExisting(t, existing, "OPS-12")
 		existing.clearPublications()
 		event["ticket"] = nil
 		existing.mustDeliver("aegis.link", event, "linking:null-existing")
@@ -119,7 +119,7 @@ func TestYT_4_AttachTicketToOpenLink(t *testing.T) {
 		t.Run(scenario, func(t *testing.T) {
 			r := newTicketRig(t)
 			cmd := startTicket(t, r)
-			r.result(cmd, "ok", map[string]any{"issue": "SRE-12", "reused": false, "duplicates": []any{}}, nil)
+			r.result(cmd, "ok", map[string]any{"issue": "OPS-12", "reused": false, "duplicates": []any{}}, nil)
 			pubs := r.publications("aegis.sig.link")
 			if len(pubs) != 1 {
 				t.Fatalf("attach signals = %d", len(pubs))
@@ -128,7 +128,7 @@ func TestYT_4_AttachTicketToOpenLink(t *testing.T) {
 			if err := json.Unmarshal(pubs[0].Data, &signal); err != nil {
 				t.Fatal(err)
 			}
-			if signal["signal"] != "attach" || signal["ticket"] != "SRE-12" || signal["episode"] != "4868" || signal["key"] != testHash {
+			if signal["signal"] != "attach" || signal["ticket"] != "OPS-12" || signal["episode"] != "4868" || signal["key"] != testHash {
 				t.Fatalf("bad attach signal: %+v", signal)
 			}
 			if r.requireRunning(ticketRecordKey).State != "attaching" {
@@ -153,10 +153,10 @@ func TestYT_11_TicketingStateBehaviour(t *testing.T) {
 	})
 	t.Run("Closed link event arrives", func(t *testing.T) {
 		r := newTicketRig(t)
-		openExisting(t, r, "SRE-12")
+		openExisting(t, r, "OPS-12")
 		r.clearPublications()
-		r.mustDeliver("aegis.ticket.closed", map[string]any{"ticket": "SRE-12", "link": "link." + testHash, "episode": "4868"}, "closed:1")
-		r.mustDeliver("aegis.link", func() map[string]any { e := linkEvent(testHash); e["ticket"] = "SRE-12"; return e }(), "linking:813")
+		r.mustDeliver("aegis.ticket.closed", map[string]any{"ticket": "OPS-12", "link": "link." + testHash, "episode": "4868"}, "closed:1")
+		r.mustDeliver("aegis.link", func() map[string]any { e := linkEvent(testHash); e["ticket"] = "OPS-12"; return e }(), "linking:813")
 		if !noCommand(r, "youtrack", "get_issue") && len(r.commands("youtrack", "get_issue")) != 0 {
 			t.Fatal("closed ticket contacted YouTrack")
 		}
@@ -412,14 +412,14 @@ func TestYT_13_TicketingRedeliverySemantics(t *testing.T) {
 		}
 		retry := creates[1]
 		assertRearmedCreate(t, first, retry, 2)
-		r.result(retry, "ok", map[string]any{"issue": "SRE-12", "reused": true, "duplicates": []any{}}, nil)
+		r.result(retry, "ok", map[string]any{"issue": "OPS-12", "reused": true, "duplicates": []any{}}, nil)
 		if len(r.publications("aegis.sig.link")) != 1 || !noCommand(r, "youtrack", "search_issues") {
 			t.Fatal("ticket searched or attached twice")
 		}
 	})
 	t.Run("Link update acknowledgement is lost", func(t *testing.T) {
 		r := newTicketRig(t)
-		createAndAttach(t, r, "SRE-12", false)
+		createAndAttach(t, r, "OPS-12", false)
 		r.mustDeliver("aegis.link", linkEvent(testHash), "linking:4868")
 		if len(r.commands("youtrack", "create_issue")) != 1 {
 			t.Fatal("redelivered opening created a second issue")
@@ -491,7 +491,7 @@ func TestYT_14_TicketingProgressPoints(t *testing.T) {
 func TestYT_16_ProjectResolutionCache(t *testing.T) {
 	t.Run("Settings name the project", func(t *testing.T) {
 		r := newTicketRig(t)
-		if got := startTicket(t, r).Args["project"]; got != "SRE" {
+		if got := startTicket(t, r).Args["project"]; got != "OPS" {
 			t.Fatalf("project = %v", got)
 		}
 	})
@@ -501,7 +501,7 @@ func TestYT_16_ProjectResolutionCache(t *testing.T) {
 		r.result(first, "failed", nil, &effectrt.Error{Class: "precondition", Code: "unknown_project"})
 		r.mustDeliver("aegis.link", linkEvent(testHash), "linking:813")
 		second := r.command("youtrack", "create_issue")
-		if second.Args["project"] != "SRE" || strings.Contains(string(mustJSON(t, r.record(ticketRecordKey).Data)), "project-id") {
+		if second.Args["project"] != "OPS" || strings.Contains(string(mustJSON(t, r.record(ticketRecordKey).Data)), "project-id") {
 			t.Fatal("ticket cached a project id")
 		}
 	})
@@ -533,7 +533,7 @@ func TestTKM_2_CreateWithMarker(t *testing.T) {
 		if dataInt(r.requireRunning(ticketRecordKey).Data["create_rearms"]) != 1 {
 			t.Fatal("create_retry did not retain its re-arm count")
 		}
-		r.result(retry, "ok", map[string]any{"issue": "SRE-12", "reused": true}, nil)
+		r.result(retry, "ok", map[string]any{"issue": "OPS-12", "reused": true}, nil)
 		if len(r.publications("aegis.sig.link")) != 1 {
 			t.Fatal("same-marker reconciliation did not attach the earlier issue")
 		}
@@ -676,11 +676,11 @@ func TestTKM_3_CreateOutcomeOwnedByEffector(t *testing.T) {
 	t.Run("Effector answers after its own reconciliation", func(t *testing.T) {
 		r := newTicketRig(t)
 		cmd := startTicket(t, r)
-		r.result(cmd, "ok", map[string]any{"issue": "SRE-12", "reused": true, "duplicates": []any{"SRE-11"}}, nil)
+		r.result(cmd, "ok", map[string]any{"issue": "OPS-12", "reused": true, "duplicates": []any{"OPS-11"}}, nil)
 		if len(r.publications("aegis.sig.link")) != 1 || !noCommand(r, "youtrack", "search_issues") || !r.outcome("duplicate tickets") {
 			t.Fatal("effector reconciliation was duplicated by ticket")
 		}
-		if outcome := r.outcomeRecord("duplicate tickets"); outcome["level"] != "WARN" || !strings.Contains(r.logs.String(), "SRE-11") {
+		if outcome := r.outcomeRecord("duplicate tickets"); outcome["level"] != "WARN" || !strings.Contains(r.logs.String(), "OPS-11") {
 			t.Fatalf("duplicates were not reported at WARN with their issue ids: %+v", outcome)
 		}
 	})
@@ -698,7 +698,7 @@ func TestTKM_3_CreateOutcomeOwnedByEffector(t *testing.T) {
 			cmd := startTicket(t, r)
 			output := map[string]any(nil)
 			if tc.status == "ok" {
-				output = map[string]any{"issue": "SRE-12"}
+				output = map[string]any{"issue": "OPS-12"}
 			}
 			r.result(cmd, tc.status, output, tc.failure)
 			record := r.requireRunning(ticketRecordKey)
@@ -712,42 +712,42 @@ func TestTKM_3_CreateOutcomeOwnedByEffector(t *testing.T) {
 func TestTKM_4_AttachHandshake(t *testing.T) {
 	t.Run("Lost race", func(t *testing.T) {
 		r := newTicketRig(t)
-		createAndAttach(t, r, "SRE-12", false)
+		createAndAttach(t, r, "OPS-12", false)
 		r.mustDeliver("aegis.sig.ticket", map[string]any{
-			"signal": "rejected", "reason": "other_ticket", "ticket": "SRE-11",
+			"signal": "rejected", "reason": "other_ticket", "ticket": "OPS-11",
 			"link": "link." + testHash, "episode": "4868", "key": testHash + ":4868",
 		}, "attach-rejected:1")
 		record := r.requireRunning(ticketRecordKey)
-		if record.State != "open" || record.Data["ticket"] != "SRE-11" || record.Data["duplicate"] != "SRE-12" || !r.outcome("duplicate ticket") {
+		if record.State != "open" || record.Data["ticket"] != "OPS-11" || record.Data["duplicate"] != "OPS-12" || !r.outcome("duplicate ticket") {
 			t.Fatalf("lost-race state = %+v", record)
 		}
 		duplicateOutcome := r.outcomeRecord("duplicate ticket")
-		if duplicateOutcome["level"] != "WARN" || !strings.Contains(r.logs.String(), "SRE-11") || !strings.Contains(r.logs.String(), "SRE-12") {
+		if duplicateOutcome["level"] != "WARN" || !strings.Contains(r.logs.String(), "OPS-11") || !strings.Contains(r.logs.String(), "OPS-12") {
 			t.Fatalf("duplicate-ticket outcome does not name both issues at WARN: %+v", duplicateOutcome)
 		}
 		event := linkEvent(testHash)
-		event["ticket"] = "SRE-11"
+		event["ticket"] = "OPS-11"
 		r.mustDeliver("aegis.link", event, "linking:813")
-		if got := r.command("youtrack", "get_issue").Args["issue"]; got != "SRE-11" {
+		if got := r.command("youtrack", "get_issue").Args["issue"]; got != "OPS-11" {
 			t.Fatalf("later repeat polled %v", got)
 		}
 	})
 	t.Run("Lost race with a held repeat", func(t *testing.T) {
 		r := newTicketRig(t)
-		createAndAttach(t, r, "SRE-12", false)
+		createAndAttach(t, r, "OPS-12", false)
 		r.mustDeliver("aegis.link", linkEvent(testHash), "linking:50")
 		r.mustDeliver("aegis.sig.ticket", map[string]any{
-			"signal": "rejected", "reason": "other_ticket", "ticket": "SRE-11",
+			"signal": "rejected", "reason": "other_ticket", "ticket": "OPS-11",
 			"link": "link." + testHash, "episode": "4868", "key": testHash + ":4868",
 		}, "attach-rejected:held")
 		record := r.requireRunning(ticketRecordKey)
 		current := record.Data["current"].(map[string]any)
-		if current["ticket"] != "SRE-11" || current["seq"] != "50" {
+		if current["ticket"] != "OPS-11" || current["seq"] != "50" {
 			t.Fatalf("held repeat kept the rejected ticket: %+v", current)
 		}
 		unresolved(r, r.command("youtrack", "get_issue"))
 		item := r.command("proc", "aggregate")
-		if item.Key != "yt_repeat:SRE-11" || item.Args["item_key"] != "repeat:SRE-11:50" || item.Args["sink_args"].(map[string]any)["issue"] != "SRE-11" {
+		if item.Key != "yt_repeat:OPS-11" || item.Args["item_key"] != "repeat:OPS-11:50" || item.Args["sink_args"].(map[string]any)["issue"] != "OPS-11" {
 			t.Fatalf("attach race produced a comment for the wrong issue: %+v", item)
 		}
 	})
@@ -756,7 +756,7 @@ func TestTKM_4_AttachHandshake(t *testing.T) {
 func TestTKM_5_RepeatsBeforeAttach(t *testing.T) {
 	t.Run("Two repeats while creating", func(t *testing.T) {
 		r := newTicketRig(t)
-		createAndAttach(t, r, "SRE-12", false)
+		createAndAttach(t, r, "OPS-12", false)
 		r.mustDeliver("aegis.link", linkEvent(testHash), "linking:50")
 		r.mustDeliver("aegis.link", linkEvent(testHash), "linking:51")
 		held := r.requireRunning(ticketRecordKey).Data["pending_repeat"].(map[string]any)
@@ -764,7 +764,7 @@ func TestTKM_5_RepeatsBeforeAttach(t *testing.T) {
 			t.Fatalf("repeats were not coalesced with latest payload and count: %+v", held)
 		}
 		r.mustDeliver("aegis.sig.ticket", map[string]any{
-			"signal": "attached", "ticket": "SRE-12", "link": "link." + testHash,
+			"signal": "attached", "ticket": "OPS-12", "link": "link." + testHash,
 			"episode": "4868", "key": testHash + ":4868",
 		}, "attached:1")
 		polls := r.commands("youtrack", "get_issue")
@@ -773,12 +773,12 @@ func TestTKM_5_RepeatsBeforeAttach(t *testing.T) {
 		}
 		record := r.requireRunning(ticketRecordKey)
 		current := record.Data["current"].(map[string]any)
-		if current["seq"] != "51" || current["ticket"] != "SRE-12" || record.Data["pending_repeat"] != nil {
+		if current["seq"] != "51" || current["ticket"] != "OPS-12" || record.Data["pending_repeat"] != nil {
 			t.Fatalf("latest repeat was not selected for the attached ticket: %+v", current)
 		}
 		unresolved(r, polls[0])
 		item := r.command("proc", "aggregate")
-		if item.Key != "yt_repeat:SRE-12" || item.Args["item_key"] != "repeat:SRE-12:51" || item.Args["sink_args"].(map[string]any)["issue"] != "SRE-12" {
+		if item.Key != "yt_repeat:OPS-12" || item.Args["item_key"] != "repeat:OPS-12:51" || item.Args["sink_args"].(map[string]any)["issue"] != "OPS-12" {
 			t.Fatalf("held repeat used an empty or stale ticket: %+v", item)
 		}
 	})
@@ -788,9 +788,9 @@ func TestTKM_13_TicketOutcomeRecords(t *testing.T) {
 	t.Run("Reused issue", func(t *testing.T) {
 		r := newTicketRig(t)
 		cmd := startTicket(t, r)
-		r.result(cmd, "ok", map[string]any{"issue": "SRE-12", "reused": true}, nil)
+		r.result(cmd, "ok", map[string]any{"issue": "OPS-12", "reused": true}, nil)
 		outcome := r.outcomeRecord("ticket created")
-		if outcome["level"] != "INFO" || outcome["link"] != "link."+testHash || outcome["episode"] != "4868" || outcome["ticket"] != "SRE-12" || outcome["created"] != false || outcome["reused"] != true {
+		if outcome["level"] != "INFO" || outcome["link"] != "link."+testHash || outcome["episode"] != "4868" || outcome["ticket"] != "OPS-12" || outcome["created"] != false || outcome["reused"] != true {
 			t.Fatalf("reused creation outcome lacks its required fields: %+v", outcome)
 		}
 	})
@@ -801,7 +801,7 @@ func TestTKM_14_NoSecretsOrBodiesInRecords(t *testing.T) {
 		r := newTicketRig(t)
 		cmd := startTicket(t, r)
 		r.result(cmd, "ok", map[string]any{
-			"issue": "SRE-12", "reused": false, "token": "test-only-secret",
+			"issue": "OPS-12", "reused": false, "token": "test-only-secret",
 			"body": "YouTrack response body with test-only-secret",
 		}, nil)
 		data := string(mustJSON(t, r.record(ticketRecordKey).Data))
@@ -840,7 +840,7 @@ func TestTKM_14_NoSecretsOrBodiesInRecords(t *testing.T) {
 	t.Run("Snapshot labels are elided in descending key order until it fits", func(t *testing.T) {
 		r := newTicketRig(t)
 		event := linkEvent(testHash)
-		labels := map[string]any{"alertname": "CbRtOrderExecLatency", "team": "cbridge", "big": strings.Repeat("b", 1025)}
+		labels := map[string]any{"alertname": "CbRtOrderExecLatency", "team": "example", "big": strings.Repeat("b", 1025)}
 		for i := 0; i < 20; i++ {
 			labels[fmt.Sprintf("l%02d", i)] = strings.Repeat("v", 1000)
 		}
@@ -996,9 +996,9 @@ func TestTKM_16_StartByAnyLink(t *testing.T) {
 	})
 	t.Run("Link ticketed before cutover", func(t *testing.T) {
 		r := newTicketRig(t)
-		openExisting(t, r, "SRE-12")
+		openExisting(t, r, "OPS-12")
 		record := r.requireRunning(ticketRecordKey)
-		if record.State != "open" || record.Data["ticket"] != "SRE-12" || len(r.commands("youtrack", "get_issue")) != 1 {
+		if record.State != "open" || record.Data["ticket"] != "OPS-12" || len(r.commands("youtrack", "get_issue")) != 1 {
 			t.Fatalf("v1-ticketed start = %+v", record)
 		}
 	})
@@ -1007,33 +1007,33 @@ func TestTKM_16_StartByAnyLink(t *testing.T) {
 func TestTKM_18_RelinkedTicket(t *testing.T) {
 	t.Run("Repeat after relink", func(t *testing.T) {
 		r := newTicketRig(t)
-		openExisting(t, r, "SRE-12")
+		openExisting(t, r, "OPS-12")
 		r.clearPublications()
 		event := linkEvent(testHash)
-		event["ticket"] = "SRE-40"
+		event["ticket"] = "OPS-40"
 		r.mustDeliver("aegis.link", event, "linking:813")
 		record := r.requireRunning(ticketRecordKey)
-		if record.Data["ticket"] != "SRE-40" || record.Data["relinked_from"] != "SRE-12" || !r.outcome("ticket relinked") {
+		if record.Data["ticket"] != "OPS-40" || record.Data["relinked_from"] != "OPS-12" || !r.outcome("ticket relinked") {
 			t.Fatalf("relink state = %+v", record.Data)
 		}
-		if got := r.command("youtrack", "get_issue").Args["issue"]; got != "SRE-40" {
+		if got := r.command("youtrack", "get_issue").Args["issue"]; got != "OPS-40" {
 			t.Fatalf("relink polled %v", got)
 		}
 	})
 	t.Run("Relink leaves an old comment item unchanged", func(t *testing.T) {
 		r := newTicketRig(t)
-		poll := openExisting(t, r, "SRE-12")
+		poll := openExisting(t, r, "OPS-12")
 		unresolved(r, poll)
 		oldItem := r.command("proc", "aggregate")
 		event := linkEvent(testHash)
-		event["ticket"] = "SRE-40"
+		event["ticket"] = "OPS-40"
 		r.mustDeliver("aegis.link", event, "linking:relink-old-comment")
 		if got := r.record(ticketRecordKey).Slots["comment.0"].Status; got != "armed" {
 			t.Fatalf("relink changed the old comment item to %s", got)
 		}
 		r.result(oldItem, "ok", map[string]any{"outcome": "delivered"}, nil)
 		pubs := r.publications("aegis.ticket.repeat")
-		if len(pubs) != 1 || pubs[0].MsgID != "ticket-repeat:SRE-12:812" {
+		if len(pubs) != 1 || pubs[0].MsgID != "ticket-repeat:OPS-12:812" {
 			t.Fatalf("old comment item did not complete with its original identity: %+v", pubs)
 		}
 	})
@@ -1045,11 +1045,11 @@ func TestTKM_1_TicketProcessType(t *testing.T) {
 	})
 	t.Run("Quiet open ticket", func(t *testing.T) {
 		r := newTicketRig(t)
-		openExisting(t, r, "SRE-12")
+		openExisting(t, r, "OPS-12")
 		r.result(r.command("youtrack", "get_issue"), "failed", nil, &effectrt.Error{Class: "transient", Code: "exhausted"})
 		r.now = r.now.Add(30 * 24 * time.Hour)
 		event := linkEvent(testHash)
-		event["ticket"] = "SRE-12"
+		event["ticket"] = "OPS-12"
 		r.mustDeliver("aegis.link", event, "linking:813")
 		if _, err := r.data.Get(context.Background(), ticketRecordKey); err != nil {
 			t.Fatalf("quiet record expired: %v", err)

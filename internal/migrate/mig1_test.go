@@ -16,7 +16,7 @@ func TestMIG1_DataStaysInPlace(t *testing.T) {
 	t.Run("link_unchanged_by_migration", func(t *testing.T) {
 		ctx := context.Background()
 		raw := newTestStore()
-		original := []byte(`{"state":"open","ticket":"CBR-12","episode":"4711"}`)
+		original := []byte(`{"state":"open","ticket":"DEMO-12","episode":"4711"}`)
 		revision := raw.seed("link."+testHash("h"), string(original))
 		engine, _ := testLinkEngine(t, newTestStore(), raw)
 
@@ -46,7 +46,7 @@ func TestMIG1_DataStaysInPlace(t *testing.T) {
 		proc := newTestStore()
 		alertname := "h"
 		key := "link." + testHash(alertname)
-		revision := raw.seed(key, `{"state":"open","ticket":"CBR-12","episode":"4711"}`)
+		revision := raw.seed(key, `{"state":"open","ticket":"DEMO-12","episode":"4711"}`)
 		data := raw
 		engine, _ := testLinkEngine(t, proc, data)
 
@@ -64,7 +64,7 @@ func TestMIG1_DataStaysInPlace(t *testing.T) {
 		if err := json.Unmarshal(updated.Value, &value); err != nil {
 			t.Fatal(err)
 		}
-		if value["state"] != "open" || value["ticket"] != "CBR-12" || value["episode"] != "4711" {
+		if value["state"] != "open" || value["ticket"] != "DEMO-12" || value["episode"] != "4711" {
 			t.Fatalf("v1 fields were not preserved: %+v", value)
 		}
 		if len(raw.updateRevisions) == 0 || raw.updateRevisions[0] != revision {
@@ -95,7 +95,7 @@ func TestMIG1_DataStaysInPlace(t *testing.T) {
 	t.Run("legacy_first_read_cas_conflict_does_not_replace_newer_value", func(t *testing.T) {
 		ctx := context.Background()
 		raw := newTestStore()
-		raw.seed("link."+testHash("race"), `{"state":"open","ticket":"CBR-12","episode":"4711"}`)
+		raw.seed("link."+testHash("race"), `{"state":"open","ticket":"DEMO-12","episode":"4711"}`)
 		data := raw
 		engine, _ := testLinkEngine(t, newTestStore(), data)
 		raw.beforeUpdate = func(_ string, _ uint64) {
@@ -103,7 +103,7 @@ func TestMIG1_DataStaysInPlace(t *testing.T) {
 			raw.rev++
 			entry := raw.entries["link."+testHash("race")]
 			entry.rev = raw.rev
-			entry.value = []byte(`{"state":"open","ticket":"CBR-99","episode":"4711","winner":true}`)
+			entry.value = []byte(`{"state":"open","ticket":"DEMO-99","episode":"4711","winner":true}`)
 			raw.entries["link."+testHash("race")] = entry
 		}
 		err := engine.Handle(ctx, effectrt.Delivery{Type: "link", Subject: "aegis.alert", Data: testAlert("race", 0), MsgID: "alert-9", Seq: 9})
@@ -118,7 +118,7 @@ func TestMIG1_DataStaysInPlace(t *testing.T) {
 		if err := json.Unmarshal(raw.raw(t, "link."+testHash("race")).Value, &current); err != nil {
 			t.Fatal(err)
 		}
-		if current["ticket"] != "CBR-99" || current["winner"] != true {
+		if current["ticket"] != "DEMO-99" || current["winner"] != true {
 			t.Fatalf("stale legacy transition replaced the CAS winner: %+v", current)
 		}
 	})
@@ -137,7 +137,7 @@ func TestMIG1_DataStaysInPlace(t *testing.T) {
 			t.Fatal(err)
 		}
 		attach, err := json.Marshal(map[string]any{
-			"signal": "attach", "from": "ticket", "ticket": "CBR-13", "episode": "4711", "key": hash, "alert": alert,
+			"signal": "attach", "from": "ticket", "ticket": "DEMO-13", "episode": "4711", "key": hash, "alert": alert,
 		})
 		if err != nil {
 			t.Fatal(err)
@@ -153,13 +153,13 @@ func TestMIG1_DataStaysInPlace(t *testing.T) {
 		if err := json.Unmarshal(updated.Value, &value); err != nil {
 			t.Fatal(err)
 		}
-		if value["state"] != "open" || value["ticket"] != "CBR-13" || value["episode"] != "4711" || value["legacy_note"] != "preserve" {
+		if value["state"] != "open" || value["ticket"] != "DEMO-13" || value["episode"] != "4711" || value["legacy_note"] != "preserve" {
 			t.Fatalf("attach did not preserve the v1 superset: %+v", value)
 		}
 		if len(raw.updateRevisions) == 0 || raw.updateRevisions[0] != revision {
 			t.Fatalf("attach update revisions = %v, want legacy revision %d", raw.updateRevisions, revision)
 		}
-		index, err := raw.Get(ctx, "ticket.CBR-13")
+		index, err := raw.Get(ctx, "ticket.DEMO-13")
 		if err != nil {
 			t.Fatal(err)
 		}

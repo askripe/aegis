@@ -55,9 +55,9 @@ listen: {subject: aegis.link}
 steps:
   - do: emit
     name: emitted
-    key: '"ticket_created.SRE-12"'
+    key: '"ticket_created.OPS-12"'
     subject: aegis.ticket
-    msg_id: '"ticket-created:SRE-12"'
+    msg_id: '"ticket-created:OPS-12"'
     data: '{"link":"link.H"}'
 `
 	set := loadFiles(t, map[string]string{"ticket.yaml": procedureText})
@@ -68,7 +68,7 @@ steps:
 	if err := e.rn.RunBus(context.Background(), e.proc("ticket"), hooked); err != nil {
 		t.Fatal(err)
 	}
-	entry := outbox.entries["ticket_created.SRE-12"]
+	entry := outbox.entries["ticket_created.OPS-12"]
 	if entry.Headers[natsx.HookAtHeader] != "1764835200123" || entry.Headers[natsx.HookSourceHeader] != "alertmanager" {
 		t.Fatalf("staged entry headers = %v, want the hook-age headers", entry.Headers)
 	}
@@ -83,20 +83,20 @@ steps:
 	// The emit run already marked its entry ready through the fake outbox; the
 	// relay under test stages its own copy from the staged state.
 	entry.State = OutboxStaged
-	if err := publisher.Stage(context.Background(), "ticket_created.SRE-12", entry); err != nil {
+	if err := publisher.Stage(context.Background(), "ticket_created.OPS-12", entry); err != nil {
 		t.Fatal(err)
 	}
-	if err := publisher.MarkReady(context.Background(), "ticket_created.SRE-12"); err != nil {
+	if err := publisher.MarkReady(context.Background(), "ticket_created.OPS-12"); err != nil {
 		t.Fatal(err)
 	}
-	if err := publisher.Flush(context.Background(), "ticket_created.SRE-12"); err != nil {
+	if err := publisher.Flush(context.Background(), "ticket_created.OPS-12"); err != nil {
 		t.Fatal(err)
 	}
 	if len(bus.publications) != 1 {
 		t.Fatalf("outbox publications = %d, want one", len(bus.publications))
 	}
 	published := bus.publications[0]
-	if published.Subject != "aegis.ticket" || published.MsgID != "ticket-created:SRE-12" {
+	if published.Subject != "aegis.ticket" || published.MsgID != "ticket-created:OPS-12" {
 		t.Fatalf("publication = %+v", published)
 	}
 	if published.Headers[natsx.HookAtHeader] != "1764835200123" || published.Headers[natsx.HookSourceHeader] != "alertmanager" {
@@ -108,7 +108,7 @@ steps:
 	if _, err := e2.run("ticket", `{}`, 10); err != nil {
 		t.Fatal(err)
 	}
-	if headers := outbox2.entries["ticket_created.SRE-12"].Headers; len(headers) != 0 {
+	if headers := outbox2.entries["ticket_created.OPS-12"].Headers; len(headers) != 0 {
 		t.Fatalf("non-hook entry staged headers %v, want none", headers)
 	}
 }

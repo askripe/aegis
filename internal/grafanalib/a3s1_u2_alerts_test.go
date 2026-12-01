@@ -36,11 +36,11 @@ func a3u2SnapshotMatcherRules(t *testing.T) {
 		name     string
 		matchers map[string]any
 	}{
-		{"filter without team", map[string]any{"kubernetes_cluster_name": "gk8seu52", "category": "router"}},
-		{"filter without cluster", map[string]any{"team": "cbridge", "category": "router"}},
-		{"empty team value", map[string]any{"team": "", "kubernetes_cluster_name": "gk8seu52"}},
-		{"empty cluster value", map[string]any{"team": "cbridge", "kubernetes_cluster_name": ""}},
-		{"non-string custom matcher", map[string]any{"team": "cbridge", "kubernetes_cluster_name": "gk8seu52", "client_id": int64(7)}},
+		{"filter without team", map[string]any{"kubernetes_cluster_name": "example-primary", "category": "router"}},
+		{"filter without cluster", map[string]any{"team": "example", "category": "router"}},
+		{"empty team value", map[string]any{"team": "", "kubernetes_cluster_name": "example-primary"}},
+		{"empty cluster value", map[string]any{"team": "example", "kubernetes_cluster_name": ""}},
+		{"non-string custom matcher", map[string]any{"team": "example", "kubernetes_cluster_name": "example-primary", "client_id": int64(7)}},
 	} {
 		t.Run(tc.name+" is invalid args with no call", func(t *testing.T) {
 			r := newModuleRig(t, "alerts_query")
@@ -52,7 +52,7 @@ func a3u2SnapshotMatcherRules(t *testing.T) {
 		})
 	}
 	t.Run("missing datasource is invalid args", func(t *testing.T) {
-		args := a3u2SnapshotArgs(map[string]any{"team": "cbridge", "kubernetes_cluster_name": "gk8seu52"}, nil)
+		args := a3u2SnapshotArgs(map[string]any{"team": "example", "kubernetes_cluster_name": "example-primary"}, nil)
 		delete(args["params"].(map[string]any), "datasource")
 		r := newModuleRig(t, "alerts_query")
 		r.start(t, args)
@@ -63,24 +63,24 @@ func a3u2SnapshotMatcherRules(t *testing.T) {
 	})
 	t.Run("default filter set reaches the primitive exactly", func(t *testing.T) {
 		r := newModuleRig(t, "alerts_query")
-		r.start(t, a3u2SnapshotArgs(map[string]any{"kubernetes_cluster_name": "gk8seu52", "team": "cbridge", "category": "router"}, nil))
+		r.start(t, a3u2SnapshotArgs(map[string]any{"kubernetes_cluster_name": "example-primary", "team": "example", "category": "router"}, nil))
 		call := requireOneCommand(t, r, "alerts.snapshot", "snapshot")
-		want := `{"datasource":"vm","matchers":{"category":"router","kubernetes_cluster_name":"gk8seu52","team":"cbridge"},"window":{"time_ms":1700000060000}}`
+		want := `{"datasource":"vm","matchers":{"category":"router","kubernetes_cluster_name":"example-primary","team":"example"},"window":{"time_ms":1700000060000}}`
 		if got := a3u2JSON(t, call.Command.Args); got != want {
 			t.Fatalf("snapshot args:\n got %s\nwant %s", got, want)
 		}
 	})
 	t.Run("custom filter label reaches the primitive raw", func(t *testing.T) {
 		r := newModuleRig(t, "alerts_query")
-		r.start(t, a3u2SnapshotArgs(map[string]any{"team": "cbridge", "kubernetes_cluster_name": "gk8seu52", "client_id": `a"b`}, map[string]any{"max_alerts": int64(5)}))
+		r.start(t, a3u2SnapshotArgs(map[string]any{"team": "example", "kubernetes_cluster_name": "example-primary", "client_id": `a"b`}, map[string]any{"max_alerts": int64(5)}))
 		call := requireOneCommand(t, r, "alerts.snapshot", "snapshot")
-		want := `{"datasource":"vm","matchers":{"client_id":"a\"b","kubernetes_cluster_name":"gk8seu52","team":"cbridge"},"window":{"time_ms":1700000060000}}`
+		want := `{"datasource":"vm","matchers":{"client_id":"a\"b","kubernetes_cluster_name":"example-primary","team":"example"},"window":{"time_ms":1700000060000}}`
 		if got := a3u2JSON(t, call.Command.Args); got != want {
 			t.Fatalf("snapshot args:\n got %s\nwant %s", got, want)
 		}
 	})
 	t.Run("snapshot_active_alerts passes params to alerts_query verbatim", func(t *testing.T) {
-		args := a3u2SnapshotArgs(map[string]any{"team": "cbridge", "kubernetes_cluster_name": "gk8seu52", "client_id": "c1"}, map[string]any{"max_alerts": int64(5)})
+		args := a3u2SnapshotArgs(map[string]any{"team": "example", "kubernetes_cluster_name": "example-primary", "client_id": "c1"}, map[string]any{"max_alerts": int64(5)})
 		r := newModuleRig(t, "snapshot_active_alerts")
 		r.start(t, args)
 		call := requireOneCommand(t, r, "alerts_query", "snapshot")
@@ -95,7 +95,7 @@ func a3u2SnapshotMatcherRules(t *testing.T) {
 // applied after grouping, and severity compared case-insensitively.
 func a3u2SnapshotCapKeepsGroupOrder(t *testing.T) {
 	alert := func(name, severity string) map[string]any {
-		labels := map[string]any{"team": "cbridge"}
+		labels := map[string]any{"team": "example"}
 		if severity != "" {
 			labels["severity"] = severity
 		}
@@ -108,14 +108,14 @@ func a3u2SnapshotCapKeepsGroupOrder(t *testing.T) {
 		text      string
 		note      string
 	}{
-		{"cap three", 3, "c1 [critical] team=cbridge\nc2 [critical] team=cbridge\nw1 [warning] team=cbridge", "truncated"},
-		{"cap one", 1, "c1 [critical] team=cbridge", "truncated"},
-		{"cap five", 5, "c1 [critical] team=cbridge\nc2 [critical] team=cbridge\nw1 [warning] team=cbridge\nw2 [warning] team=cbridge\no1 [other] team=cbridge", "truncated"},
-		{"cap equal to the alert count", 6, "c1 [critical] team=cbridge\nc2 [critical] team=cbridge\nw1 [warning] team=cbridge\nw2 [warning] team=cbridge\no1 [other] team=cbridge\no2 [other] team=cbridge", ""},
+		{"cap three", 3, "c1 [critical] team=example\nc2 [critical] team=example\nw1 [warning] team=example", "truncated"},
+		{"cap one", 1, "c1 [critical] team=example", "truncated"},
+		{"cap five", 5, "c1 [critical] team=example\nc2 [critical] team=example\nw1 [warning] team=example\nw2 [warning] team=example\no1 [other] team=example", "truncated"},
+		{"cap equal to the alert count", 6, "c1 [critical] team=example\nc2 [critical] team=example\nw1 [warning] team=example\nw2 [warning] team=example\no1 [other] team=example\no2 [other] team=example", ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			r := newModuleRig(t, "alerts_query")
-			r.start(t, a3u2SnapshotArgs(map[string]any{"team": "cbridge", "kubernetes_cluster_name": "gk8seu52"}, map[string]any{"max_alerts": tc.maxAlerts}))
+			r.start(t, a3u2SnapshotArgs(map[string]any{"team": "example", "kubernetes_cluster_name": "example-primary"}, map[string]any{"max_alerts": tc.maxAlerts}))
 			call := requireOneCommand(t, r, "alerts.snapshot", "snapshot")
 			r.reply(t, call, "ok", map[string]any{"outcome": "ok", "alerts": alerts}, nil)
 			item := terminalItem(t, r, 0)
@@ -139,7 +139,7 @@ func a3u2SnapshotLineFormat(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			r := newModuleRig(t, "alerts_query")
-			r.start(t, a3u2SnapshotArgs(map[string]any{"team": "cbridge", "kubernetes_cluster_name": "gk8seu52"}, nil))
+			r.start(t, a3u2SnapshotArgs(map[string]any{"team": "example", "kubernetes_cluster_name": "example-primary"}, nil))
 			r.reply(t, requireOneCommand(t, r, "alerts.snapshot", "snapshot"), "ok", tc.output, nil)
 			want := `{"cost":{"calls":1,"renders":0},"items":[{"key":"alerts","kind":"active_alerts","note":"no data","outcome":"complete","text":"no data"}],"outcome":"complete"}`
 			if got := a3u2JSON(t, r.terminalResult(t).Output); got != want {
@@ -149,19 +149,19 @@ func a3u2SnapshotLineFormat(t *testing.T) {
 	}
 	t.Run("exact line", func(t *testing.T) {
 		r := newModuleRig(t, "alerts_query")
-		r.start(t, a3u2SnapshotArgs(map[string]any{"team": "cbridge", "kubernetes_cluster_name": "gk8seu52"}, nil))
-		labels := map[string]any{"severity": "CRITICAL", "alertstate": "firing", "zzz": "x", "pod": "p-1", "team": "cbridge",
+		r.start(t, a3u2SnapshotArgs(map[string]any{"team": "example", "kubernetes_cluster_name": "example-primary"}, nil))
+		labels := map[string]any{"severity": "CRITICAL", "alertstate": "firing", "zzz": "x", "pod": "p-1", "team": "example",
 			"kubernetes_cluster_name": "gk", "category": "router", "client_id": "c1"}
 		r.reply(t, requireOneCommand(t, r, "alerts.snapshot", "snapshot"), "ok", map[string]any{"outcome": "ok", "alerts": []any{map[string]any{"alertname": "*Crit*", "labels": labels}}}, nil)
 		item := terminalItem(t, r, 0)
-		want := `\*Crit\* [critical] kubernetes\_cluster\_name=gk team=cbridge category=router pod=p-1 client\_id=c1`
+		want := `\*Crit\* [critical] kubernetes\_cluster\_name=gk team=example category=router pod=p-1 client\_id=c1`
 		if item["text"] != want || item["note"] != "" {
 			t.Fatalf("alert line:\n got %q\nwant %q (note %#v)", item["text"], want, item["note"])
 		}
 	})
 	t.Run("severity without key labels has no trailing space", func(t *testing.T) {
 		r := newModuleRig(t, "alerts_query")
-		r.start(t, a3u2SnapshotArgs(map[string]any{"team": "cbridge", "kubernetes_cluster_name": "gk8seu52"}, nil))
+		r.start(t, a3u2SnapshotArgs(map[string]any{"team": "example", "kubernetes_cluster_name": "example-primary"}, nil))
 		labels := map[string]any{"severity": "critical", "alertstate": "firing", "zzz": "excluded"}
 		r.reply(t, requireOneCommand(t, r, "alerts.snapshot", "snapshot"), "ok", map[string]any{"outcome": "ok", "alerts": []any{map[string]any{"alertname": "C1", "labels": labels}}}, nil)
 		item := terminalItem(t, r, 0)

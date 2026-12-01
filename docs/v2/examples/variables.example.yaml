@@ -1,10 +1,10 @@
 # Example variables module for imported Grafana values. Query templates use PRIM-24. Shipped
 # modules are under procedures/variables and installation values are placeholders here.
 kind: variables
-name: cbridge_prod
+name: example_prod
 values:
   scope:
-    kubernetes_cluster_name: gk8seu52
+    kubernetes_cluster_name: example-primary
     namespace: prod
   datasources:
     vm: {type: prometheus}
@@ -21,7 +21,7 @@ values:
       title: Gateway mean Redis saving latency per client, data type and pod, last 1 h
       datasource: vm
       window: last_1h
-      template: 'cbridge:gw_redis_saving_duration_ms:mean5m{ {{selector}} }'
+      template: 'example:gw_redis_saving_duration_ms:mean5m{ {{selector}} }'
       matchers: [kubernetes_cluster_name, namespace, pod]    
     container_memory_of_limit:
       title: Container memory usage of limit by container, last 1 h

@@ -50,7 +50,7 @@ states:
   done:
     terminal: true
 transitions:
-  start: '{"state":"waiting","data":{"summary":event.data.summary},"calls":[{"slot":"create","target":"youtrack.create_issue","args":{"project":"SRE","summary":event.data.summary},"opts":event.data.opts,"timeout":duration("1m")}]}'
+  start: '{"state":"waiting","data":{"summary":event.data.summary},"calls":[{"slot":"create","target":"youtrack.create_issue","args":{"project":"OPS","summary":event.data.summary},"opts":event.data.opts,"timeout":duration("1m")}]}'
   result: '{"state":"done","data":{},"result":{"outcome": result.status == "ok" ? "accepted" : "failed"}}'
 `
 

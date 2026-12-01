@@ -380,7 +380,7 @@ func newEnv(t *testing.T, set *procedure.Set) *env {
 	t.Helper()
 	r := &recorder{}
 	e := &env{t: t, set: set, r: r, records: newFakeStore("records", r), data: newFakeStore("data", r),
-		bus: &fakeBus{r: r}, yt: &fakeYT{r: r, id: "SRE-1", err: map[string]error{}}, logs: &logBuf{}, outbox: newFakeOutbox()}
+		bus: &fakeBus{r: r}, yt: &fakeYT{r: r, id: "OPS-1", err: map[string]error{}}, logs: &logBuf{}, outbox: newFakeOutbox()}
 	e.outbox.r = r
 	e.rn = New(set, Deps{Records: e.records, Data: e.data, Bus: e.bus, YouTrack: e.yt, Logger: newLogger(e.logs), Outbox: e.outbox,
 		Now: func() time.Time { return time.Date(2026, 11, 22, 10, 0, 0, 0, time.UTC) }})

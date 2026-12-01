@@ -11,7 +11,7 @@ import (
 
 func replyRun() map[string]any {
 	run := testRun("report")
-	run["reply_to"] = map[string]any{"source": "youtrack", "issue": "SRE-1", "comment_id": "8-9"}
+	run["reply_to"] = map[string]any{"source": "youtrack", "issue": "OPS-1", "comment_id": "8-9"}
 	return run
 }
 
@@ -110,7 +110,7 @@ func TestF818ConfiguredSummarySinkDefiniteFailure(t *testing.T) {
 	fixtures := newTestFixtures()
 	fixtures.results["youtrack.comment"] = []testEffectResult{{status: "failed", err: &effectrt.Error{Class: "precondition", Code: "issue_not_found"}}}
 	rig := newTestRig(t, "reconcile", fixtures, func(settings map[string]any) {
-		settings["report"] = map[string]any{"issue": "SRE-9"}
+		settings["report"] = map[string]any{"issue": "OPS-9"}
 		settings["report_empty"] = true
 	})
 	startTestRun(t, rig, "report")
@@ -196,10 +196,10 @@ func TestF819InitialReportFailuresAreBounded(t *testing.T) {
 			return testEffectResult{status: "expired", hold: true, err: &effectrt.Error{Class: "expired", Code: "lost_answer"}}, true
 		}
 		rig := newTestRig(t, "reconcile", fixtures, func(settings map[string]any) {
-			settings["report"] = map[string]any{"issue": "SRE-9"}
+			settings["report"] = map[string]any{"issue": "OPS-9"}
 		})
 		run := testRun("force")
-		run["reply_to"] = map[string]any{"source": "youtrack", "issue": "SRE-1", "comment_id": "8-9"}
+		run["reply_to"] = map[string]any{"source": "youtrack", "issue": "OPS-1", "comment_id": "8-9"}
 		if err := rig.start("aegis.reconcile.run", "rcn-run:all:req-1", run); err != nil {
 			t.Fatal(err)
 		}
@@ -252,7 +252,7 @@ func TestF820RepairsReportFailuresAreBounded(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			fixtures := newTestFixtures()
-			fixtures.put("effects", "sent.c7", map[string]any{"target": "youtrack", "op": "comment", "issue": "SRE-1", "sent_at": testBaseTime.Add(-2 * time.Hour).UnixMilli()})
+			fixtures.put("effects", "sent.c7", map[string]any{"target": "youtrack", "op": "comment", "issue": "OPS-1", "sent_at": testBaseTime.Add(-2 * time.Hour).UnixMilli()})
 			hold := test.name == "deadline"
 			fixtures.objectPutHook = func(command effectrt.Command, rig *testRig) (testEffectResult, bool) {
 				if command.Args["name"] != testRepairsReportName {
@@ -290,7 +290,7 @@ func TestF820RepairsReportFailuresAreBounded(t *testing.T) {
 
 	t.Run("transient repairs store failure retries identical content", func(t *testing.T) {
 		fixtures := newTestFixtures()
-		fixtures.put("effects", "sent.c7", map[string]any{"target": "youtrack", "op": "comment", "issue": "SRE-1", "sent_at": testBaseTime.Add(-2 * time.Hour).UnixMilli()})
+		fixtures.put("effects", "sent.c7", map[string]any{"target": "youtrack", "op": "comment", "issue": "OPS-1", "sent_at": testBaseTime.Add(-2 * time.Hour).UnixMilli()})
 		first := true
 		fixtures.objectPutHook = func(command effectrt.Command, rig *testRig) (testEffectResult, bool) {
 			if command.Args["name"] == testRepairsReportName && first {

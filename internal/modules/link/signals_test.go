@@ -42,20 +42,20 @@ func TestLNM7_AttachSignal(t *testing.T) {
 	t.Run("duplicate attach", func(t *testing.T) {
 		rig := newLinkRig(t)
 		hash := aegisRouteHash
-		rig.seedLink(t, hash, "open", "42", "SRE-12", 42, 1)
-		if err := rig.attach(t, rig.engine(t), hash, "SRE-13", "42", alertEvent("AegisRoute", "firing", 0)); err != nil {
+		rig.seedLink(t, hash, "open", "42", "OPS-12", 42, 1)
+		if err := rig.attach(t, rig.engine(t), hash, "OPS-13", "42", alertEvent("AegisRoute", "firing", 0)); err != nil {
 			t.Fatal(err)
 		}
 		record := requireRecordState(t, rig.data, "link."+hash, "open", "42")
-		if record["ticket"] != "SRE-12" {
+		if record["ticket"] != "OPS-12" {
 			t.Fatalf("other ticket replaced the attachment: %+v", record)
 		}
 		answers := requireSubjects(t, rig.publisher, "aegis.sig.ticket", 1)
-		if answers[0].data["signal"] != "rejected" || answers[0].data["reason"] != "other_ticket" || answers[0].data["ticket"] != "SRE-12" {
+		if answers[0].data["signal"] != "rejected" || answers[0].data["reason"] != "other_ticket" || answers[0].data["ticket"] != "OPS-12" {
 			t.Fatalf("wrong duplicate answer: %+v", answers[0])
 		}
 		requireSubjects(t, rig.publisher, "aegis.ticket", 0)
-		requireNoKey(t, rig.data, "ticket.SRE-13")
+		requireNoKey(t, rig.data, "ticket.OPS-13")
 	})
 
 	t.Run("successful attach emits created event and index", func(t *testing.T) {
@@ -63,19 +63,19 @@ func TestLNM7_AttachSignal(t *testing.T) {
 		engine := rig.engine(t)
 		hash := aegisRouteHash
 		rig.open(t, engine, "AegisRoute", 42)
-		if err := rig.attach(t, engine, hash, "SRE-12", "42", alertEvent("AegisRoute", "firing", 0)); err != nil {
+		if err := rig.attach(t, engine, hash, "OPS-12", "42", alertEvent("AegisRoute", "firing", 0)); err != nil {
 			t.Fatal(err)
 		}
 		record := requireRecordState(t, rig.data, "link."+hash, "open", "42")
-		if record["ticket"] != "SRE-12" {
+		if record["ticket"] != "OPS-12" {
 			t.Fatalf("attach did not mirror ticket: %+v", record)
 		}
-		index := rig.data.getJSON(t, "ticket.SRE-12")
+		index := rig.data.getJSON(t, "ticket.OPS-12")
 		if index["link"] != "link."+hash || len(index["links"].([]any)) != 1 || index["links"].([]any)[0] != "link."+hash {
 			t.Fatalf("wrong ticket index: %+v", index)
 		}
 		created := requireSubjects(t, rig.publisher, "aegis.ticket", 1)
-		if created[0].msgID != "ticket-created:SRE-12" {
+		if created[0].msgID != "ticket-created:OPS-12" {
 			t.Fatalf("created id = %q", created[0].msgID)
 		}
 		for _, field := range []string{"schema_version", "ticket", "link", "episode", "record", "alert", "alertname", "labels", "labels_truncated", "starts_at", "runbook_url", "created_at"} {
@@ -99,7 +99,7 @@ func TestLNM7_AttachSignal(t *testing.T) {
 		rig.open(t, engine, "AegisRoute", 42)
 		snapshot := alertEvent("AegisRoute", "firing", 0)
 		snapshot["labels_truncated"] = true
-		if err := rig.attach(t, engine, hash, "SRE-12", "42", snapshot); err != nil {
+		if err := rig.attach(t, engine, hash, "OPS-12", "42", snapshot); err != nil {
 			t.Fatal(err)
 		}
 		created := requireSubjects(t, rig.publisher, "aegis.ticket", 1)
@@ -114,15 +114,15 @@ func TestLNM7_AttachSignal(t *testing.T) {
 	t.Run("same ticket attach is idempotent", func(t *testing.T) {
 		rig := newLinkRig(t)
 		hash := aegisRouteHash
-		rig.seedLink(t, hash, "open", "42", "SRE-12", 42, 1)
+		rig.seedLink(t, hash, "open", "42", "OPS-12", 42, 1)
 		if err := rig.signal(t, rig.engine(t), "same-attach", hash, map[string]any{
-			"signal": "attach", "from": "ticket", "ticket": "SRE-12", "episode": "42", "alert": alertEvent("AegisRoute", "firing", 0),
+			"signal": "attach", "from": "ticket", "ticket": "OPS-12", "episode": "42", "alert": alertEvent("AegisRoute", "firing", 0),
 		}); err != nil {
 			t.Fatal(err)
 		}
 		requireSubjects(t, rig.publisher, "aegis.sig.ticket", 1)
 		requireSubjects(t, rig.publisher, "aegis.ticket", 0)
-		requireNoKey(t, rig.data, "ticket.SRE-12")
+		requireNoKey(t, rig.data, "ticket.OPS-12")
 	})
 
 	t.Run("other episode and closed are stale", func(t *testing.T) {
@@ -130,12 +130,12 @@ func TestLNM7_AttachSignal(t *testing.T) {
 			t.Run(state, func(t *testing.T) {
 				rig := newLinkRig(t)
 				hash := aegisRouteHash
-				rig.seedLink(t, hash, state, "42", "SRE-12", 42, 1)
+				rig.seedLink(t, hash, state, "42", "OPS-12", 42, 1)
 				episode := "42"
 				if state == "open" {
 					episode = "41"
 				}
-				if err := rig.attach(t, rig.engine(t), hash, "SRE-12", episode, alertEvent("AegisRoute", "firing", 0)); err != nil {
+				if err := rig.attach(t, rig.engine(t), hash, "OPS-12", episode, alertEvent("AegisRoute", "firing", 0)); err != nil {
 					t.Fatal(err)
 				}
 				answers := requireSubjects(t, rig.publisher, "aegis.sig.ticket", 1)
@@ -157,7 +157,7 @@ func TestLNM7_AttachSignal(t *testing.T) {
 		}
 		labels["zz_oversized"] = strings.Repeat("x", 3072)
 		snapshot["labels"] = labels
-		if err := rig.attach(t, rig.engine(t), hash, "SRE-12", "42", snapshot); err != nil {
+		if err := rig.attach(t, rig.engine(t), hash, "OPS-12", "42", snapshot); err != nil {
 			t.Fatal(err)
 		}
 		created := requireSubjects(t, rig.publisher, "aegis.ticket", 1)
@@ -187,12 +187,12 @@ func TestLNM8_CloseSignal(t *testing.T) {
 	t.Run("stale close", func(t *testing.T) {
 		rig := newLinkRig(t)
 		hash := aegisRouteHash
-		rig.seedLink(t, hash, "open", "900", "SRE-40", 900, 1)
-		if err := closeLink(t, rig, rig.engine(t), "stale-close", hash, "closure", "SRE-12", "42", "", ""); err != nil {
+		rig.seedLink(t, hash, "open", "900", "OPS-40", 900, 1)
+		if err := closeLink(t, rig, rig.engine(t), "stale-close", hash, "closure", "OPS-12", "42", "", ""); err != nil {
 			t.Fatal(err)
 		}
 		record := requireRecordState(t, rig.data, "link."+hash, "open", "900")
-		if record["ticket"] != "SRE-40" {
+		if record["ticket"] != "OPS-40" {
 			t.Fatalf("stale close mutated link: %+v", record)
 		}
 		answers := requireSubjects(t, rig.publisher, "aegis.sig.closure", 1)
@@ -205,20 +205,20 @@ func TestLNM8_CloseSignal(t *testing.T) {
 	t.Run("close keeps ticket and episode", func(t *testing.T) {
 		rig := newLinkRig(t)
 		hash := aegisRouteHash
-		rig.seedLink(t, hash, "open", "900", "SRE-40", 900, 1)
-		if err := closeLink(t, rig, rig.engine(t), "close-900", hash, "closure", "SRE-40", "900", "", ""); err != nil {
+		rig.seedLink(t, hash, "open", "900", "OPS-40", 900, 1)
+		if err := closeLink(t, rig, rig.engine(t), "close-900", hash, "closure", "OPS-40", "900", "", ""); err != nil {
 			t.Fatal(err)
 		}
 		record := requireRecordState(t, rig.data, "link."+hash, "closed", "900")
-		if record["ticket"] != "SRE-40" || record["status"] != "running" {
+		if record["ticket"] != "OPS-40" || record["status"] != "running" {
 			t.Fatalf("closed became terminal or lost ticket: %+v", record)
 		}
 		closed := requireSubjects(t, rig.publisher, "aegis.ticket.closed", 1)
-		if closed[0].msgID != "ticket-closed:SRE-40:900" || len(closed[0].data) != 5 {
+		if closed[0].msgID != "ticket-closed:OPS-40:900" || len(closed[0].data) != 5 {
 			t.Fatalf("closed event = %+v", closed[0])
 		}
 		answers := requireSubjects(t, rig.publisher, "aegis.sig.closure", 1)
-		if answers[0].data["outcome"] != "closed" || answers[0].data["key"] != "SRE-40" {
+		if answers[0].data["outcome"] != "closed" || answers[0].data["key"] != "OPS-40" {
 			t.Fatalf("close answer = %+v", answers[0])
 		}
 	})
@@ -226,8 +226,8 @@ func TestLNM8_CloseSignal(t *testing.T) {
 	t.Run("closed repeat is rejected closed", func(t *testing.T) {
 		rig := newLinkRig(t)
 		hash := aegisRouteHash
-		rig.seedLink(t, hash, "closed", "900", "SRE-40", 900, 1)
-		if err := closeLink(t, rig, rig.engine(t), "close-repeat", hash, "closure", "SRE-40", "900", "", ""); err != nil {
+		rig.seedLink(t, hash, "closed", "900", "OPS-40", 900, 1)
+		if err := closeLink(t, rig, rig.engine(t), "close-repeat", hash, "closure", "OPS-40", "900", "", ""); err != nil {
 			t.Fatal(err)
 		}
 		answers := requireSubjects(t, rig.publisher, "aegis.sig.closure", 1)
@@ -240,12 +240,12 @@ func TestLNM8_CloseSignal(t *testing.T) {
 	t.Run("group stale close answers with operation", func(t *testing.T) {
 		rig := newLinkRig(t)
 		hash := aegisRouteHash
-		rig.seedLink(t, hash, "open", "900", "SRE-40", 900, 1)
-		if err := closeLink(t, rig, rig.engine(t), "group-stale-close", hash, "command", "SRE-12", "42", "o1", "yt:8-123"); err != nil {
+		rig.seedLink(t, hash, "open", "900", "OPS-40", 900, 1)
+		if err := closeLink(t, rig, rig.engine(t), "group-stale-close", hash, "command", "OPS-12", "42", "o1", "yt:8-123"); err != nil {
 			t.Fatal(err)
 		}
 		record := requireRecordState(t, rig.data, "link."+hash, "open", "900")
-		if record["ticket"] != "SRE-40" {
+		if record["ticket"] != "OPS-40" {
 			t.Fatalf("group stale close mutated link: %+v", record)
 		}
 		answers := requireSubjects(t, rig.publisher, "aegis.sig.command", 1)
@@ -264,8 +264,8 @@ func TestLNM8_CloseSignal(t *testing.T) {
 	t.Run("group closed close answers with operation", func(t *testing.T) {
 		rig := newLinkRig(t)
 		hash := aegisRouteHash
-		rig.seedLink(t, hash, "closed", "900", "SRE-40", 900, 1)
-		if err := closeLink(t, rig, rig.engine(t), "group-closed-close", hash, "command", "SRE-40", "900", "o1", "yt:8-123"); err != nil {
+		rig.seedLink(t, hash, "closed", "900", "OPS-40", 900, 1)
+		if err := closeLink(t, rig, rig.engine(t), "group-closed-close", hash, "command", "OPS-40", "900", "o1", "yt:8-123"); err != nil {
 			t.Fatal(err)
 		}
 		record := requireRecordState(t, rig.data, "link."+hash, "closed", "900")
@@ -285,12 +285,12 @@ func TestLNM9_SignalsOnlyFromDeclaredSenders(t *testing.T) {
 	t.Run("command tries to close directly", func(t *testing.T) {
 		rig := newLinkRig(t)
 		hash := aegisRouteHash
-		rig.seedLink(t, hash, "open", "42", "SRE-12", 42, 1)
-		if err := closeLink(t, rig, rig.engine(t), "direct-command", hash, "command", "SRE-12", "42", "", "yt:8-1"); err != nil {
+		rig.seedLink(t, hash, "open", "42", "OPS-12", 42, 1)
+		if err := closeLink(t, rig, rig.engine(t), "direct-command", hash, "command", "OPS-12", "42", "", "yt:8-1"); err != nil {
 			t.Fatal(err)
 		}
 		record := requireRecordState(t, rig.data, "link."+hash, "open", "42")
-		if record["ticket"] != "SRE-12" {
+		if record["ticket"] != "OPS-12" {
 			t.Fatalf("direct command close changed ticket: %+v", record)
 		}
 		requireSubjects(t, rig.publisher, "aegis.sig.command", 0)
@@ -302,10 +302,10 @@ func TestLNM9_SignalsOnlyFromDeclaredSenders(t *testing.T) {
 			name    string
 			payload map[string]any
 		}{
-			{"attach from closure", map[string]any{"signal": "attach", "from": "closure", "ticket": "SRE-12", "episode": "42", "alert": alertEvent("AegisRoute", "firing", 0)}},
-			{"relink from closure", map[string]any{"signal": "relink", "from": "closure", "ticket": "SRE-12", "to": "SRE-40", "episode": "42"}},
-			{"close from ticket", map[string]any{"signal": "close", "from": "ticket", "ticket": "SRE-12", "episode": "42"}},
-			{"command close with step_op but no op", map[string]any{"signal": "close", "from": "command", "ticket": "SRE-12", "episode": "42", "step_op": "o1"}},
+			{"attach from closure", map[string]any{"signal": "attach", "from": "closure", "ticket": "OPS-12", "episode": "42", "alert": alertEvent("AegisRoute", "firing", 0)}},
+			{"relink from closure", map[string]any{"signal": "relink", "from": "closure", "ticket": "OPS-12", "to": "OPS-40", "episode": "42"}},
+			{"close from ticket", map[string]any{"signal": "close", "from": "ticket", "ticket": "OPS-12", "episode": "42"}},
+			{"command close with step_op but no op", map[string]any{"signal": "close", "from": "command", "ticket": "OPS-12", "episode": "42", "step_op": "o1"}},
 			{"commit from ticket", map[string]any{"signal": "commit", "from": "ticket", "op": "o1"}},
 			{"undo from reconcile", map[string]any{"signal": "undo", "from": "reconcile", "op": "o1"}},
 		}
@@ -313,7 +313,7 @@ func TestLNM9_SignalsOnlyFromDeclaredSenders(t *testing.T) {
 			t.Run(test.name, func(t *testing.T) {
 				rig := newLinkRig(t)
 				hash := aegisRouteHash
-				rig.seedLink(t, hash, "open", "42", "SRE-12", 42, 1)
+				rig.seedLink(t, hash, "open", "42", "OPS-12", 42, 1)
 				if err := rig.signal(t, rig.engine(t), "bad-sender", hash, test.payload); err != nil {
 					t.Fatal(err)
 				}
@@ -331,15 +331,15 @@ func TestLNM14_RelinkSignal(t *testing.T) {
 	t.Run("relink to an unbound ticket", func(t *testing.T) {
 		rig := newLinkRig(t)
 		hash := aegisRouteHash
-		rig.seedLink(t, hash, "open", "42", "SRE-12", 50, 3)
-		if err := relinkLink(t, rig, rig.engine(t), "relink-1", hash, "SRE-12", "SRE-40", "42", "", "yt:8-123"); err != nil {
+		rig.seedLink(t, hash, "open", "42", "OPS-12", 50, 3)
+		if err := relinkLink(t, rig, rig.engine(t), "relink-1", hash, "OPS-12", "OPS-40", "42", "", "yt:8-123"); err != nil {
 			t.Fatal(err)
 		}
 		record := requireRecordState(t, rig.data, "link."+hash, "open", "42")
-		if record["ticket"] != "SRE-40" || record["data"].(map[string]any)["members"] != float64(3) {
+		if record["ticket"] != "OPS-40" || record["data"].(map[string]any)["members"] != float64(3) {
 			t.Fatalf("relink changed the wrong fields: %+v", record)
 		}
-		index := rig.data.getJSON(t, "ticket.SRE-40")
+		index := rig.data.getJSON(t, "ticket.OPS-40")
 		if index["links"].([]any)[0] != "link."+hash {
 			t.Fatalf("target index = %+v", index)
 		}
@@ -352,18 +352,18 @@ func TestLNM14_RelinkSignal(t *testing.T) {
 	t.Run("relink to a ticket already bound to another link", func(t *testing.T) {
 		rig := newLinkRig(t)
 		h, k := "H", "K"
-		rig.seedLink(t, h, "open", "42", "SRE-12", 42, 1)
-		rig.seedLink(t, k, "open", "43", "SRE-40", 43, 1)
+		rig.seedLink(t, h, "open", "42", "OPS-12", 42, 1)
+		rig.seedLink(t, k, "open", "43", "OPS-40", 43, 1)
 		index := []byte(`{"link":"link.K","links":["link.K"]}`)
-		if _, err := rig.data.Create(context.Background(), "ticket.SRE-40", index); err != nil {
+		if _, err := rig.data.Create(context.Background(), "ticket.OPS-40", index); err != nil {
 			t.Fatal(err)
 		}
-		if err := relinkLink(t, rig, rig.engine(t), "relink-shared", h, "SRE-12", "SRE-40", "42", "", "yt:8-123"); err != nil {
+		if err := relinkLink(t, rig, rig.engine(t), "relink-shared", h, "OPS-12", "OPS-40", "42", "", "yt:8-123"); err != nil {
 			t.Fatal(err)
 		}
 		requireRecordState(t, rig.data, "link."+h, "open", "42")
 		requireRecordState(t, rig.data, "link."+k, "open", "43")
-		got := rig.data.getJSON(t, "ticket.SRE-40")
+		got := rig.data.getJSON(t, "ticket.OPS-40")
 		if len(got["links"].([]any)) != 2 || got["links"].([]any)[0] != "link.K" || got["links"].([]any)[1] != "link.H" {
 			t.Fatalf("shared index = %+v", got)
 		}
@@ -376,7 +376,7 @@ func TestLNM14_RelinkSignal(t *testing.T) {
 			if hash == k {
 				episode = "43"
 			}
-			if err := closeLink(t, rig, rig.engine(t), "close-shared-"+hash, hash, "closure", "SRE-40", episode, "", ""); err != nil {
+			if err := closeLink(t, rig, rig.engine(t), "close-shared-"+hash, hash, "closure", "OPS-40", episode, "", ""); err != nil {
 				t.Fatal(err)
 			}
 			requireRecordState(t, rig.data, "link."+hash, "closed", episode)
@@ -386,16 +386,16 @@ func TestLNM14_RelinkSignal(t *testing.T) {
 	t.Run("old ticket resolved after relink", func(t *testing.T) {
 		rig := newLinkRig(t)
 		hash := aegisRouteHash
-		rig.seedLink(t, hash, "open", "42", "SRE-12", 42, 1)
+		rig.seedLink(t, hash, "open", "42", "OPS-12", 42, 1)
 		engine := rig.engine(t)
-		if err := relinkLink(t, rig, engine, "relink-old", hash, "SRE-12", "SRE-40", "42", "", "yt:8-123"); err != nil {
+		if err := relinkLink(t, rig, engine, "relink-old", hash, "OPS-12", "OPS-40", "42", "", "yt:8-123"); err != nil {
 			t.Fatal(err)
 		}
-		if err := closeLink(t, rig, engine, "close-old", hash, "closure", "SRE-12", "42", "", ""); err != nil {
+		if err := closeLink(t, rig, engine, "close-old", hash, "closure", "OPS-12", "42", "", ""); err != nil {
 			t.Fatal(err)
 		}
 		record := requireRecordState(t, rig.data, "link."+hash, "open", "42")
-		if record["ticket"] != "SRE-40" {
+		if record["ticket"] != "OPS-40" {
 			t.Fatalf("old ticket close changed link: %+v", record)
 		}
 		answers := requireSubjects(t, rig.publisher, "aegis.sig.closure", 1)
@@ -407,15 +407,15 @@ func TestLNM14_RelinkSignal(t *testing.T) {
 	t.Run("same target and stale relink write nothing", func(t *testing.T) {
 		rig := newLinkRig(t)
 		hash := aegisRouteHash
-		rig.seedLink(t, hash, "open", "42", "SRE-12", 42, 1)
-		if err := relinkLink(t, rig, rig.engine(t), "relink-same", hash, "SRE-12", "SRE-12", "42", "", "yt:8-123"); err != nil {
+		rig.seedLink(t, hash, "open", "42", "OPS-12", 42, 1)
+		if err := relinkLink(t, rig, rig.engine(t), "relink-same", hash, "OPS-12", "OPS-12", "42", "", "yt:8-123"); err != nil {
 			t.Fatal(err)
 		}
-		requireNoKey(t, rig.data, "ticket.SRE-12")
-		if err := relinkLink(t, rig, rig.engine(t), "relink-stale", hash, "SRE-11", "SRE-40", "42", "", "yt:8-123"); err != nil {
+		requireNoKey(t, rig.data, "ticket.OPS-12")
+		if err := relinkLink(t, rig, rig.engine(t), "relink-stale", hash, "OPS-11", "OPS-40", "42", "", "yt:8-123"); err != nil {
 			t.Fatal(err)
 		}
-		requireNoKey(t, rig.data, "ticket.SRE-40")
+		requireNoKey(t, rig.data, "ticket.OPS-40")
 		answers := requireSubjects(t, rig.publisher, "aegis.sig.command", 2)
 		if answers[1].data["reason"] != "stale" {
 			t.Fatalf("stale answer = %+v", answers[1])
@@ -425,12 +425,12 @@ func TestLNM14_RelinkSignal(t *testing.T) {
 	t.Run("group stale relink answers with operation", func(t *testing.T) {
 		rig := newLinkRig(t)
 		hash := aegisRouteHash
-		rig.seedLink(t, hash, "open", "42", "SRE-12", 42, 3)
-		if err := relinkLink(t, rig, rig.engine(t), "group-stale-relink", hash, "SRE-11", "SRE-40", "42", "o1", "yt:8-123"); err != nil {
+		rig.seedLink(t, hash, "open", "42", "OPS-12", 42, 3)
+		if err := relinkLink(t, rig, rig.engine(t), "group-stale-relink", hash, "OPS-11", "OPS-40", "42", "o1", "yt:8-123"); err != nil {
 			t.Fatal(err)
 		}
 		record := requireRecordState(t, rig.data, "link."+hash, "open", "42")
-		if record["ticket"] != "SRE-12" || record["data"].(map[string]any)["members"] != float64(3) {
+		if record["ticket"] != "OPS-12" || record["data"].(map[string]any)["members"] != float64(3) {
 			t.Fatalf("group stale relink mutated link: %+v", record)
 		}
 		answers := requireSubjects(t, rig.publisher, "aegis.sig.command", 1)
@@ -439,18 +439,18 @@ func TestLNM14_RelinkSignal(t *testing.T) {
 			answer.data["op"] != "o1" || answer.data["key"] != hash || answer.data["reply_key"] != "yt:8-123" {
 			t.Fatalf("group stale relink answer = %+v", answer)
 		}
-		requireNoKey(t, rig.data, "ticket.SRE-40")
+		requireNoKey(t, rig.data, "ticket.OPS-40")
 	})
 
 	t.Run("group same target answers with operation without writes", func(t *testing.T) {
 		rig := newLinkRig(t)
 		hash := aegisRouteHash
-		rig.seedLink(t, hash, "open", "42", "SRE-12", 42, 3)
-		if err := relinkLink(t, rig, rig.engine(t), "group-same-relink", hash, "SRE-12", "SRE-12", "42", "o1", "yt:8-123"); err != nil {
+		rig.seedLink(t, hash, "open", "42", "OPS-12", 42, 3)
+		if err := relinkLink(t, rig, rig.engine(t), "group-same-relink", hash, "OPS-12", "OPS-12", "42", "o1", "yt:8-123"); err != nil {
 			t.Fatal(err)
 		}
 		record := requireRecordState(t, rig.data, "link."+hash, "open", "42")
-		if record["ticket"] != "SRE-12" {
+		if record["ticket"] != "OPS-12" {
 			t.Fatalf("same-target relink changed ticket: %+v", record)
 		}
 		if _, present := record["data"].(map[string]any)["group_op"]; present {
@@ -461,25 +461,25 @@ func TestLNM14_RelinkSignal(t *testing.T) {
 			answers[0].data["key"] != hash || answers[0].data["reply_key"] != "yt:8-123" {
 			t.Fatalf("group same-target answer = %+v", answers[0])
 		}
-		requireNoKey(t, rig.data, "ticket.SRE-12")
+		requireNoKey(t, rig.data, "ticket.OPS-12")
 	})
 
 	t.Run("missing actor is a transition error without side effects", func(t *testing.T) {
 		rig := newLinkRig(t)
 		hash := aegisRouteHash
-		rig.seedLink(t, hash, "open", "42", "SRE-12", 42, 3)
+		rig.seedLink(t, hash, "open", "42", "OPS-12", 42, 3)
 		if err := rig.signal(t, rig.engine(t), "relink-missing-by", hash, map[string]any{
-			"signal": "relink", "from": "command", "ticket": "SRE-12", "to": "SRE-40",
+			"signal": "relink", "from": "command", "ticket": "OPS-12", "to": "OPS-40",
 			"episode": "42", "reply_key": "yt:8-123",
 		}); err != nil {
 			t.Fatal(err)
 		}
 		record := requireRecordState(t, rig.data, "link."+hash, "open", "42")
-		if record["status"] != "failed" || record["ticket"] != "SRE-12" || record["data"].(map[string]any)["members"] != float64(3) {
+		if record["status"] != "failed" || record["ticket"] != "OPS-12" || record["data"].(map[string]any)["members"] != float64(3) {
 			t.Fatalf("malformed relink changed domain data: %+v", record)
 		}
 		requireSubjects(t, rig.publisher, "aegis.sig.command", 0)
-		requireNoKey(t, rig.data, "ticket.SRE-40")
+		requireNoKey(t, rig.data, "ticket.OPS-40")
 		requireLogContains(t, rig.logs, "process failed")
 		requireNoLabelsOrBodies(t, map[string]any{"log": rig.logs.String()})
 	})
@@ -498,14 +498,14 @@ func TestLNM15_LinkCheckChain(t *testing.T) {
 			episode string
 			name    string
 		}{{hash, "42", "AegisRoute"}, {peerHash, "43", "PeerAlert"}} {
-			if err := rig.attach(t, engine, item.hash, "SRE-12", item.episode, alertEvent(item.name, "firing", 0)); err != nil {
+			if err := rig.attach(t, engine, item.hash, "OPS-12", item.episode, alertEvent(item.name, "firing", 0)); err != nil {
 				t.Fatal(err)
 			}
 		}
 		before := len(rig.data.gets)
 		record := rig.data.getJSON(t, "link."+aegisRouteHash)
 		data := record["data"].(map[string]any)
-		if record["state"] != "open" || data["episode"] != "42" || data["ticket"] != "SRE-12" {
+		if record["state"] != "open" || data["episode"] != "42" || data["ticket"] != "OPS-12" {
 			t.Fatalf("wrong status chain: %+v", record)
 		}
 		if len(rig.data.gets) != before+1 || rig.data.gets[len(rig.data.gets)-1] != "link."+hash {
@@ -518,7 +518,7 @@ func TestLNM15_LinkCheckChain(t *testing.T) {
 func TestLNM16_MembershipCompaction(t *testing.T) {
 	seedMembers := func(t *testing.T, rig *linkRig, hash string) {
 		t.Helper()
-		rig.seedLink(t, hash, "open", "42", "SRE-12", 42, 300)
+		rig.seedLink(t, hash, "open", "42", "OPS-12", 42, 300)
 		for i := 0; i < 300; i++ {
 			key := "member." + hash + ".42.record.R." + strconv.Itoa(i)
 			value := []byte(fmt.Sprintf(`{"link":"link.%s","episode":"42","record":"record.R","alert":%d}`, hash, i))
@@ -532,7 +532,7 @@ func TestLNM16_MembershipCompaction(t *testing.T) {
 		rig := newLinkRigWithSettings(t, map[string]any{"compact_membership": true})
 		hash := aegisRouteHash
 		seedMembers(t, rig, hash)
-		if err := closeLink(t, rig, rig.engine(t), "compact-close", hash, "closure", "SRE-12", "42", "", ""); err != nil {
+		if err := closeLink(t, rig, rig.engine(t), "compact-close", hash, "closure", "OPS-12", "42", "", ""); err != nil {
 			t.Fatal(err)
 		}
 		compacted := rig.data.getJSON(t, "memberc."+hash+".42")
@@ -561,11 +561,11 @@ func TestLNM16_MembershipCompaction(t *testing.T) {
 			return nil
 		}
 		engine := rig.engine(t)
-		if err := closeLink(t, rig, engine, "compact-replay", hash, "closure", "SRE-12", "42", "", ""); err == nil {
+		if err := closeLink(t, rig, engine, "compact-replay", hash, "closure", "OPS-12", "42", "", ""); err == nil {
 			t.Fatal("injected crash did not surface")
 		}
 		first := rig.data.getJSON(t, "memberc."+hash+".42")
-		if err := closeLink(t, rig, engine, "compact-replay", hash, "closure", "SRE-12", "42", "", ""); err != nil {
+		if err := closeLink(t, rig, engine, "compact-replay", hash, "closure", "OPS-12", "42", "", ""); err != nil {
 			t.Fatal(err)
 		}
 		second := rig.data.getJSON(t, "memberc."+hash+".42")
@@ -578,7 +578,7 @@ func TestLNM16_MembershipCompaction(t *testing.T) {
 		rig := newLinkRig(t)
 		hash := aegisRouteHash
 		seedMembers(t, rig, hash)
-		if err := closeLink(t, rig, rig.engine(t), "compact-disabled", hash, "closure", "SRE-12", "42", "", ""); err != nil {
+		if err := closeLink(t, rig, rig.engine(t), "compact-disabled", hash, "closure", "OPS-12", "42", "", ""); err != nil {
 			t.Fatal(err)
 		}
 		if keys := rig.data.keys(t, "member."+hash+".42."); len(keys) != 300 {

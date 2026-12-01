@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Define the move from the single v1 `aegis` process to the three v2 roles: what happens to the v1 link data and open links, the rollout order (including the move of the v1 streams and buckets from the `aegis-nats` release to the platform NATS instance `nats-aegis` of SRE-1258), the cutover of consumers without double or lost processing, the equivalence check with three ingress replicas, the controlled production run after cutover, rollback within a 7-day window and cleanup with membership compaction. Backup and restore of NATS are out of this change (SRE-1258).
+Describe historical cutover from the single v1 process to the v2 roles, including storage transfer, consumer takeover, equivalence, rollback and cleanup. The operator owns platform backup and restore.
 
 The supported v2.0.0 profile is a [clean installation](../../../docs/v2/clean-install.md) on isolated, platform-provided empty stores. `aegis provision` checks those stores and prepares the applicable consumers. Normal hosts ensure the remaining native consumers under [`IF-15`](../process-lifecycle/spec.md). Shared storage and process contracts apply to this profile.
 
@@ -16,15 +16,15 @@ The v1 data bucket (`nats.kv_bucket`) with exactly the keys `link.<hash>`, `memb
 
 #### Scenario: Link unchanged by migration
 
-- **GIVEN** `link.<h>` = `{"state":"open","ticket":"CBR-12","episode":"4711"}` before cutover
+- **GIVEN** `link.<h>` = `{"state":"open","ticket":"DEMO-12","episode":"4711"}` before cutover
 - **WHEN** the migration completes
 - **THEN** the key SHALL hold the same value and revision until a v2 module changes it
 
 #### Scenario: v2 repeat on a v1 link
 
-- **GIVEN** `link.<h>` = `{"state":"open","ticket":"CBR-12","episode":"4711"}` written by v1
+- **GIVEN** `link.<h>` = `{"state":"open","ticket":"DEMO-12","episode":"4711"}` written by v1
 - **WHEN** after cutover a firing alert for the same hash with record key R arrives as alert index 0
-- **THEN** the link process type SHALL update `link.<h>` by revision CAS keeping `state` `open`, `ticket` `CBR-12` and `episode` `4711`, and SHALL create `member.<h>.4711.R.0`
+- **THEN** the link process type SHALL update `link.<h>` by revision CAS keeping `state` `open`, `ticket` `DEMO-12` and `episode` `4711`, and SHALL create `member.<h>.4711.R.0`
 
 ### Requirement: MIG-2 — Inventory before cutover
 
@@ -32,18 +32,18 @@ Before cutover the operator SHALL run the read-only `aegis migrate inventory`, w
 
 #### Scenario: Index without link
 
-- **GIVEN** `ticket.CBR-9` names `link.<h>` which does not exist
+- **GIVEN** `ticket.DEMO-9` names `link.<h>` which does not exist
 - **WHEN** inventory runs
-- **THEN** the report SHALL list `CBR-9` under `index_without_link` and NATS SHALL be unchanged
+- **THEN** the report SHALL list `DEMO-9` under `index_without_link` and NATS SHALL be unchanged
 
 ### Requirement: MIG-3 — Rollout order
 
 The rollout SHALL proceed as one ordered list; each step SHALL be reversible before the next starts, and a step SHALL start only when the previous one is confirmed:
 
-1. **Platform readiness.** Record in the rollout record the state of NATS backup and restore of the platform instance `nats-aegis`, read from SRE-1258 (a daily CronJob of the platform component, `0 2 * * *` UTC, every stream of the account including `KV_*` and `OBJ_*` with `--consumers`, `SHA256SUMS` and a manifest, to `s3://ak8seu51-nats-backups/ak8seu51/nats-aegis/<UTC>/`, kept 30 days; restore by a KB article). aegis SHALL NOT perform or require a backup step of its own.
-2. **Platform NATS instance.** The NATS cluster for aegis SHALL be the instance `nats-aegis` of the platform component `sre/k8s platform/13.nats` (upstream chart `nats` 2.15.3, release `nats`, namespace `nats-aegis`, address `nats://nats.nats-aegis.svc:4222`), not a release of aegis: 3 nodes in one zone on different Kubernetes nodes, PVC 30 GiB per node on `dell-sre-ld5`, `max_file_store` 20 GiB (the sum of the `max_bytes` defaults of `IF-14` plus headroom), accounts `SYS` (user `sys`) and `AEGIS` (users `core` and `probe` with the passwords of `aegis-nats` carried over as they are, plus the platform's `backup` user). Its values SHALL NOT yet declare the aegis streams and buckets, so that step 3 can restore them. In the same step the platform's `max_payload` SHALL be read: it is 1 MiB until the platform values raise it; it SHALL be raised there to at least 4 MiB + 16 KiB, or the reduced body limit of `ING-7` SHALL be accepted and recorded in the rollout record.
-3. **Data move**, in this order: stop the v1 core; `nats stream backup --consumers` the `AEGIS` stream and the streams of both v1 buckets (`KV_<nats.kv_bucket>`, `KV_<nats.records_bucket>`) from `aegis-nats`; restore them into the account `AEGIS` of `nats-aegis`; compare messages, last sequence and consumers of every restored stream with the backup; declare these three streams in the values of the platform component with replicas 3 (`STR-4`) and their `IF-14` settings (age, `max_bytes`, discard policy, duplicate window `nats.duplicate_window` of `IF-7`, history, bucket TTLs; not yet per-message TTL) and wait until every peer is current; set the v1 core `nats.url` to `nats://nats.nats-aegis.svc:4222` and start it; confirm that v1 runs. Only then remove the `aegis-nats` release and its PVC. If any count differs, the core SHALL NOT be started on the new address and the step SHALL be rolled back by starting the core on `aegis-nats` again.
-4. **Remaining store configuration through the platform values.** Declare the v2 rows of `IF-14` (`aegis_proc`, `aegis_effects`, `aegis_outbox`, `aegis_timers`, `aegis_locks`, `aegis_rate`, `aegis_registry`, `aegis_catalog`, `aegis_blobs`) in the platform values with replicas 3 and exactly their `IF-14` settings, and let the platform create them. Per-message TTL on the stream of the v1 data bucket (`STR-8`) SHALL be declared only after probe P-30 has passed on a copy of that bucket on the platform server version (the setting cannot be withdrawn, so the step is confirmed only when v1's own ensure check is shown to accept it). Confirm that v1 still runs. The 70 % stream alert ships with the aegis deployment (`IF-14`).
+1. **Platform readiness.** Record the state of the platform NATS backup and restore process, including whether the required streams, stores and consumer positions can be recovered. Aegis SHALL NOT perform or require its own backup step.
+2. **Platform NATS instance.** Prepare the destination NATS cluster independently of Aegis, with R3 storage across three nodes and capacity for the IF-14 limits plus headroom. Configure the Aegis account and the required service identities. Leave the v1 streams and buckets absent until restore in step 3. Check platform `max_payload`: raise it to at least 4 MiB + 16 KiB, or record the reduced limit under ING-7.
+3. **Data move**, in this order: stop the v1 core; `nats stream backup --consumers` the `AEGIS` stream and the streams of both v1 buckets (`KV_<nats.kv_bucket>`, `KV_<nats.records_bucket>`) from `legacy-nats`; restore them into the account `AEGIS` of `platform-nats`; compare messages, last sequence and consumers of every restored stream with the backup; declare these three streams in the values of the platform component with replicas 3 (`STR-4`) and their `IF-14` settings (age, `max_bytes`, discard policy, duplicate window `nats.duplicate_window` of `IF-7`, history, bucket TTLs; not yet per-message TTL) and wait until every peer is current; set the v1 core `nats.url` to `nats://nats.example:4222` and start it; confirm that v1 runs. Only then remove the `legacy-nats` release and its PVC. If any count differs, the core SHALL NOT be started on the new address and the step SHALL be rolled back by starting the core on `legacy-nats` again.
+4. **Remaining store configuration through the platform values.** Declare the v2 rows of `IF-14` (`aegis_proc`, `aegis_effects`, `aegis_outbox`, `aegis_timers`, `aegis_locks`, `aegis_rate`, `aegis_registry`, `aegis_catalog`, `aegis_blobs`) in the platform values with replicas 3 and exactly their `IF-14` settings, and let the platform create them. Per-message TTL on the stream of the v1 data bucket (`STR-8`) SHALL be declared only after a compatibility probe has passed on a copy of that bucket on the platform server version (the setting cannot be withdrawn, so the step is confirmed only when v1's own ensure check is shown to accept it). Confirm that v1 still runs. The 70 % stream alert ships with the aegis deployment (`IF-14`).
 5. **Provision.** `aegis provision` (idempotent, run with the host configuration) SHALL NOT set limits, replicas, TTL or any other store setting: it checks every store against the hard requirements of `IF-14` and creates `stage-ingest` and every `proc-<type>` consumer of the loaded definitions that does not take over a v1 subject (those are created at cutover, `MIG-6`), so that no consumer is missing when its first message is published. The Alertmanager route intervals SHALL be read and `ingress.dedup_window` set under `ING-12`. No v2 membership write (shadow or production) SHALL happen before steps 4 and 5 are confirmed.
 6. **Effectors.** Effector Deployments start and register manifests (`REG-3`); nothing calls them yet. Every effector target SHALL be running and registered before any host that calls it starts, in shadow or in production.
 7. **Shadow.** The shadow ingress, the `dryrun` effector and hosts in shadow mode start (`MIG-4`).
@@ -65,9 +65,9 @@ The rollout SHALL proceed as one ordered list; each step SHALL be reversible bef
 
 #### Scenario: Provision before the data move
 
-- **GIVEN** the v1 core still uses the one-node `aegis-nats` release
+- **GIVEN** the v1 core still uses the one-node `legacy-nats` release
 - **WHEN** the operator tries to run step 5
-- **THEN** the rollout SHALL NOT proceed, because steps 2 to 4 (platform instance `nats-aegis`, data move, store configuration through the platform values) are not confirmed
+- **THEN** the rollout SHALL NOT proceed, because steps 2 to 4 (platform instance `platform-nats`, data move, store configuration through the platform values) are not confirmed
 
 #### Scenario: Provision sets no store limits
 
@@ -83,15 +83,15 @@ The rollout SHALL proceed as one ordered list; each step SHALL be reversible bef
 
 #### Scenario: Restore before the platform declares the streams
 
-- **GIVEN** the platform values of `nats-aegis` already declare the `AEGIS` stream, so the platform has created it empty
+- **GIVEN** the platform values of `platform-nats` already declare the `AEGIS` stream, so the platform has created it empty
 - **WHEN** step 3 is about to restore `AEGIS`
 - **THEN** the restore SHALL NOT proceed into the existing stream; the declaration SHALL be removed and the empty stream deleted first, and the streams SHALL be declared only after their restore and count check in step 3
 
 #### Scenario: Counts differ after the restore
 
-- **GIVEN** the restored `AEGIS` stream on `nats-aegis` has fewer messages than the backup taken from `aegis-nats`
+- **GIVEN** the restored `AEGIS` stream on `platform-nats` has fewer messages than the backup taken from `legacy-nats`
 - **WHEN** step 3 compares the counts
-- **THEN** the v1 core SHALL NOT be started on `nats://nats.nats-aegis.svc:4222`, it SHALL be started on `aegis-nats` again, and `aegis-nats` SHALL NOT be removed
+- **THEN** the v1 core SHALL NOT be started on `nats://nats.example:4222`, it SHALL be started on `legacy-nats` again, and `legacy-nats` SHALL NOT be removed
 
 ### Requirement: MIG-4 — Shadow hosts
 
@@ -170,7 +170,7 @@ Before using closure replay in a migration, verify that its inputs carry the act
 
 ### Requirement: MIG-9 — Controlled production run after cutover
 
-Within the first day after cutover (`MIG-6`), and before the observation period of `MIG-3` step 10 counts as started, the operator SHALL repeat the controlled production equivalence run of v1 phase 7 («как в фазе 7, на трёх репликах входа») against production, with the ingress Deployment at three replicas, as one uniquely named alert identity: (1) a first firing that SHALL create exactly one link, one membership and one YouTrack issue whose custom field `Aegis ID` holds the aegis marker; (2) a repeated firing that SHALL keep the link open in the same episode and ticket and add exactly one repeat comment, with no second issue; (3) resolution of the issue by a person through the installed YouTrack workflow, after which the link SHALL be `closed` with the same ticket and episode and its `ticket.<issue>` index intact; (4) the same YouTrack callback sent once more, which SHALL change nothing; (5) a new firing of the same identity, which SHALL open a new episode with exactly one new issue. During steps 1–3 one Alertmanager hook SHALL be resent to a different ingress replica within 10 s, and one ingress replica SHALL be killed; neither SHALL produce an extra record, event, issue or comment, and no hook SHALL be lost. Evidence SHALL be read from NATS keys and YouTrack state (read-only), not from logs alone. Any failure SHALL stop the rollout and be decided under `MIG-8`.
+Within the first day after cutover (`MIG-6`), and before the observation period of `MIG-3` step 10 counts as started, the operator SHALL repeat the controlled production equivalence run of v1 phase 7 against production, with the ingress Deployment at three replicas, as one uniquely named alert identity: (1) a first firing that SHALL create exactly one link, one membership and one YouTrack issue whose custom field `Aegis ID` holds the aegis marker; (2) a repeated firing that SHALL keep the link open in the same episode and ticket and add exactly one repeat comment, with no second issue; (3) resolution of the issue by a person through the installed YouTrack workflow, after which the link SHALL be `closed` with the same ticket and episode and its `ticket.<issue>` index intact; (4) the same YouTrack callback sent once more, which SHALL change nothing; (5) a new firing of the same identity, which SHALL open a new episode with exactly one new issue. During steps 1–3 one Alertmanager hook SHALL be resent to a different ingress replica within 10 s, and one ingress replica SHALL be killed; neither SHALL produce an extra record, event, issue or comment, and no hook SHALL be lost. Evidence SHALL be read from NATS keys and YouTrack state (read-only), not from logs alone. Any failure SHALL stop the rollout and be decided under `MIG-8`.
 
 #### Scenario: Resend and kill in the controlled run
 

@@ -107,12 +107,12 @@ func testRCN7ConfiguredEmptySink(t *testing.T) {
 	t.Helper()
 	t.Run("Configured empty report sink", func(t *testing.T) {
 		rig := newTestRig(t, "reconcile", newTestFixtures(), func(settings map[string]any) {
-			settings["report"] = map[string]any{"issue": "SRE-9"}
+			settings["report"] = map[string]any{"issue": "OPS-9"}
 			settings["report_empty"] = true
 		})
 		startTestRun(t, rig, "report")
 		comments := rig.commandsFor("youtrack.comment")
-		if len(comments) != 1 || comments[0].Args["issue"] != "SRE-9" {
+		if len(comments) != 1 || comments[0].Args["issue"] != "OPS-9" {
 			t.Fatalf("report_empty did not use the configured sink: %#v", comments)
 		}
 		text := comments[0].Args["text"].(string)
@@ -191,7 +191,7 @@ func testRCN10RepairDeadline(t *testing.T) {
 	t.Helper()
 	t.Run("Deadline between repair dispatches", func(t *testing.T) {
 		fixtures := newTestFixtures()
-		fixtures.put("effects", "sent.c7", map[string]any{"target": "youtrack", "op": "comment", "issue": "SRE-1", "sent_at": testBaseTime.Add(-2 * time.Hour).UnixMilli()})
+		fixtures.put("effects", "sent.c7", map[string]any{"target": "youtrack", "op": "comment", "issue": "OPS-1", "sent_at": testBaseTime.Add(-2 * time.Hour).UnixMilli()})
 		rig := newTestRig(t, "reconcile", fixtures, func(settings map[string]any) { settings["max_run"] = "4s" })
 		startTestRun(t, rig, "force")
 		if rechecks := rig.publicationsFor("aegis.effect.recheck.youtrack"); len(rechecks) != 0 {
@@ -213,8 +213,8 @@ func testRCN11NoRoomForRetry(t *testing.T) {
 	t.Run("Expired read without run budget", func(t *testing.T) {
 		fixtures := newTestFixtures()
 		linkKey := "link." + testHashA
-		fixtures.put("data", linkKey, testLink("open", "4868", "SRE-12", testBaseTime.Add(-time.Hour)))
-		fixtures.put("data", "ticket.SRE-12", map[string]any{"link": linkKey, "links": []any{linkKey}})
+		fixtures.put("data", linkKey, testLink("open", "4868", "OPS-12", testBaseTime.Add(-time.Hour)))
+		fixtures.put("data", "ticket.OPS-12", map[string]any{"link": linkKey, "links": []any{linkKey}})
 		fixtures.results["youtrack.get_issue"] = []testEffectResult{{status: "expired", hold: true}}
 		rig := newTestRig(t, "reconcile", fixtures, nil)
 		if err := rig.start("aegis.reconcile.run", "rcn-run:all:req-1", testRun("report")); err != nil {

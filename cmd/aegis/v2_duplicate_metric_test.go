@@ -32,10 +32,10 @@ func TestYTE_14_LiveDuplicateIssuesCounted(t *testing.T) {
 	marker := "aegis2i" + strings.Repeat("0", 64) + "e42"
 	ownIssue := func(issue string, created int64) map[string]any {
 		return map[string]any{"id": "id-" + issue, "idReadable": issue, "summary": "created by aegis", "created": created,
-			"resolved": nil, "reporter": map[string]any{"login": "aegis-bot"}, "project": map[string]any{"shortName": "SRE"},
+			"resolved": nil, "reporter": map[string]any{"login": "aegis-bot"}, "project": map[string]any{"shortName": "OPS"},
 			"customFields": []any{map[string]any{"name": youtrack.AegisIDField, "value": marker}}}
 	}
-	found, err := json.Marshal([]any{ownIssue("SRE-8", 2), ownIssue("SRE-7", 1)})
+	found, err := json.Marshal([]any{ownIssue("OPS-8", 2), ownIssue("OPS-7", 1)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -48,9 +48,9 @@ func TestYTE_14_LiveDuplicateIssuesCounted(t *testing.T) {
 		switch {
 		case r.URL.Path == "/api/users/me":
 			_, _ = io.WriteString(w, `{"login":"aegis-bot"}`)
-		case r.URL.Path == "/api/admin/projects/SRE/customFields":
+		case r.URL.Path == "/api/admin/projects/OPS/customFields":
 			_, _ = io.WriteString(w, `[{"field":{"name":"Aegis ID"}}]`)
-		case r.URL.Path == "/api/admin/projects/SRE":
+		case r.URL.Path == "/api/admin/projects/OPS":
 			_, _ = io.WriteString(w, `{"id":"project-1"}`)
 		case r.URL.Path == "/api/issues" && r.Method == http.MethodGet:
 			if r.URL.Query().Get("$skip") != "0" {
@@ -60,7 +60,7 @@ func TestYTE_14_LiveDuplicateIssuesCounted(t *testing.T) {
 			_, _ = w.Write(found)
 		case r.URL.Path == "/api/issues" && r.Method == http.MethodPost:
 			created.Add(1)
-			_, _ = io.WriteString(w, `{"id":"9","idReadable":"SRE-9"}`)
+			_, _ = io.WriteString(w, `{"id":"9","idReadable":"OPS-9"}`)
 		default:
 			w.WriteHeader(http.StatusNotFound)
 		}
@@ -81,11 +81,11 @@ states:
   done:
     terminal: true
 transitions:
-  start: '{"state":"creating","data":{},"calls":[{"slot":"create","target":"youtrack.create_issue","args":{"project":"SRE","summary":"dup","description":"dup","marker":"`+marker+`"},"timeout":duration("1m")}]}'
+  start: '{"state":"creating","data":{},"calls":[{"slot":"create","target":"youtrack.create_issue","args":{"project":"OPS","summary":"dup","description":"dup","marker":"`+marker+`"},"timeout":duration("1m")}]}'
   result: 'slot == "create" && result.status == "ok" ? {"state":"done","data":{},"result":{"outcome":"accepted"}} : {"state":"done","data":{},"result":{"outcome":"failed"}}'
 `)
 	cfg := roleTestConfig(t, server.URL(), dir)
-	cfg.Effector = &config.EffectorConfig{Target: "youtrack", Operations: map[string]config.OperationConfig{}, YouTrack: &config.YouTrackConfig{BaseURL: upstream.URL, Token: ytToken, Projects: []string{"SRE"}, CreateGrace: 10 * time.Second, RepeatMax: 1}}
+	cfg.Effector = &config.EffectorConfig{Target: "youtrack", Operations: map[string]config.OperationConfig{}, YouTrack: &config.YouTrackConfig{BaseURL: upstream.URL, Token: ytToken, Projects: []string{"OPS"}, CreateGrace: 10 * time.Second, RepeatMax: 1}}
 	checkConn, err := openV2Host(context.Background(), cfg, false, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
@@ -122,8 +122,8 @@ transitions:
 		t.Fatalf("duplicate_issues records = %d, want 1:\n%s", len(lines), output.String())
 	}
 	sum := sha256.Sum256([]byte(marker))
-	if issues := lines[0].String("issues"); issues != `["SRE-8"]` || lines[0].String("marker_hash") != hex.EncodeToString(sum[:])[:40] || lines[0].Level != "WARN" {
-		t.Fatalf("duplicate_issues record = %+v, want WARN with issues [SRE-8] and the marker hash", lines[0])
+	if issues := lines[0].String("issues"); issues != `["OPS-8"]` || lines[0].String("marker_hash") != hex.EncodeToString(sum[:])[:40] || lines[0].Level != "WARN" {
+		t.Fatalf("duplicate_issues record = %+v, want WARN with issues [OPS-8] and the marker hash", lines[0])
 	}
 	cancel(core.Stop{Signal: "SIGTERM"})
 	if err := <-result; err != nil {

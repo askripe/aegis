@@ -90,12 +90,12 @@ func TestEFR06StartAndSignalHandling(t *testing.T) {
 	t.Run("Signal for finished process", func(t *testing.T) {
 		r := newRig(t, rootYAML(`  start: '{"state":"done","result":{"status":"ok","output":{"outcome":"complete"}}}'
   signal: '{"state":"working"}'`))
-		startEvent(t, r.engine, "SRE-12", "m1", nil)
-		before := currentRecord(t, r, "SRE-12").Revision()
-		if err := signalEvent(r.engine, "aegis.ticket.closed", "SRE-12", "m2", 2); err != nil {
+		startEvent(t, r.engine, "OPS-12", "m1", nil)
+		before := currentRecord(t, r, "OPS-12").Revision()
+		if err := signalEvent(r.engine, "aegis.ticket.closed", "OPS-12", "m2", 2); err != nil {
 			t.Fatal(err)
 		}
-		if currentRecord(t, r, "SRE-12").Revision() != before {
+		if currentRecord(t, r, "OPS-12").Revision() != before {
 			t.Fatal("terminal signal changed record")
 		}
 		assertLogContains(t, r, "event dropped", "terminal_process")
@@ -104,13 +104,13 @@ func TestEFR06StartAndSignalHandling(t *testing.T) {
 		text := strings.Replace(rootYAML(`  start: '{"state":"working","data":{"seen":[event.subject]}}'
   signal: '{"state":"working","data":{"seen":data.seen+[event.subject]}}'`), "start: [{subject: aegis.ticket, key: 'data.ticket'}]", "start: [{subject: aegis.ticket, key: 'data.ticket'}, {subject: aegis.ticket.repeat, key: 'data.ticket'}]", 1)
 		r := newRig(t, text)
-		if err := signalEvent(r.engine, "aegis.ticket.repeat", "SRE-12", "repeat", 1); err != nil {
+		if err := signalEvent(r.engine, "aegis.ticket.repeat", "OPS-12", "repeat", 1); err != nil {
 			t.Fatal(err)
 		}
-		if err := signalEvent(r.engine, "aegis.ticket", "SRE-12", "created", 2); err != nil {
+		if err := signalEvent(r.engine, "aegis.ticket", "OPS-12", "created", 2); err != nil {
 			t.Fatal(err)
 		}
-		record := currentRecord(t, r, "SRE-12")
+		record := currentRecord(t, r, "OPS-12")
 		if fmt.Sprint(record.Data["seen"]) != "[aegis.ticket.repeat aegis.ticket]" {
 			t.Fatalf("event order/state %#v", record.Data)
 		}
@@ -122,16 +122,16 @@ func TestEFR06StartAndSignalHandling(t *testing.T) {
 	t.Run("Start subject not among signals", func(t *testing.T) {
 		text := strings.Replace(rootYAML(`  start: '{"state":"working"}'`), "start: [{subject: aegis.ticket,", "start: [{subject: aegis.ticket.new,", 1)
 		r := newRig(t, text)
-		delivery := Delivery{Subject: "aegis.ticket.new", Data: []byte(`{"ticket":"SRE-12"}`), MsgID: "start-1", Seq: 1}
+		delivery := Delivery{Subject: "aegis.ticket.new", Data: []byte(`{"ticket":"OPS-12"}`), MsgID: "start-1", Seq: 1}
 		if err := r.engine.Handle(t.Context(), delivery); err != nil {
 			t.Fatal(err)
 		}
-		before := currentRecord(t, r, "SRE-12").Revision()
+		before := currentRecord(t, r, "OPS-12").Revision()
 		delivery.MsgID, delivery.Seq = "start-2", 2
 		if err := r.engine.Handle(t.Context(), delivery); err != nil {
 			t.Fatalf("duplicate start was not acknowledged: %v", err)
 		}
-		if currentRecord(t, r, "SRE-12").Revision() != before {
+		if currentRecord(t, r, "OPS-12").Revision() != before {
 			t.Fatal("duplicate start changed the existing record")
 		}
 		drops := logcheck.Find(r.logger.String(), "event dropped")
@@ -145,7 +145,7 @@ func TestEFR07CompareAndSetCommit(t *testing.T) {
 	t.Run("Two results race for one process", func(t *testing.T) {
 		r := newRig(t, rootYAML(`  start: '{"state":"working","data":{"count":0},"calls":[{"slot":"q","target":"grafana.render_panel","args":{},"timeout":"1m"},{"slot":"r","target":"grafana.render_panel","args":{},"timeout":"1m"}]}'
   result: '{"state":"working","data":{"count":data.count+1}}'`))
-		startEvent(t, r.engine, "SRE-12", "m1", nil)
+		startEvent(t, r.engine, "OPS-12", "m1", nil)
 		commands := r.publisher.bySubject("aegis.cmd.grafana.render_panel")
 		if len(commands) != 2 {
 			t.Fatal("two calls not armed")
@@ -200,7 +200,7 @@ func TestEFR07CompareAndSetCommit(t *testing.T) {
 		// Five updates are the second result's stale commit, the first result's
 		// commit and pending removal, then the second result's fresh commit and
 		// pending removal. The forced conflict therefore caused exactly one re-read.
-		record := currentRecord(t, r, "SRE-12")
+		record := currentRecord(t, r, "OPS-12")
 		if number(record.Data["count"]) != 2 || record.Slots["q"].Status != "completed" || record.Slots["r"].Status != "completed" {
 			t.Fatalf("racing results lost: %#v", record)
 		}
@@ -212,7 +212,7 @@ func TestEFR07CompareAndSetCommit(t *testing.T) {
 		}
 		r := newRig(t, rootYAML(`  start: '{"state":"working","data":{"count":0},"calls":[`+strings.Join(calls, ",")+`]}'
   result: '{"state":"working","data":{"count":data.count+1}}'`))
-		startEvent(t, r.engine, "SRE-12", "m1", nil)
+		startEvent(t, r.engine, "OPS-12", "m1", nil)
 		commands := r.publisher.bySubject("aegis.cmd.grafana.render_panel")
 		var wg sync.WaitGroup
 		errs := make(chan error, 6)
@@ -241,20 +241,20 @@ func TestEFR07CompareAndSetCommit(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		if number(currentRecord(t, r, "SRE-12").Data["count"]) != 6 || len(r.publisher.bySubject("aegis.dlq.proc.enrich")) != 0 {
-			t.Fatalf("fan-in lost answers: %#v", currentRecord(t, r, "SRE-12").Data)
+		if number(currentRecord(t, r, "OPS-12").Data["count"]) != 6 || len(r.publisher.bySubject("aegis.dlq.proc.enrich")) != 0 {
+			t.Fatalf("fan-in lost answers: %#v", currentRecord(t, r, "OPS-12").Data)
 		}
 	})
 	t.Run("Revision conflict exhausts with bounded delay", func(t *testing.T) {
 		r := newRig(t, rootYAML(`  start: '{"state":"working"}'
   signal: '{"state":"working"}'`))
-		startEvent(t, r.engine, "SRE-12", "m1", nil)
+		startEvent(t, r.engine, "OPS-12", "m1", nil)
 		attempts := 0
 		r.proc.beforeUpdate = func(key string, revision uint64) {
 			attempts++
 		}
 		r.proc.failUpdates = 100
-		err := signalEvent(r.engine, "aegis.ticket", "SRE-12", "m2", 2)
+		err := signalEvent(r.engine, "aegis.ticket", "OPS-12", "m2", 2)
 		var retry *CASRetryError
 		if !errors.As(err, &retry) || retry.Delay < 100*time.Millisecond || retry.Delay > 500*time.Millisecond {
 			t.Fatalf("conflict outcome %v", err)
@@ -269,8 +269,8 @@ func TestEFR08AtomicPendingOutbox(t *testing.T) {
 	t.Run("Concurrent flushes remove exact ids", func(t *testing.T) {
 		r := newRig(t, rootYAML(`  start: '{"state":"working"}'
   signal: '{"state":"working"}'`))
-		startEvent(t, r.engine, "SRE-12", "m1", nil)
-		record := currentRecord(t, r, "SRE-12")
+		startEvent(t, r.engine, "OPS-12", "m1", nil)
+		record := currentRecord(t, r, "OPS-12")
 		record.Pending = []PendingItem{{ID: "3.0", Kind: "publish", Subject: "aegis.one", MsgID: "one", Data: []byte(`{}`)}, {ID: "3.1", Kind: "publish", Subject: "aegis.two", MsgID: "two", Data: []byte(`{}`)}, {ID: "4.0", Kind: "publish", Subject: "aegis.three", MsgID: "three", Data: []byte(`{}`)}}
 		if err := r.engine.saveRecord(context.Background(), record); err != nil {
 			t.Fatal(err)
@@ -279,7 +279,7 @@ func TestEFR08AtomicPendingOutbox(t *testing.T) {
 		if err := r.engine.removePending(context.Background(), record.location, []string{"3.0", "3.1"}); err != nil {
 			t.Fatal(err)
 		}
-		record = currentRecord(t, r, "SRE-12")
+		record = currentRecord(t, r, "OPS-12")
 		if len(record.Pending) != 1 || record.Pending[0].ID != "4.0" {
 			t.Fatalf("wrong pending removed: %#v", record.Pending)
 		}
@@ -293,8 +293,8 @@ func TestEFR08AtomicPendingOutbox(t *testing.T) {
 			}
 			return nil
 		}
-		_ = signalEvent(r.engine, "aegis.ticket", "SRE-12", "m1", 1)
-		record := currentRecord(t, r, "SRE-12")
+		_ = signalEvent(r.engine, "aegis.ticket", "OPS-12", "m1", 1)
+		record := currentRecord(t, r, "OPS-12")
 		if len(record.Pending) < 2 {
 			t.Fatalf("commands were not committed pending: %#v", record.Pending)
 		}
@@ -305,14 +305,14 @@ func TestEFR08AtomicPendingOutbox(t *testing.T) {
 			}
 		}
 		r.publisher.hook = nil
-		if err := signalEvent(r.engine, "aegis.ticket", "SRE-12", "m2", 2); err != nil {
+		if err := signalEvent(r.engine, "aegis.ticket", "OPS-12", "m2", 2); err != nil {
 			t.Fatal(err)
 		}
 		commands := r.publisher.bySubject("aegis.cmd.grafana.render_panel")
 		if len(commands) != 2 || commands[0].MsgID != original[0] || commands[1].MsgID != original[1] {
 			t.Fatalf("pending replay changed order/ids: %#v original %v", commands, original)
 		}
-		if len(currentRecord(t, r, "SRE-12").Pending) != 0 {
+		if len(currentRecord(t, r, "OPS-12").Pending) != 0 {
 			t.Fatal("pending not removed after replay")
 		}
 	})
@@ -323,18 +323,18 @@ func TestEFR09WaitingSlotLifecycle(t *testing.T) {
 		r := newRig(t, rootYAML(`  start: '{"state":"working","calls":[{"slot":"render.0","target":"grafana.render_panel","args":{},"timeout":"1m"}]}'
   result: '{"state":"working"}'
   signal: '{"state":"working","calls":[{"slot":"render.0","target":"grafana.render_panel","args":{},"timeout":"1m"}]}'`))
-		startEvent(t, r.engine, "SRE-12", "m1", nil)
+		startEvent(t, r.engine, "OPS-12", "m1", nil)
 		first := latestCommand(t, r)
 		if err := respondToCommand(t, r.engine, first, "failed", 2); err != nil {
 			t.Fatal(err)
 		}
-		if currentRecord(t, r, "SRE-12").Slots["render.0"].Status != "failed" {
+		if currentRecord(t, r, "OPS-12").Slots["render.0"].Status != "failed" {
 			t.Fatal("failure did not complete generation 1")
 		}
-		if err := signalEvent(r.engine, "aegis.ticket", "SRE-12", "m2", 3); err != nil {
+		if err := signalEvent(r.engine, "aegis.ticket", "OPS-12", "m2", 3); err != nil {
 			t.Fatal(err)
 		}
-		slot := currentRecord(t, r, "SRE-12").Slots["render.0"]
+		slot := currentRecord(t, r, "OPS-12").Slots["render.0"]
 		if slot.Status != "armed" || slot.Gen != 2 || slot.CmdID == first.CmdID {
 			t.Fatalf("re-arm slot %#v", slot)
 		}
@@ -342,8 +342,8 @@ func TestEFR09WaitingSlotLifecycle(t *testing.T) {
 	t.Run("Slot count boundary", func(t *testing.T) {
 		text := strings.Replace(rootYAML(`  start: '{"state":"working","calls":[{"slot":"a","target":"grafana.render_panel","args":{},"timeout":"1m"},{"slot":"b","target":"grafana.render_panel","args":{},"timeout":"1m"}]}'`), "max_slots: 8", "max_slots: 1", 1)
 		r := newRig(t, text)
-		startEvent(t, r.engine, "SRE-12", "m1", nil)
-		if currentRecord(t, r, "SRE-12").Class != "transition_error" || len(r.publisher.bySubject("aegis.cmd.grafana.render_panel")) != 0 {
+		startEvent(t, r.engine, "OPS-12", "m1", nil)
+		if currentRecord(t, r, "OPS-12").Class != "transition_error" || len(r.publisher.bySubject("aegis.cmd.grafana.render_panel")) != 0 {
 			t.Fatal("max_slots violation was not atomic")
 		}
 	})
@@ -353,12 +353,12 @@ func TestEFR10MandatoryCallDeadline(t *testing.T) {
 	t.Run("Call issued after a backlog", func(t *testing.T) {
 		r := newRig(t, rootYAML(`  start: '{"state":"working","calls":[{"slot":"q","target":"grafana.render_panel","args":{},"timeout":"1m"}]}'`))
 		r.clock.Set(time.Date(2026, 11, 22, 10, 30, 0, 0, time.UTC))
-		startEvent(t, r.engine, "SRE-12", "m1", nil)
+		startEvent(t, r.engine, "OPS-12", "m1", nil)
 		command := latestCommand(t, r)
 		if command.NotAfter != "2026-11-22T10:31:00.000Z" {
 			t.Fatalf("not_after %s", command.NotAfter)
 		}
-		slot := currentRecord(t, r, "SRE-12").Slots["q"]
+		slot := currentRecord(t, r, "OPS-12").Slots["q"]
 		if formatTime(slot.Deadline) != command.NotAfter || formatTime(slot.CommitAt) != "2026-11-22T10:30:00.000Z" {
 			t.Fatalf("slot times %#v", slot)
 		}
@@ -366,7 +366,7 @@ func TestEFR10MandatoryCallDeadline(t *testing.T) {
 	t.Run("Effector never answers", func(t *testing.T) {
 		r := newRig(t, rootYAML(`  start: '{"state":"working","calls":[{"slot":"q","target":"grafana.render_panel","args":{},"timeout":"1m"}]}'
   result: '{"state":"working","data":{"status":result.status,"class":result.error.class}}'`))
-		startEvent(t, r.engine, "SRE-12", "m1", nil)
+		startEvent(t, r.engine, "OPS-12", "m1", nil)
 		timers, _ := r.scheduler.snapshot()
 		var deadline Timer
 		for _, timer := range timers {
@@ -380,7 +380,7 @@ func TestEFR10MandatoryCallDeadline(t *testing.T) {
 		if err := r.engine.Handle(context.Background(), timerDelivery(t, r, deadline)); err != nil {
 			t.Fatal(err)
 		}
-		record := currentRecord(t, r, "SRE-12")
+		record := currentRecord(t, r, "OPS-12")
 		if record.Slots["q"].Status != "timed_out" || record.Data["status"] != "expired" || record.Data["class"] != "expired" {
 			t.Fatalf("timeout result %#v", record)
 		}
@@ -402,13 +402,13 @@ func TestEFR10MandatoryCallDeadline(t *testing.T) {
 	t.Run("Millisecond deadline and not_after are the same instant", func(t *testing.T) {
 		r := newRig(t, rootYAML(`  start: '{"state":"working","calls":[{"slot":"q","target":"grafana.render_panel","args":{},"timeout":"1m"}]}'`))
 		r.clock.Set(time.Date(2026, 11, 22, 10, 0, 0, 123456789, time.UTC))
-		startEvent(t, r.engine, "SRE-12", "nanos", nil)
+		startEvent(t, r.engine, "OPS-12", "nanos", nil)
 		command := latestCommand(t, r)
 		notAfter, ok := parseTime(command.NotAfter)
 		if !ok {
 			t.Fatalf("invalid not_after %q", command.NotAfter)
 		}
-		slot := currentRecord(t, r, "SRE-12").Slots["q"]
+		slot := currentRecord(t, r, "OPS-12").Slots["q"]
 		if !slot.Deadline.Equal(notAfter) || slot.CommitAt.Nanosecond() != 123000000 {
 			t.Fatalf("deadline %s and not_after %s differ; commit %s", slot.Deadline, notAfter, slot.CommitAt)
 		}
@@ -420,12 +420,12 @@ func TestEFR11DeterministicCommandIdentifier(t *testing.T) {
 		r := newRig(t, rootYAML(`  start: '{"state":"working","calls":[{"slot":"att.0","target":"grafana.render_panel","args":{"x":1},"timeout":"1m"}]}'
   result: '{"state":"working"}'
   signal: '{"state":"working","calls":[{"slot":"att.0","target":"grafana.render_panel","args":{"x":1},"timeout":"1m"}]}'`))
-		startEvent(t, r.engine, "SRE-12", "m1", nil)
+		startEvent(t, r.engine, "OPS-12", "m1", nil)
 		first := latestCommand(t, r)
 		if err := respondToCommand(t, r.engine, first, "failed", 2); err != nil {
 			t.Fatal(err)
 		}
-		if err := signalEvent(r.engine, "aegis.ticket", "SRE-12", "m2", 3); err != nil {
+		if err := signalEvent(r.engine, "aegis.ticket", "OPS-12", "m2", 3); err != nil {
 			t.Fatal(err)
 		}
 		second := latestCommand(t, r)
@@ -436,20 +436,20 @@ func TestEFR11DeterministicCommandIdentifier(t *testing.T) {
 	t.Run("Transition re-evaluated after lost commit acknowledgement", func(t *testing.T) {
 		r := newRig(t, rootYAML(`  start: '{"state":"working"}'
   signal: '{"state":"working","calls":[{"slot":"q","target":"grafana.render_panel","args":{"unicode":"✓","nested":{"b":2,"a":1}},"timeout":"1m"}]}'`))
-		startEvent(t, r.engine, "SRE-12", "m1", nil)
+		startEvent(t, r.engine, "OPS-12", "m1", nil)
 		ids := []string{}
 		r.proc.beforeUpdate = func(key string, revision uint64) {
 			ids = append(ids, "attempt")
 		}
 		r.proc.failUpdates = 1
-		if err := signalEvent(r.engine, "aegis.ticket", "SRE-12", "m2", 2); err != nil {
+		if err := signalEvent(r.engine, "aegis.ticket", "OPS-12", "m2", 2); err != nil {
 			t.Fatal(err)
 		}
 		if len(ids) < 2 {
 			t.Fatal("event was not re-evaluated")
 		}
 		command := latestCommand(t, r)
-		pid := ProcessID("enrich", "SRE-12")
+		pid := ProcessID("enrich", "OPS-12")
 		want, effect, err := CommandIdentity(pid, "q", 1, "grafana.render_panel", command.Args)
 		if err != nil || command.CmdID != want || command.EffectKey != effect {
 			t.Fatalf("re-evaluation identity mismatch: %#v want %s", command, want)
@@ -463,13 +463,13 @@ func TestEFR11DeterministicCommandIdentifier(t *testing.T) {
 		// independently of this package (python3 hashlib over that exact
 		// preimage), so a drifted formula or canonical encoding fails here even
 		// when CommandIdentity agrees with itself.
-		const pid = "1faba1080e796c76f6881344d86ad728" // ProcessID("enrich", "SRE-12")
+		const pid = "58ea9ea11c8d883a8b83ffa5b19d4026" // ProcessID("enrich", "OPS-12")
 		args := map[string]any{"unicode": "✓", "nested": map[string]any{"b": 2, "a": 1}, "list": []any{3, 1, 2}}
 		cmdID, _, err := CommandIdentity(pid, "q", 2, "grafana.render_panel", args)
 		if err != nil {
 			t.Fatal(err)
 		}
-		const want = "be85ba023aea1e4641637baba362cc628e15fcc6"
+		const want = "4b0f40c3d63781048d81116fa5cec09527fac442"
 		if cmdID != want {
 			t.Fatalf("cmd_id %s, want the spec-formula digest %s", cmdID, want)
 		}
@@ -477,7 +477,7 @@ func TestEFR11DeterministicCommandIdentifier(t *testing.T) {
 	t.Run("Opts never change the published cmd_id", func(t *testing.T) {
 		publishWithOpts := func(opts string) Command {
 			r := newRig(t, rootYAML(`  start: '{"state":"working","calls":[{"slot":"q","target":"grafana.render_panel","args":{"x":1},"timeout":"1m"`+opts+`}]}'`))
-			startEvent(t, r.engine, "SRE-12", "m1", nil)
+			startEvent(t, r.engine, "OPS-12", "m1", nil)
 			return latestCommand(t, r)
 		}
 		first := publishWithOpts(`,"opts":{"wait_signal_after_ms":500}`)
@@ -496,19 +496,19 @@ func TestEFR12ResultMatching(t *testing.T) {
 		r := newRig(t, rootYAML(`  start: '{"state":"working","calls":[{"slot":"render.0","target":"grafana.render_panel","args":{},"timeout":"1m"}]}'
   result: '{"state":"working"}'
   signal: '{"state":"working","calls":[{"slot":"render.0","target":"grafana.render_panel","args":{},"timeout":"1m"}]}'`))
-		startEvent(t, r.engine, "SRE-12", "m1", nil)
+		startEvent(t, r.engine, "OPS-12", "m1", nil)
 		first := latestCommand(t, r)
 		if err := respondToCommand(t, r.engine, first, "failed", 2); err != nil {
 			t.Fatal(err)
 		}
-		if err := signalEvent(r.engine, "aegis.ticket", "SRE-12", "m2", 3); err != nil {
+		if err := signalEvent(r.engine, "aegis.ticket", "OPS-12", "m2", 3); err != nil {
 			t.Fatal(err)
 		}
-		before := currentRecord(t, r, "SRE-12").Revision()
+		before := currentRecord(t, r, "OPS-12").Revision()
 		if err := respondToCommand(t, r.engine, first, "ok", 4); err != nil {
 			t.Fatal(err)
 		}
-		if currentRecord(t, r, "SRE-12").Revision() != before {
+		if currentRecord(t, r, "OPS-12").Revision() != before {
 			t.Fatal("stale generation changed record")
 		}
 		assertLogContains(t, r, "result dropped", "stale_generation")
@@ -516,26 +516,26 @@ func TestEFR12ResultMatching(t *testing.T) {
 		if err := respondToCommand(t, r.engine, second, "ok", 5); err != nil {
 			t.Fatal(err)
 		}
-		before = currentRecord(t, r, "SRE-12").Revision()
+		before = currentRecord(t, r, "OPS-12").Revision()
 		if err := respondToCommand(t, r.engine, second, "ok", 6); err != nil {
 			t.Fatal(err)
 		}
-		if currentRecord(t, r, "SRE-12").Revision() != before {
+		if currentRecord(t, r, "OPS-12").Revision() != before {
 			t.Fatal("duplicate completion changed record")
 		}
 		assertLogContains(t, r, "result dropped", "not_armed")
 	})
 	t.Run("Result on terminal process is acknowledged and dropped", func(t *testing.T) {
 		r := newRig(t, rootYAML(`  start: '{"state":"done","result":{"status":"ok","output":{"outcome":"complete"}}}'`))
-		startEvent(t, r.engine, "SRE-12", "m1", nil)
-		record := currentRecord(t, r, "SRE-12")
+		startEvent(t, r.engine, "OPS-12", "m1", nil)
+		record := currentRecord(t, r, "OPS-12")
 		before := record.Revision()
 		late := Command{CmdID: "late", Corr: "late-corr", ReplyTo: "aegis.res.enrich",
 			Caller: Caller{Type: "enrich", PID: record.PID, Slot: "q", Gen: 1}}
 		if err := respondToCommand(t, r.engine, late, "ok", 2); err != nil {
 			t.Fatalf("terminal result was not acknowledged: %v", err)
 		}
-		if currentRecord(t, r, "SRE-12").Revision() != before {
+		if currentRecord(t, r, "OPS-12").Revision() != before {
 			t.Fatal("terminal result changed the record")
 		}
 		drops := logcheck.Find(r.logger.String(), "result dropped")
@@ -546,14 +546,14 @@ func TestEFR12ResultMatching(t *testing.T) {
 	t.Run("Unknown slot is acknowledged and dropped", func(t *testing.T) {
 		r := newRig(t, rootYAML(`  start: '{"state":"working","calls":[{"slot":"q","target":"grafana.render_panel","args":{},"timeout":"1m"}]}'
   result: '{"state":"working"}'`))
-		startEvent(t, r.engine, "SRE-12", "m1", nil)
+		startEvent(t, r.engine, "OPS-12", "m1", nil)
 		command := latestCommand(t, r)
 		command.Caller.Slot = "missing"
-		before := currentRecord(t, r, "SRE-12").Revision()
+		before := currentRecord(t, r, "OPS-12").Revision()
 		if err := respondToCommand(t, r.engine, command, "ok", 2); err != nil {
 			t.Fatalf("unknown-slot result was not acknowledged: %v", err)
 		}
-		if currentRecord(t, r, "SRE-12").Revision() != before {
+		if currentRecord(t, r, "OPS-12").Revision() != before {
 			t.Fatal("unknown-slot result changed the record")
 		}
 		drops := logcheck.Find(r.logger.String(), "result dropped")
@@ -564,14 +564,14 @@ func TestEFR12ResultMatching(t *testing.T) {
 	t.Run("Command identity mismatch is acknowledged and dropped", func(t *testing.T) {
 		r := newRig(t, rootYAML(`  start: '{"state":"working","calls":[{"slot":"q","target":"grafana.render_panel","args":{},"timeout":"1m"}]}'
   result: '{"state":"working"}'`))
-		startEvent(t, r.engine, "SRE-12", "m1", nil)
+		startEvent(t, r.engine, "OPS-12", "m1", nil)
 		command := latestCommand(t, r)
 		command.CmdID = "different-command"
-		before := currentRecord(t, r, "SRE-12").Revision()
+		before := currentRecord(t, r, "OPS-12").Revision()
 		if err := respondToCommand(t, r.engine, command, "ok", 2); err != nil {
 			t.Fatalf("mismatched result was not acknowledged: %v", err)
 		}
-		if currentRecord(t, r, "SRE-12").Revision() != before {
+		if currentRecord(t, r, "OPS-12").Revision() != before {
 			t.Fatal("mismatched result changed the record")
 		}
 		drops := logcheck.Find(r.logger.String(), "result dropped")
@@ -581,7 +581,7 @@ func TestEFR12ResultMatching(t *testing.T) {
 	})
 	t.Run("Mismatch truth table", func(t *testing.T) {
 		r := newRig(t, rootYAML("  start: '{\"state\":\"working\"}'"))
-		record := eRecordForSize(r, "SRE-12")
+		record := eRecordForSize(r, "OPS-12")
 		record.Slots["q"] = &Slot{Status: "armed", Gen: 2, CmdID: "C", Corr: "corr"}
 		for name, tc := range map[string]struct {
 			slot, cmd, corr string
@@ -608,7 +608,7 @@ func TestEFR13EventDeduplication(t *testing.T) {
 		r := newRig(t, rootYAML(`  start: '{"state":"working","data":{"count":0},"timers":[{"name":"repeat","after":"1s"}]}'
   timer: '{"state":"working","data":{"count":data.count+1}}'
   signal: '{"state":"working","timers":[{"name":"repeat","after":"1s"}]}'`))
-		startEvent(t, r.engine, "SRE-12", "m1", nil)
+		startEvent(t, r.engine, "OPS-12", "m1", nil)
 		timers, _ := r.scheduler.snapshot()
 		var first Timer
 		for _, timer := range timers {
@@ -619,15 +619,15 @@ func TestEFR13EventDeduplication(t *testing.T) {
 		if err := r.engine.Handle(context.Background(), timerDelivery(t, r, first)); err != nil {
 			t.Fatal(err)
 		}
-		before := currentRecord(t, r, "SRE-12").Revision()
+		before := currentRecord(t, r, "OPS-12").Revision()
 		if err := r.engine.Handle(context.Background(), timerDelivery(t, r, first)); err != nil {
 			t.Fatal(err)
 		}
-		if currentRecord(t, r, "SRE-12").Revision() != before || number(currentRecord(t, r, "SRE-12").Data["count"]) != 1 {
+		if currentRecord(t, r, "OPS-12").Revision() != before || number(currentRecord(t, r, "OPS-12").Data["count"]) != 1 {
 			t.Fatal("fired timer was applied twice")
 		}
 		assertLogContains(t, r, "event dropped", "stale_timer")
-		if err := signalEvent(r.engine, "aegis.ticket", "SRE-12", "m2", 2); err != nil {
+		if err := signalEvent(r.engine, "aegis.ticket", "OPS-12", "m2", 2); err != nil {
 			t.Fatal(err)
 		}
 		timers, _ = r.scheduler.snapshot()
@@ -643,28 +643,28 @@ func TestEFR13EventDeduplication(t *testing.T) {
 		if err := r.engine.Handle(context.Background(), timerDelivery(t, r, second)); err != nil {
 			t.Fatal(err)
 		}
-		if number(currentRecord(t, r, "SRE-12").Data["count"]) != 2 {
+		if number(currentRecord(t, r, "OPS-12").Data["count"]) != 2 {
 			t.Fatal("re-armed timer did not apply once")
 		}
 	})
 	t.Run("Retained event window evicts sixty fifth", func(t *testing.T) {
 		r := newRig(t, rootYAML(`  start: '{"state":"working"}'
   signal: '{"state":"working"}'`))
-		startEvent(t, r.engine, "SRE-12", "event-0", nil)
+		startEvent(t, r.engine, "OPS-12", "event-0", nil)
 		for i := 1; i <= 64; i++ {
-			if err := signalEvent(r.engine, "aegis.ticket", "SRE-12", fmt.Sprintf("event-%d", i), uint64(i+1)); err != nil {
+			if err := signalEvent(r.engine, "aegis.ticket", "OPS-12", fmt.Sprintf("event-%d", i), uint64(i+1)); err != nil {
 				t.Fatal(err)
 			}
 		}
-		record := currentRecord(t, r, "SRE-12")
+		record := currentRecord(t, r, "OPS-12")
 		if len(record.EventIDs) != 64 || record.EventIDs[0] != "event-1" || containsString(record.EventIDs, "event-0") {
 			t.Fatalf("event window %#v", record.EventIDs)
 		}
 		before := record.Revision()
-		if err := signalEvent(r.engine, "aegis.ticket", "SRE-12", "event-64", 100); err != nil {
+		if err := signalEvent(r.engine, "aegis.ticket", "OPS-12", "event-64", 100); err != nil {
 			t.Fatal(err)
 		}
-		if currentRecord(t, r, "SRE-12").Revision() != before {
+		if currentRecord(t, r, "OPS-12").Revision() != before {
 			t.Fatal("retained event was re-evaluated")
 		}
 	})
@@ -674,12 +674,12 @@ func TestEFR14TransitionErrorsTerminal(t *testing.T) {
 	t.Run("CEL error in result handler", func(t *testing.T) {
 		r := newRig(t, rootYAML(`  start: '{"state":"working","calls":[{"slot":"q","target":"grafana.render_panel","args":{},"timeout":"1m"}]}'
   result: '{"state":slots["missing"].state}'`))
-		startEvent(t, r.engine, "SRE-12", "m1", nil)
+		startEvent(t, r.engine, "OPS-12", "m1", nil)
 		command := latestCommand(t, r)
 		if err := respondToCommand(t, r.engine, command, "ok", 2); err != nil {
 			t.Fatalf("CEL error caused redelivery: %v", err)
 		}
-		record := currentRecord(t, r, "SRE-12")
+		record := currentRecord(t, r, "OPS-12")
 		if record.Status != "failed" || record.Class != "transition_error" || record.Slots["q"].Status != "cancelled" {
 			t.Fatalf("CEL error outcome %#v", record)
 		}
@@ -688,11 +688,11 @@ func TestEFR14TransitionErrorsTerminal(t *testing.T) {
 	t.Run("Transition failure does not echo secret values", func(t *testing.T) {
 		r := newRig(t, rootYAML(`  start: '{"state":"working"}'
   signal: '{"state":event.data.secret}'`))
-		startEvent(t, r.engine, "SRE-12", "m1", nil)
-		if err := r.engine.Handle(context.Background(), Delivery{Subject: "aegis.ticket", Data: mustJSONDirect(map[string]any{"ticket": "SRE-12", "secret": "canary-token"}), MsgID: "m2", Seq: 2}); err != nil {
+		startEvent(t, r.engine, "OPS-12", "m1", nil)
+		if err := r.engine.Handle(context.Background(), Delivery{Subject: "aegis.ticket", Data: mustJSONDirect(map[string]any{"ticket": "OPS-12", "secret": "canary-token"}), MsgID: "m2", Seq: 2}); err != nil {
 			t.Fatal(err)
 		}
-		record := currentRecord(t, r, "SRE-12")
+		record := currentRecord(t, r, "OPS-12")
 		errorValue, _ := record.Result["error"].(map[string]any)
 		if message, _ := errorValue["message"].(string); strings.Contains(message, "canary-token") || message != "transition_error" {
 			t.Fatalf("terminal error echoed a transition value: %#v", errorValue)
@@ -710,7 +710,7 @@ func TestEFR15ProcessModuleCalls(t *testing.T) {
 		r := newRig(t, text)
 		child := newRig(t, callableYAML("panel_render_attach", "grafana.render_panel", `  start: '{"state":"done","result":{"status":"ok","output":{"outcome":"complete"}}}'`))
 		r.modules[child.def.Name] = child.def
-		startEvent(t, r.engine, "SRE-12", "m1", nil)
+		startEvent(t, r.engine, "OPS-12", "m1", nil)
 		invocation := latestCommand(t, r)
 		if invocation.Target != "proc" || invocation.Op != "panel_render_attach" {
 			t.Fatalf("module command frame %#v", invocation)
@@ -725,7 +725,7 @@ func TestEFR15ProcessModuleCalls(t *testing.T) {
 		if err := r.engine.Handle(context.Background(), Delivery{Subject: "aegis.res.enrich", Data: results[0].Data, MsgID: results[0].MsgID, Seq: 3}); err != nil {
 			t.Fatal(err)
 		}
-		record := currentRecord(t, r, "SRE-12")
+		record := currentRecord(t, r, "OPS-12")
 		if record.Status != "completed" || record.Slots["render"].Status != "completed" {
 			t.Fatalf("parent did not finish: %#v", record)
 		}
@@ -742,7 +742,7 @@ func TestEFR15ProcessModuleCalls(t *testing.T) {
 		r.engine.resolver = ResolverFunc(func(context.Context, string) (TargetResolution, error) {
 			return TargetResolution{Status: "unknown"}, nil
 		})
-		startEvent(t, r.engine, "SRE-12", "m1", nil)
+		startEvent(t, r.engine, "OPS-12", "m1", nil)
 		if len(r.publisher.bySubject("aegis.cmd.grafana.render_panel")) != 0 {
 			t.Fatal("unknown target command published")
 		}
@@ -757,7 +757,7 @@ func TestEFR15ProcessModuleCalls(t *testing.T) {
 		if err := r.engine.Handle(context.Background(), Delivery{Subject: "aegis.res.enrich", Data: results[0].Data, MsgID: results[0].MsgID, Seq: 2}); err != nil {
 			t.Fatal(err)
 		}
-		record := currentRecord(t, r, "SRE-12")
+		record := currentRecord(t, r, "OPS-12")
 		if record.Status != "running" || record.Data["code"] != "target_unknown" {
 			t.Fatalf("type did not continue: %#v", record)
 		}
@@ -767,7 +767,7 @@ func TestEFR15ProcessModuleCalls(t *testing.T) {
 func TestEFR16ProcessLimits(t *testing.T) {
 	t.Run("Lifetime expires while waiting", func(t *testing.T) {
 		r := newRig(t, rootYAML(`  start: '{"state":"working","calls":[{"slot":"q","target":"grafana.render_panel","args":{},"timeout":"1m"}]}'`))
-		startEvent(t, r.engine, "SRE-12", "m1", nil)
+		startEvent(t, r.engine, "OPS-12", "m1", nil)
 		timers, _ := r.scheduler.snapshot()
 		var lifetime Timer
 		for _, timer := range timers {
@@ -778,7 +778,7 @@ func TestEFR16ProcessLimits(t *testing.T) {
 		if err := r.engine.Handle(context.Background(), timerDelivery(t, r, lifetime)); err != nil {
 			t.Fatal(err)
 		}
-		record := currentRecord(t, r, "SRE-12")
+		record := currentRecord(t, r, "OPS-12")
 		if record.Status != "failed" || record.Class != "expired" || record.Slots["q"].Status != "cancelled" {
 			t.Fatalf("lifetime outcome %#v", record)
 		}
@@ -809,16 +809,16 @@ func TestEFR16ProcessLimits(t *testing.T) {
 	t.Run("Maximum transitions boundary", func(t *testing.T) {
 		r := newRig(t, rootYAML(`  start: '{"state":"working"}'
   signal: '{"state":"working"}'`))
-		startEvent(t, r.engine, "SRE-12", "m1", nil)
-		record := currentRecord(t, r, "SRE-12")
+		startEvent(t, r.engine, "OPS-12", "m1", nil)
+		record := currentRecord(t, r, "OPS-12")
 		record.Transitions = 1000
 		if err := r.engine.saveRecord(context.Background(), record); err != nil {
 			t.Fatal(err)
 		}
-		if err := signalEvent(r.engine, "aegis.ticket", "SRE-12", "m2", 2); err != nil {
+		if err := signalEvent(r.engine, "aegis.ticket", "OPS-12", "m2", 2); err != nil {
 			t.Fatal(err)
 		}
-		if currentRecord(t, r, "SRE-12").Class != "transition_error" {
+		if currentRecord(t, r, "OPS-12").Class != "transition_error" {
 			t.Fatal("transition 1001 was accepted for a bounded process")
 		}
 	})
@@ -874,13 +874,13 @@ func TestEFR18Cancellation(t *testing.T) {
 		r.modules[child.def.Name] = child.def
 		r.publisher.hook = func(p Publication) error {
 			if p.Subject == "aegis.sig.context_alert" {
-				if currentRecord(t, r, "SRE-12").Slots["ctx"].Status != "timed_out" {
+				if currentRecord(t, r, "OPS-12").Slots["ctx"].Status != "timed_out" {
 					t.Fatal("cancel published before timeout commit")
 				}
 			}
 			return nil
 		}
-		startEvent(t, r.engine, "SRE-12", "m1", nil)
+		startEvent(t, r.engine, "OPS-12", "m1", nil)
 		timers, _ := r.scheduler.snapshot()
 		var deadline Timer
 		for _, timer := range timers {
@@ -904,16 +904,16 @@ func TestEFR18Cancellation(t *testing.T) {
 		r := newRig(t, rootYAML(`  start: '{"state":"working","calls":[{"slot":"snap","target":"grafana.render_panel","args":{},"timeout":"1m"}]}'
   result: '{"state":"working"}'
   signal: '{"state":"working","cancel":["snap"]}'`))
-		startEvent(t, r.engine, "SRE-12", "m1", nil)
+		startEvent(t, r.engine, "OPS-12", "m1", nil)
 		command := latestCommand(t, r)
-		if err := signalEvent(r.engine, "aegis.ticket", "SRE-12", "m2", 2); err != nil {
+		if err := signalEvent(r.engine, "aegis.ticket", "OPS-12", "m2", 2); err != nil {
 			t.Fatal(err)
 		}
-		before := currentRecord(t, r, "SRE-12").Revision()
+		before := currentRecord(t, r, "OPS-12").Revision()
 		if err := respondToCommand(t, r.engine, command, "ok", 3); err != nil {
 			t.Fatal(err)
 		}
-		if currentRecord(t, r, "SRE-12").Revision() != before {
+		if currentRecord(t, r, "OPS-12").Revision() != before {
 			t.Fatal("late result changed cancelled slot")
 		}
 		assertLogContains(t, r, "result dropped", "not_armed")
@@ -929,11 +929,11 @@ func TestEFR21OpenLifetimeRootProcess(t *testing.T) {
 	}
 	t.Run("Transition arms reserved idle timer", func(t *testing.T) {
 		r := newRig(t, openYAML("", `  start: '{"state":"working","timers":[{"name":"sys:idle","after":"1h"}]}'`))
-		startEvent(t, r.engine, "SRE-12", "m1", nil)
-		if currentRecord(t, r, "SRE-12").Class != "transition_error" {
+		startEvent(t, r.engine, "OPS-12", "m1", nil)
+		if currentRecord(t, r, "OPS-12").Class != "transition_error" {
 			t.Fatal("reserved timer was accepted")
 		}
-		for _, timer := range currentRecord(t, r, "SRE-12").Timers {
+		for _, timer := range currentRecord(t, r, "OPS-12").Timers {
 			if timer.Status == "pending" {
 				t.Fatalf("timer armed after failure: %#v", timer)
 			}
@@ -943,11 +943,11 @@ func TestEFR21OpenLifetimeRootProcess(t *testing.T) {
 		r := newRig(t, openYAML("close_on: [aegis.ticket.closed]\n", `  start: '{"state":"working","calls":[{"slot":"snap","target":"grafana.render_panel","args":{},"timeout":"1m"}]}'
   signal: '{"state":"working"}'
   result: '{"state":"working"}'`))
-		startEvent(t, r.engine, "SRE-12", "m1", nil)
-		if err := signalEvent(r.engine, "aegis.ticket.closed", "SRE-12", "m2", 2); err != nil {
+		startEvent(t, r.engine, "OPS-12", "m1", nil)
+		if err := signalEvent(r.engine, "aegis.ticket.closed", "OPS-12", "m2", 2); err != nil {
 			t.Fatal(err)
 		}
-		record := currentRecord(t, r, "SRE-12")
+		record := currentRecord(t, r, "OPS-12")
 		if record.Status != "closed" || record.Slots["snap"].Status != "cancelled" {
 			t.Fatalf("close outcome %#v", record)
 		}
@@ -956,17 +956,17 @@ func TestEFR21OpenLifetimeRootProcess(t *testing.T) {
 		r := newRig(t, openYAML("", `  start: '{"state":"working","calls":[{"slot":"ctx","target":"grafana.render_panel","args":{},"timeout":"1m"}]}'
   signal: '{"state":"working"}'
   result: '{"state":"done","result":{"status":"ok","output":{"outcome":"complete"}}}'`))
-		startEvent(t, r.engine, "SRE-12", "m1", nil)
-		if err := signalEvent(r.engine, "aegis.ticket.closed", "SRE-12", "m2", 2); err != nil {
+		startEvent(t, r.engine, "OPS-12", "m1", nil)
+		if err := signalEvent(r.engine, "aegis.ticket.closed", "OPS-12", "m2", 2); err != nil {
 			t.Fatal(err)
 		}
-		if currentRecord(t, r, "SRE-12").Status != "running" {
+		if currentRecord(t, r, "OPS-12").Status != "running" {
 			t.Fatal("closing signal forced termination without close_on")
 		}
 		if err := respondToCommand(t, r.engine, latestCommand(t, r), "ok", 3); err != nil {
 			t.Fatal(err)
 		}
-		if currentRecord(t, r, "SRE-12").Status != "completed" {
+		if currentRecord(t, r, "OPS-12").Status != "completed" {
 			t.Fatal("terminal result did not finish plan")
 		}
 	})
@@ -976,8 +976,8 @@ func TestEFR21OpenLifetimeRootProcess(t *testing.T) {
   result: '{"state":"working"}'`)
 		text = strings.Replace(text, "start: [{subject: aegis.ticket, key: 'data.ticket'}]", "start: [{subject: aegis.ticket, key: 'data.ticket'}, {subject: aegis.ticket.repeat, key: 'data.ticket'}]", 1)
 		r := newRig(t, text)
-		startEvent(t, r.engine, "SRE-12", "m1", nil)
-		firstGen := currentRecord(t, r, "SRE-12").Slots["ctx"].Gen
+		startEvent(t, r.engine, "OPS-12", "m1", nil)
+		firstGen := currentRecord(t, r, "OPS-12").Slots["ctx"].Gen
 		timers, _ := r.scheduler.snapshot()
 		var idle Timer
 		for _, timer := range timers {
@@ -991,13 +991,13 @@ func TestEFR21OpenLifetimeRootProcess(t *testing.T) {
 		if err := r.engine.Handle(context.Background(), timerDelivery(t, r, idle)); err != nil {
 			t.Fatal(err)
 		}
-		if currentRecord(t, r, "SRE-12").Status != "expired" {
+		if currentRecord(t, r, "OPS-12").Status != "expired" {
 			t.Fatal("idle did not expire process")
 		}
-		if err := signalEvent(r.engine, "aegis.ticket.repeat", "SRE-12", "m2", 2); err != nil {
+		if err := signalEvent(r.engine, "aegis.ticket.repeat", "OPS-12", "m2", 2); err != nil {
 			t.Fatal(err)
 		}
-		record := currentRecord(t, r, "SRE-12")
+		record := currentRecord(t, r, "OPS-12")
 		if record.Data["restarted"] != true || record.Slots["ctx"].Gen != firstGen+1 || record.Status != "running" {
 			t.Fatalf("restart outcome %#v", record)
 		}
@@ -1005,12 +1005,12 @@ func TestEFR21OpenLifetimeRootProcess(t *testing.T) {
 	t.Run("Idle timer re-armed while slot armed", func(t *testing.T) {
 		r := newRig(t, openYAML("", `  start: '{"state":"working","calls":[{"slot":"ctx","target":"grafana.render_panel","args":{},"timeout":"24h"}]}'
   signal: '{"state":"working"}'`))
-		startEvent(t, r.engine, "SRE-12", "m1", nil)
+		startEvent(t, r.engine, "OPS-12", "m1", nil)
 		r.clock.Advance(time.Hour)
-		if err := signalEvent(r.engine, "aegis.ticket", "SRE-12", "m2", 2); err != nil {
+		if err := signalEvent(r.engine, "aegis.ticket", "OPS-12", "m2", 2); err != nil {
 			t.Fatal(err)
 		}
-		timer := currentRecord(t, r, "SRE-12").Timers["sys:idle"]
+		timer := currentRecord(t, r, "OPS-12").Timers["sys:idle"]
 		if timer == nil || !timer.Due.Equal(r.clock.Now().Add(6*24*time.Hour)) {
 			t.Fatalf("idle due %#v", timer)
 		}
@@ -1018,21 +1018,21 @@ func TestEFR21OpenLifetimeRootProcess(t *testing.T) {
 	t.Run("Open process ignores transition cap", func(t *testing.T) {
 		r := newRig(t, openYAML("", `  start: '{"state":"working"}'
   signal: '{"state":"working"}'`))
-		startEvent(t, r.engine, "SRE-12", "m1", nil)
-		record := currentRecord(t, r, "SRE-12")
+		startEvent(t, r.engine, "OPS-12", "m1", nil)
+		record := currentRecord(t, r, "OPS-12")
 		record.Transitions = 1500
 		if err := r.engine.saveRecord(context.Background(), record); err != nil {
 			t.Fatal(err)
 		}
-		if err := signalEvent(r.engine, "aegis.ticket", "SRE-12", "m2", 2); err != nil {
+		if err := signalEvent(r.engine, "aegis.ticket", "OPS-12", "m2", 2); err != nil {
 			t.Fatal(err)
 		}
-		if currentRecord(t, r, "SRE-12").Transitions != 1501 {
+		if currentRecord(t, r, "OPS-12").Transitions != 1501 {
 			t.Fatal("open process hit max_transitions")
 		}
 	})
 	t.Run("Open ticketed link does not expire and none needs location", func(t *testing.T) {
-		text := strings.Replace(rootYAML(`  start: '{"state":"working","data":{"ticket":"SRE-12"}}'`), "name: enrich", "name: link", 1)
+		text := strings.Replace(rootYAML(`  start: '{"state":"working","data":{"ticket":"OPS-12"}}'`), "name: enrich", "name: link", 1)
 		text = strings.Replace(text, "max_slots: 8\nmax_lifetime: 1h\nmax_transitions: 1000", "lifetime: open\nidle_timeout: none\nrecord: {bucket: data, key: 'link.{key}'}\nmax_slots: 8", 1)
 		r := newRig(t, text)
 		startEvent(t, r.engine, "H", "m1", nil)
@@ -1053,18 +1053,18 @@ func TestEFR21OpenLifetimeRootProcess(t *testing.T) {
 	t.Run("Old created event after close", func(t *testing.T) {
 		r := newRig(t, openYAML("close_on: [aegis.ticket.closed]\n", `  start: '{"state":"working"}'
   signal: '{"state":"working"}'`))
-		startEvent(t, r.engine, "SRE-12", "created", nil)
-		if err := signalEvent(r.engine, "aegis.ticket.closed", "SRE-12", "close", 2); err != nil {
+		startEvent(t, r.engine, "OPS-12", "created", nil)
+		if err := signalEvent(r.engine, "aegis.ticket.closed", "OPS-12", "close", 2); err != nil {
 			t.Fatal(err)
 		}
-		before := currentRecord(t, r, "SRE-12").Revision()
+		before := currentRecord(t, r, "OPS-12").Revision()
 		// The duplicate-window is not relied on: a different delivery sequence
 		// still carries the retained event ID, while an old non-retained start
 		// on a default-location closed record is terminal and cannot restart.
-		if err := signalEvent(r.engine, "aegis.ticket", "SRE-12", "old-after-window", 3); err != nil {
+		if err := signalEvent(r.engine, "aegis.ticket", "OPS-12", "old-after-window", 3); err != nil {
 			t.Fatal(err)
 		}
-		if currentRecord(t, r, "SRE-12").Revision() != before {
+		if currentRecord(t, r, "OPS-12").Revision() != before {
 			t.Fatal("old created event restarted default-location closed record")
 		}
 		assertLogContains(t, r, "event dropped", "terminal_process")
@@ -1099,7 +1099,7 @@ func TestEFR24ReplicaIndependence(t *testing.T) {
 		r := newRig(t, rootYAML(`  start: '{"state":"working","data":{"count":0},"calls":[{"slot":"q","target":"grafana.render_panel","args":{},"timeout":"1m"},{"slot":"r","target":"grafana.render_panel","args":{},"timeout":"1m"}]}'
   result: '{"state":"working","data":{"count":data.count+1}}'`))
 		second := r.newEngine(t)
-		startEvent(t, r.engine, "SRE-12", "m1", nil)
+		startEvent(t, r.engine, "OPS-12", "m1", nil)
 		commands := r.publisher.bySubject("aegis.cmd.grafana.render_panel")
 		var wg sync.WaitGroup
 		errs := make(chan error, 2)
@@ -1122,7 +1122,7 @@ func TestEFR24ReplicaIndependence(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		if number(currentRecord(t, r, "SRE-12").Data["count"]) != 2 {
+		if number(currentRecord(t, r, "OPS-12").Data["count"]) != 2 {
 			t.Fatal("independent replicas lost an event")
 		}
 	})
@@ -1145,13 +1145,13 @@ func TestEFR25WaitingSignalDelivery(t *testing.T) {
 	}
 	t.Run("Waiting before deadline", func(t *testing.T) {
 		r := newRig(t, waitingYAML)
-		startEvent(t, r.engine, "SRE-12", "m1", nil)
+		startEvent(t, r.engine, "OPS-12", "m1", nil)
 		command := latestCommand(t, r)
-		deadline := currentRecord(t, r, "SRE-12").Slots["send"].Deadline
+		deadline := currentRecord(t, r, "OPS-12").Slots["send"].Deadline
 		if err := r.engine.Handle(context.Background(), waitingSignal(r, command, 1, "2026-11-22T10:03:00.000Z")); err != nil {
 			t.Fatal(err)
 		}
-		slot := currentRecord(t, r, "SRE-12").Slots["send"]
+		slot := currentRecord(t, r, "OPS-12").Slots["send"]
 		if slot.Status != "armed" || slot.Gen != 1 || !slot.Deadline.Equal(deadline) || slot.Waiting["expected_start"] != "2026-11-22T10:03:00.000Z" {
 			t.Fatalf("waiting changed bound: %#v", slot)
 		}
@@ -1159,27 +1159,27 @@ func TestEFR25WaitingSignalDelivery(t *testing.T) {
 	})
 	t.Run("Waiting beyond deadline and stale sequence", func(t *testing.T) {
 		r := newRig(t, waitingYAML)
-		startEvent(t, r.engine, "SRE-12", "m1", nil)
+		startEvent(t, r.engine, "OPS-12", "m1", nil)
 		command := latestCommand(t, r)
 		deadline := time.Date(2026, 11, 22, 10, 10, 0, 0, time.UTC)
-		if slot := currentRecord(t, r, "SRE-12").Slots["send"]; !slot.Deadline.Equal(deadline) {
+		if slot := currentRecord(t, r, "OPS-12").Slots["send"]; !slot.Deadline.Equal(deadline) {
 			t.Fatalf("slot deadline = %s, want 10:10", slot.Deadline)
 		}
 		if err := r.engine.Handle(context.Background(), waitingSignal(r, command, 2, "2026-11-22T10:25:00.000Z")); err != nil {
 			t.Fatal(err)
 		}
-		slot := currentRecord(t, r, "SRE-12").Slots["send"]
+		slot := currentRecord(t, r, "OPS-12").Slots["send"]
 		if slot.Waiting["beyond_deadline"] != true || latestCommand(t, r).NotAfter != command.NotAfter {
 			t.Fatalf("beyond deadline not flagged or bound changed: %#v", slot)
 		}
 		if !slot.Deadline.Equal(deadline) || slot.Status != "armed" {
 			t.Fatalf("beyond-deadline wait moved the slot bound: %#v", slot)
 		}
-		before := currentRecord(t, r, "SRE-12").Revision()
+		before := currentRecord(t, r, "OPS-12").Revision()
 		if err := r.engine.Handle(context.Background(), waitingSignal(r, command, 1, "2026-11-22T10:03:00.000Z")); err != nil {
 			t.Fatal(err)
 		}
-		if currentRecord(t, r, "SRE-12").Revision() != before {
+		if currentRecord(t, r, "OPS-12").Revision() != before {
 			t.Fatal("stale waiting sequence changed record")
 		}
 		assertLogContains(t, r, "wait dropped", "stale_seq")
@@ -1194,22 +1194,22 @@ func TestEFR25WaitingSignalDelivery(t *testing.T) {
 		if err := r.engine.Handle(context.Background(), timerDelivery(t, r, timer)); err != nil {
 			t.Fatal(err)
 		}
-		if ended := currentRecord(t, r, "SRE-12").Slots["send"]; ended.Status != "timed_out" {
+		if ended := currentRecord(t, r, "OPS-12").Slots["send"]; ended.Status != "timed_out" {
 			t.Fatalf("slot status after deadline timer = %s, want timed_out", ended.Status)
 		}
 	})
 	t.Run("Late waiting after result", func(t *testing.T) {
 		r := newRig(t, waitingYAML)
-		startEvent(t, r.engine, "SRE-12", "m1", nil)
+		startEvent(t, r.engine, "OPS-12", "m1", nil)
 		command := latestCommand(t, r)
 		if err := respondToCommand(t, r.engine, command, "ok", 2); err != nil {
 			t.Fatal(err)
 		}
-		before := currentRecord(t, r, "SRE-12").Revision()
+		before := currentRecord(t, r, "OPS-12").Revision()
 		if err := r.engine.Handle(context.Background(), waitingSignal(r, command, 3, "2026-11-22T10:03:00.000Z")); err != nil {
 			t.Fatal(err)
 		}
-		if currentRecord(t, r, "SRE-12").Revision() != before {
+		if currentRecord(t, r, "OPS-12").Revision() != before {
 			t.Fatal("late waiting changed completed slot")
 		}
 		assertLogContains(t, r, "wait dropped", "not_armed")
@@ -1336,7 +1336,7 @@ func TestEFR27KeyedModuleCalls(t *testing.T) {
 		r := newRig(t, text)
 		aggregate := newRig(t, keyedYAML("aggregate", "grafana.render_panel", `  start: '{"state":"working"}'`, false))
 		r.modules[aggregate.def.Name] = aggregate.def
-		startEvent(t, r.engine, "SRE-12", "m1", nil)
+		startEvent(t, r.engine, "OPS-12", "m1", nil)
 		if len(r.publisher.bySubject("aegis.cmd.proc.aggregate")) != 0 {
 			t.Fatal("missing-key command published")
 		}

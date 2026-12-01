@@ -15,8 +15,8 @@ func TestStrictFirstLineGrammar(t *testing.T) {
 		{"/aegis help", "help", nil},
 		{"/aegis help   \r\nignored /aegis close", "help", nil},
 		{"/aegis check --force", "check", []string{"--force"}},
-		{"/aegis relink SRE-40", "relink", []string{"SRE-40"}},
-		{"/aegis check SRE-12 --force\n/aegis close", "check", []string{"SRE-12", "--force"}},
+		{"/aegis relink OPS-40", "relink", []string{"OPS-40"}},
+		{"/aegis check OPS-12 --force\n/aegis close", "check", []string{"OPS-12", "--force"}},
 		{"/aegis snooze 2h", "snooze", []string{"2h"}},
 	}
 	for _, tc := range valid {
@@ -53,7 +53,7 @@ func TestStrictFirstLineGrammar(t *testing.T) {
 }
 
 func FuzzStrictFirstLineGrammar(f *testing.F) {
-	for _, seed := range []string{"/aegis help", "/aegis check SRE-12 --force", " /aegis close", "/aegis\x00help", "/aegis snooze 2h\ntext"} {
+	for _, seed := range []string{"/aegis help", "/aegis check OPS-12 --force", " /aegis close", "/aegis\x00help", "/aegis snooze 2h\ntext"} {
 		f.Add(seed)
 	}
 	f.Fuzz(func(t *testing.T, text string) {

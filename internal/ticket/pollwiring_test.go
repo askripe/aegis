@@ -119,7 +119,7 @@ func TestPollRequest(t *testing.T) {
 	for i, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			name := fmt.Sprintf("rb16-%d", i)
-			issue := fmt.Sprintf("SRE-%d", 300+i)
+			issue := fmt.Sprintf("OPS-%d", 300+i)
 			yt.Set(pollPath(issue), tc.answer)
 			yt.Set(commentPath(issue), answerJSON(200, `{}`))
 			key := putRecord(t, c, fmt.Sprintf("01ARZ3NDEKTSV4RRFFQ69G5%03d", i), alertPlain("firing", N1))

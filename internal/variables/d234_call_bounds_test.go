@@ -13,7 +13,7 @@ import (
 )
 
 const d234Module = `
-scope: {kubernetes_cluster_name: gk8seu52, namespace: prod}
+scope: {kubernetes_cluster_name: example-primary, namespace: prod}
 datasources:
   vm: {type: prometheus}
   logs: {uid: loki_uid, type: loki}

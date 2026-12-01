@@ -14,7 +14,7 @@ func deadlineQuery() map[string]any {
 
 func deadlineAlertArgs() map[string]any {
 	return libraryArgs(map[string]any{
-		"matchers":   map[string]any{"team": "cbridge", "kubernetes_cluster_name": "gk8seu52", "category": "router"},
+		"matchers":   map[string]any{"team": "example", "kubernetes_cluster_name": "example-primary", "category": "router"},
 		"datasource": "vm",
 	})
 }

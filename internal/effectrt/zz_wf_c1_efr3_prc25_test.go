@@ -42,17 +42,17 @@ func TestWFEFR3LoadedSettingsStayImmutableWhileRunning(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	startEvent(t, engine, "SRE-12", "m1", nil)
-	started := loadedRecord(t, engine, "SRE-12")
+	startEvent(t, engine, "OPS-12", "m1", nil)
+	started := loadedRecord(t, engine, "OPS-12")
 	if number(started.Data["window"]) != 10 || started.Data["rev"] != revision {
 		t.Fatalf("loaded settings did not reach the transition: %#v", started.Data)
 	}
 	// The file on disk changes underneath the running host; no reload happens.
 	writeFixture(t, dir, "settings/enrichment.yaml", "window: 20\n")
-	if err := signalEvent(engine, "aegis.ticket", "SRE-12", "m2", 2); err != nil {
+	if err := signalEvent(engine, "aegis.ticket", "OPS-12", "m2", 2); err != nil {
 		t.Fatal(err)
 	}
-	later := loadedRecord(t, engine, "SRE-12")
+	later := loadedRecord(t, engine, "OPS-12")
 	if number(later.Data["window"]) != 10 || later.Data["rev"] != revision {
 		t.Fatalf("a later event saw reloaded settings: %#v", later.Data)
 	}
@@ -68,10 +68,10 @@ func TestWFPRC25EngineEvaluationLimits(t *testing.T) {
 		r.def.Settings = settings
 		r.def.SettingsRevision = "cost-rev-1"
 		if err := r.engine.Handle(context.Background(), Delivery{Subject: "aegis.ticket",
-			Data: []byte(`{"ticket":"SRE-12"}`), MsgID: "m1", Seq: 1}); err != nil {
+			Data: []byte(`{"ticket":"OPS-12"}`), MsgID: "m1", Seq: 1}); err != nil {
 			t.Fatalf("the cost-limit failure must settle the delivery: %v", err)
 		}
-		record := currentRecord(t, r, "SRE-12")
+		record := currentRecord(t, r, "OPS-12")
 		if record.Status != "failed" || record.Class != "transition_error" {
 			t.Fatalf("runaway evaluation did not fail the process: %#v", record)
 		}
@@ -88,10 +88,10 @@ func TestWFPRC25EngineEvaluationLimits(t *testing.T) {
 		// The redelivered event is acknowledged as a terminal drop; no second
 		// failure record is committed.
 		if err := r.engine.Handle(context.Background(), Delivery{Subject: "aegis.ticket",
-			Data: []byte(`{"ticket":"SRE-12"}`), MsgID: "m1", Seq: 1, NumDelivered: 2}); err != nil {
+			Data: []byte(`{"ticket":"OPS-12"}`), MsgID: "m1", Seq: 1, NumDelivered: 2}); err != nil {
 			t.Fatalf("the terminal drop must settle the delivery: %v", err)
 		}
-		after := currentRecord(t, r, "SRE-12")
+		after := currentRecord(t, r, "OPS-12")
 		if after.Revision() != revision || after.Transitions != record.Transitions {
 			t.Fatalf("redelivery changed the failed record: %d -> %d", revision, after.Revision())
 		}

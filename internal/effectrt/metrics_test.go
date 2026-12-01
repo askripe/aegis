@@ -117,8 +117,8 @@ func newMeteredEngine(t *testing.T, yamlText string, proc store.Store, resolver 
 func TestOBS10_TransitionCommittedIsCounted(t *testing.T) {
 	m := newMeteredEngine(t, rootYAML(`  start: '{"state":"idle","data":{"n":1}}'
   signal: '{"state":"idle","data":{"n":2}}'`), nil, nil)
-	startEvent(t, m.engine, "SRE-12", "m1", nil)
-	if err := m.engine.Handle(context.Background(), Delivery{Subject: "aegis.ticket.repeat", Data: []byte(`{"ticket":"SRE-12"}`), MsgID: "m2", Seq: 2}); err != nil {
+	startEvent(t, m.engine, "OPS-12", "m1", nil)
+	if err := m.engine.Handle(context.Background(), Delivery{Subject: "aegis.ticket.repeat", Data: []byte(`{"ticket":"OPS-12"}`), MsgID: "m2", Seq: 2}); err != nil {
 		t.Fatal(err)
 	}
 	if got := m.log.has("transition enrich start committed"); got != 1 {
@@ -145,7 +145,7 @@ func TestOBS11_FailedTransitionsAreCountedByClass(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			m := newMeteredEngine(t, rootYAML(tc.transition), nil, nil)
-			startEvent(t, m.engine, "SRE-12", "m1", nil)
+			startEvent(t, m.engine, "OPS-12", "m1", nil)
 			if got := m.log.has("transition enrich start failed"); got != 1 {
 				t.Fatalf("failed transitions = %d; events %v", got, m.log.snapshot())
 			}
@@ -159,9 +159,9 @@ func TestOBS11_FailedTransitionsAreCountedByClass(t *testing.T) {
 func TestOBS11_CASExhaustionIsACASConflict(t *testing.T) {
 	m := newMeteredEngine(t, rootYAML(`  start: '{"state":"idle"}'
   signal: '{"state":"idle"}'`), nil, nil)
-	startEvent(t, m.engine, "SRE-12", "m1", nil)
+	startEvent(t, m.engine, "OPS-12", "m1", nil)
 	m.proc.failUpdates = 1000
-	err := m.engine.Handle(context.Background(), Delivery{Subject: "aegis.ticket", Data: []byte(`{"ticket":"SRE-12"}`), MsgID: "m2", Seq: 2})
+	err := m.engine.Handle(context.Background(), Delivery{Subject: "aegis.ticket", Data: []byte(`{"ticket":"OPS-12"}`), MsgID: "m2", Seq: 2})
 	var retry *CASRetryError
 	if !errors.As(err, &retry) {
 		t.Fatalf("handle error = %v, want CAS exhaustion", err)
@@ -193,7 +193,7 @@ func TestOBS11_InfrastructureErrorsAreStoreErrorsOrTimeouts(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			m := newMeteredEngine(t, rootYAML(`  start: '{"state":"idle"}'`), failingGetStore{memStore: newMemStore(), err: tc.err}, nil)
-			if err := m.engine.Handle(context.Background(), Delivery{Subject: "aegis.ticket", Data: []byte(`{"ticket":"SRE-12"}`), MsgID: "m1", Seq: 1}); err == nil {
+			if err := m.engine.Handle(context.Background(), Delivery{Subject: "aegis.ticket", Data: []byte(`{"ticket":"OPS-12"}`), MsgID: "m1", Seq: 1}); err == nil {
 				t.Fatal("a failing store must fail the delivery")
 			}
 			if got := m.log.has("error enrich " + tc.class); got != 1 {
@@ -236,17 +236,17 @@ func TestOBS11_TransitionErrorClassification(t *testing.T) {
 func TestOBS10_DeclinedStartAndDomainOutcome(t *testing.T) {
 	t.Run("declined", func(t *testing.T) {
 		m := newMeteredEngine(t, rootYAML(`  start: '{"decline":"stale"}'`), nil, nil)
-		startEvent(t, m.engine, "SRE-12", "m1", map[string]any{"body": map[string]any{"text": "/aegis close"}})
+		startEvent(t, m.engine, "OPS-12", "m1", map[string]any{"body": map[string]any{"text": "/aegis close"}})
 		if got := m.log.has("transition enrich start declined"); got != 1 {
 			t.Fatalf("declined transitions = %d; events %v", got, m.log.snapshot())
 		}
-		if len(m.log.outcomes) != 1 || m.log.outcomes[0].Decline != "stale" || m.log.outcomes[0].Event["ticket"] != "SRE-12" {
+		if len(m.log.outcomes) != 1 || m.log.outcomes[0].Decline != "stale" || m.log.outcomes[0].Event["ticket"] != "OPS-12" {
 			t.Fatalf("decline outcome = %+v", m.log.outcomes)
 		}
 	})
 	t.Run("outcome", func(t *testing.T) {
 		m := newMeteredEngine(t, rootYAML(`  start: '{"state":"idle","outcome":"command denied","note":"allowlist","data":{"verb":"close"}}'`), nil, nil)
-		startEvent(t, m.engine, "SRE-12", "m1", nil)
+		startEvent(t, m.engine, "OPS-12", "m1", nil)
 		if len(m.log.outcomes) != 1 {
 			t.Fatalf("domain outcomes = %+v", m.log.outcomes)
 		}
@@ -257,7 +257,7 @@ func TestOBS10_DeclinedStartAndDomainOutcome(t *testing.T) {
 	})
 	t.Run("no outcome member", func(t *testing.T) {
 		m := newMeteredEngine(t, rootYAML(`  start: '{"state":"idle"}'`), nil, nil)
-		startEvent(t, m.engine, "SRE-12", "m1", nil)
+		startEvent(t, m.engine, "OPS-12", "m1", nil)
 		if len(m.log.outcomes) != 0 {
 			t.Fatalf("domain outcomes = %+v, want none", m.log.outcomes)
 		}
@@ -269,12 +269,12 @@ func TestOBS11_RunTimeTargetRejectionIsCountedOnCommit(t *testing.T) {
 		return TargetResolution{Status: "unknown"}, nil
 	})
 	m := newMeteredEngine(t, rootYAML(`  start: '{"state":"working","calls":[{"slot":"render","target":"grafana.render_panel","args":{},"timeout":"1m"}]}'`), nil, resolver)
-	startEvent(t, m.engine, "SRE-12", "m1", nil)
+	startEvent(t, m.engine, "OPS-12", "m1", nil)
 	if got := m.log.has("rejected enrich run grafana.render_panel"); got != 1 {
 		t.Fatalf("run-time rejections = %d; events %v", got, m.log.snapshot())
 	}
 	available := newMeteredEngine(t, rootYAML(`  start: '{"state":"working","calls":[{"slot":"render","target":"grafana.render_panel","args":{},"timeout":"1m"}]}'`), nil, nil)
-	startEvent(t, available.engine, "SRE-12", "m1", nil)
+	startEvent(t, available.engine, "OPS-12", "m1", nil)
 	for _, event := range available.log.snapshot() {
 		if strings.HasPrefix(event, "rejected ") {
 			t.Fatalf("an available target was counted as rejected: %v", available.log.snapshot())
@@ -290,7 +290,7 @@ func TestOBS9_10_12_ProcessSettlementMetrics(t *testing.T) {
 	}
 	t.Run("ack with hook age", func(t *testing.T) {
 		m := newMeteredEngine(t, rootYAML(`  start: '{"state":"idle"}'`), nil, nil)
-		settleProcessMessage(context.Background(), m.engine, "proc-enrich", newMessage(`{"ticket":"SRE-1"}`, 1, nats.Header{hookAtHeader: []string{"1800000000000"}}), nil)
+		settleProcessMessage(context.Background(), m.engine, "proc-enrich", newMessage(`{"ticket":"OPS-1"}`, 1, nats.Header{hookAtHeader: []string{"1800000000000"}}), nil)
 		for _, want := range []string{"consumed proc-enrich ack", "queue proc-enrich 1 true", "hook enrich 1800000000000"} {
 			if m.log.has(want) != 1 {
 				t.Fatalf("missing %q; events %v", want, m.log.snapshot())
@@ -302,7 +302,7 @@ func TestOBS9_10_12_ProcessSettlementMetrics(t *testing.T) {
 	})
 	t.Run("nak on failure", func(t *testing.T) {
 		m := newMeteredEngine(t, rootYAML(`  start: '{"state":"idle"}'`), failingGetStore{memStore: newMemStore(), err: errors.New("down")}, nil)
-		settleProcessMessage(context.Background(), m.engine, "proc-enrich", newMessage(`{"ticket":"SRE-1"}`, 2, nats.Header{}), nil)
+		settleProcessMessage(context.Background(), m.engine, "proc-enrich", newMessage(`{"ticket":"OPS-1"}`, 2, nats.Header{}), nil)
 		if m.log.has("consumed proc-enrich nak") != 1 || m.log.has("queue proc-enrich 2 true") != 1 {
 			t.Fatalf("events %v", m.log.snapshot())
 		}
@@ -362,7 +362,7 @@ func (c *batchConsumer) Fetch(int, ...jetstream.FetchOpt) (jetstream.MessageBatc
 func runBatch(t *testing.T, engine *Engine, run func(context.Context, jetstream.Consumer) error) {
 	t.Helper()
 	messages := make(chan jetstream.Msg, 1)
-	messages <- &fakeJSMsg{subject: "aegis.ticket", data: []byte(`{"ticket":"SRE-1"}`), headers: nats.Header{},
+	messages <- &fakeJSMsg{subject: "aegis.ticket", data: []byte(`{"ticket":"OPS-1"}`), headers: nats.Header{},
 		metadata: &jetstream.MsgMetadata{Sequence: jetstream.SequencePair{Stream: 1}, NumDelivered: 1, Timestamp: time.Now()}}
 	close(messages)
 	ctx, cancel := context.WithCancel(context.Background())
@@ -414,7 +414,7 @@ func TestOBS_MetricsFuncsZeroValueIsSafe(t *testing.T) {
 func TestREG5ConsumerGateStopsFetchingWithoutHeartbeat(t *testing.T) {
 	m := newMeteredEngine(t, rootYAML(`  start: '{"state":"idle"}'`), nil, nil)
 	messages := make(chan jetstream.Msg, 1)
-	messages <- &fakeJSMsg{subject: "aegis.ticket", data: []byte(`{"ticket":"SRE-1"}`), headers: nats.Header{},
+	messages <- &fakeJSMsg{subject: "aegis.ticket", data: []byte(`{"ticket":"OPS-1"}`), headers: nats.Header{},
 		metadata: &jetstream.MsgMetadata{Sequence: jetstream.SequencePair{Stream: 1}, NumDelivered: 1, Timestamp: time.Now()}}
 	close(messages)
 	ctx, cancel := context.WithCancel(context.Background())

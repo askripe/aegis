@@ -14,23 +14,23 @@ import (
 
 func contextPanelArgs() map[string]any {
 	return libraryArgs(map[string]any{
-		"ticket": "SRE-12", "item": map[string]any{"id": "p-flow", "panel": map[string]any{"dashboard": "cbridge-v2-orders", "title": "T"}},
+		"ticket": "OPS-12", "item": map[string]any{"id": "p-flow", "panel": map[string]any{"dashboard": "example-v2-orders", "title": "T"}},
 		"vars": map[string]any{"namespace": "prod"}, "attachment": "aegis-0123456789abcdef-p-flow.png", "size": "l",
 	})
 }
 
 func compareArgs(items []map[string]any) map[string]any {
 	return libraryArgs(map[string]any{
-		"ticket": "SRE-12", "offset_ms": int64(86_400_000), "vars": map[string]any{"namespace": "prod"}, "size": "l", "items": items,
+		"ticket": "OPS-12", "offset_ms": int64(86_400_000), "vars": map[string]any{"namespace": "prod"}, "size": "l", "items": items,
 	})
 }
 
 func noteArgs() map[string]any {
 	args := libraryArgs(map[string]any{
-		"ticket": "SRE-12", "marker": "Aegis-Enrichment-ID: v1:0123456789abcdef:full",
+		"ticket": "OPS-12", "marker": "Aegis-Enrichment-ID: v1:0123456789abcdef:full",
 		"header": map[string]any{
-			"profile": "cb-rt-order-exec-latency", "seq": "full", "settings_revision": "0123456789abcdef9999",
-			"runbook_url": "https://yt.example/articles/ITI-A-449", "runbook_prefixes": []any{"https://yt.example/articles/"}, "links_base": "https://grafana.example",
+			"profile": "example-rt-order-exec-latency", "seq": "full", "settings_revision": "0123456789abcdef9999",
+			"runbook_url": "https://yt.example/articles/example-latency", "runbook_prefixes": []any{"https://yt.example/articles/"}, "links_base": "https://grafana.example",
 		},
 		"items": []any{
 			map[string]any{"id": "p-flow", "title": "Order flow", "attachment": "aegis-0123456789abcdef-p-flow.png"},
@@ -130,7 +130,7 @@ func TestGRL1LayersAndAllowedCalls(t *testing.T) {
 			case "context_alert":
 				r.startAtDepth(t, contextPanelArgs(), 1)
 			case "snapshot_active_alerts":
-				r.startAtDepth(t, libraryArgs(map[string]any{"matchers": map[string]any{"team": "cbridge", "kubernetes_cluster_name": "gk8seu52", "category": "router"}, "datasource": "vm"}), 1)
+				r.startAtDepth(t, libraryArgs(map[string]any{"matchers": map[string]any{"team": "example", "kubernetes_cluster_name": "example-primary", "category": "router"}, "datasource": "vm"}), 1)
 			case "ticket_note":
 				r.startAtDepth(t, noteArgs(), 1)
 			}
@@ -148,7 +148,7 @@ func TestGRL1LayersAndAllowedCalls(t *testing.T) {
 		query.startAtDepth(t, queryArgs("metrics_range"), 2)
 		requireDepth(t, requireOneCommand(t, query, "metrics.query_range", "query"), 3)
 		alerts := newModuleRig(t, "alerts_query")
-		alerts.startAtDepth(t, libraryArgs(map[string]any{"matchers": map[string]any{"team": "cbridge", "kubernetes_cluster_name": "gk8seu52", "category": "router"}, "datasource": "vm"}), 2)
+		alerts.startAtDepth(t, libraryArgs(map[string]any{"matchers": map[string]any{"team": "example", "kubernetes_cluster_name": "example-primary", "category": "router"}, "datasource": "vm"}), 2)
 		requireDepth(t, requireOneCommand(t, alerts, "alerts.snapshot", "snapshot"), 3)
 
 		// Low level -> transparent aggregate (depth 2) -> family sink at 3.
@@ -478,14 +478,14 @@ func TestGRL25ContextAlert(t *testing.T) {
 		r.start(t, contextPanelArgs())
 		resolve := requireOneCommand(t, r, "panel_resolve", "resolve")
 		resolved := outputItem("panel", "panel", "complete")
-		resolved["text"] = `{"uid":"cbridge-v2-orders","panel_id":17,"title":"T"}`
+		resolved["text"] = `{"uid":"example-v2-orders","panel_id":17,"title":"T"}`
 		r.reply(t, resolve, "ok", moduleOutput("complete", []map[string]any{resolved}, 0, 1), nil)
 		render := requireOneCommand(t, r, "panel_render_attach", "render")
 		if integerValue(t, render.Command.Args["budget"].(map[string]any)["max_renders"]) != 1 {
 			t.Fatalf("whole budget not passed: %#v", render.Command.Args["budget"])
 		}
 		params := render.Command.Args["params"].(map[string]any)
-		if params["uid"] != "cbridge-v2-orders" || integerValue(t, params["panel_id"]) != 17 || params["attachment"] != "aegis-0123456789abcdef-p-flow.png" {
+		if params["uid"] != "example-v2-orders" || integerValue(t, params["panel_id"]) != 17 || params["attachment"] != "aegis-0123456789abcdef-p-flow.png" {
 			t.Fatalf("render params = %#v", params)
 		}
 		attached := outputItem("render", "panel", "complete")
@@ -536,7 +536,7 @@ func TestGRL28TicketNote(t *testing.T) {
 		params := call.Command.Args["params"].(map[string]any)
 		text := params["text"].(string)
 		first := strings.Split(text, "\n")[0]
-		if !strings.Contains(first, "cb-rt-order-exec-latency") || !strings.Contains(first, "full") || !strings.Contains(first, "0123456789ab") || !strings.Contains(first, "https://yt.example/articles/ITI-A-449") {
+		if !strings.Contains(first, "example-rt-order-exec-latency") || !strings.Contains(first, "full") || !strings.Contains(first, "0123456789ab") || !strings.Contains(first, "https://yt.example/articles/example-latency") {
 			t.Fatalf("header = %s", first)
 		}
 		if strings.Contains(text, "Aegis-Enrichment-ID: v1:0123456789abcdef:full") {
@@ -554,7 +554,7 @@ func TestGRL28TicketNote(t *testing.T) {
 	t.Run("prepared item text and attachment guards survive real composition", func(t *testing.T) {
 		args := noteArgs()
 		args["params"].(map[string]any)["items"] = []any{
-			map[string]any{"id": "absent", "title": "Absent", "text": `rate\(x\) 1\_000 &amp; [runbook](https://yt.example/articles/ITI-A-449)`},
+			map[string]any{"id": "absent", "title": "Absent", "text": `rate\(x\) 1\_000 &amp; [runbook](https://yt.example/articles/example-latency)`},
 			map[string]any{"id": "empty", "title": "Empty", "attachment": "", "text": "Aegis-Enrichment-ID: forged"},
 			map[string]any{"id": "real", "title": "Real", "attachment": "panel.png", "text": "image attached"},
 		}
@@ -562,7 +562,7 @@ func TestGRL28TicketNote(t *testing.T) {
 		r.start(t, args)
 		call := requireOneCommand(t, r, "ticket_comment_once", "comment")
 		text := call.Command.Args["params"].(map[string]any)["text"].(string)
-		if !strings.Contains(text, `rate\(x\) 1\_000 &amp; [runbook](https://yt.example/articles/ITI-A-449)`) ||
+		if !strings.Contains(text, `rate\(x\) 1\_000 &amp; [runbook](https://yt.example/articles/example-latency)`) ||
 			strings.Contains(text, `rate\\(x\\)`) || strings.Contains(text, `1\\_000`) || strings.Contains(text, "&amp;amp;") {
 			t.Fatalf("prepared item text was escaped again: %q", text)
 		}

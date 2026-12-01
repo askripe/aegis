@@ -15,23 +15,23 @@ import (
 )
 
 func TestSettingsDefaultsAndClosedSchema(t *testing.T) {
-	settings, err := ParseSettings([]byte("project: SRE\n"))
+	settings, err := ParseSettings([]byte("project: OPS\n"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if settings.Project != "SRE" || settings.CreateDeadline != "10m" || settings.CreateRetryAfter != "2m" || *settings.CreateRetries != 3 || *settings.MaxCommentParts != 4 || settings.Poll.Every != "1h" || settings.Poll.When != "true" {
+	if settings.Project != "OPS" || settings.CreateDeadline != "10m" || settings.CreateRetryAfter != "2m" || *settings.CreateRetries != 3 || *settings.MaxCommentParts != 4 || settings.Poll.Every != "1h" || settings.Poll.When != "true" {
 		t.Fatalf("defaults not applied: %+v", settings)
 	}
 	if settings.Fields == nil || len(settings.Fields) != 0 {
 		t.Fatalf("fields default = %#v", settings.Fields)
 	}
-	settings.Fields["Team"] = "SRE"
+	settings.Fields["Team"] = "OPS"
 	mapped := settings.Map()
 	if mapped["create_retry_after"] != "2m" || mapped["poll"].(map[string]any)["when"] != "true" {
 		t.Fatalf("unexpected CEL settings map: %#v", mapped)
 	}
 	settings.Fields["Team"] = "other"
-	if got := mapped["fields"].(map[string]string)["Team"]; got != "SRE" {
+	if got := mapped["fields"].(map[string]string)["Team"]; got != "OPS" {
 		t.Fatalf("Map aliases the original fields map: %q", got)
 	}
 }
@@ -42,25 +42,25 @@ func TestSettingsValidationMatrix(t *testing.T) {
 		yaml    string
 		wantErr string
 	}{
-		{name: "full valid", yaml: "project: SRE\nfields: {Team: SRE}\ncreate_deadline: 8m\ncreate_retry_after: 10s\ncreate_retries: 0\nmax_comment_parts: 8\npoll: {every: 5m, when: 'data.ticket != \"\" && now >= timestamp(\"2026-01-01T00:00:00Z\")'}\n"},
-		{name: "bad part limit", yaml: "project: SRE\nmax_comment_parts: 20\n", wantErr: "max_comment_parts"},
-		{name: "zero parts", yaml: "project: SRE\nmax_comment_parts: 0\n", wantErr: "max_comment_parts"},
-		{name: "bad retries", yaml: "project: SRE\ncreate_retries: 11\n", wantErr: "create_retries"},
-		{name: "negative retries", yaml: "project: SRE\ncreate_retries: -1\n", wantErr: "create_retries"},
-		{name: "short retry", yaml: "project: SRE\ncreate_retry_after: 9s\n", wantErr: "create_retry_after"},
-		{name: "long retry", yaml: "project: SRE\ncreate_retry_after: 31m\n", wantErr: "create_retry_after"},
-		{name: "short poll", yaml: "project: SRE\npoll: {every: 4m}\n", wantErr: "poll.every"},
-		{name: "long poll", yaml: "project: SRE\npoll: {every: 25h}\n", wantErr: "poll.every"},
-		{name: "bad deadline", yaml: "project: SRE\ncreate_deadline: 0s\n", wantErr: "create_deadline"},
-		{name: "bad poll expression", yaml: "project: SRE\npoll: {when: 'data.'}\n", wantErr: "poll.when"},
-		{name: "forbidden clock", yaml: "project: SRE\npoll: {when: 'now() > event.at'}\n", wantErr: "poll.when"},
-		{name: "unknown top field", yaml: "project: SRE\nfind_retry: 1m\n", wantErr: "find_retry"},
-		{name: "unknown find spacing", yaml: "project: SRE\nfind_spacing: 1m\n", wantErr: "find_spacing"},
-		{name: "unknown poll field", yaml: "project: SRE\npoll: {interval: 1h}\n", wantErr: "interval"},
+		{name: "full valid", yaml: "project: OPS\nfields: {Team: OPS}\ncreate_deadline: 8m\ncreate_retry_after: 10s\ncreate_retries: 0\nmax_comment_parts: 8\npoll: {every: 5m, when: 'data.ticket != \"\" && now >= timestamp(\"2026-01-01T00:00:00Z\")'}\n"},
+		{name: "bad part limit", yaml: "project: OPS\nmax_comment_parts: 20\n", wantErr: "max_comment_parts"},
+		{name: "zero parts", yaml: "project: OPS\nmax_comment_parts: 0\n", wantErr: "max_comment_parts"},
+		{name: "bad retries", yaml: "project: OPS\ncreate_retries: 11\n", wantErr: "create_retries"},
+		{name: "negative retries", yaml: "project: OPS\ncreate_retries: -1\n", wantErr: "create_retries"},
+		{name: "short retry", yaml: "project: OPS\ncreate_retry_after: 9s\n", wantErr: "create_retry_after"},
+		{name: "long retry", yaml: "project: OPS\ncreate_retry_after: 31m\n", wantErr: "create_retry_after"},
+		{name: "short poll", yaml: "project: OPS\npoll: {every: 4m}\n", wantErr: "poll.every"},
+		{name: "long poll", yaml: "project: OPS\npoll: {every: 25h}\n", wantErr: "poll.every"},
+		{name: "bad deadline", yaml: "project: OPS\ncreate_deadline: 0s\n", wantErr: "create_deadline"},
+		{name: "bad poll expression", yaml: "project: OPS\npoll: {when: 'data.'}\n", wantErr: "poll.when"},
+		{name: "forbidden clock", yaml: "project: OPS\npoll: {when: 'now() > event.at'}\n", wantErr: "poll.when"},
+		{name: "unknown top field", yaml: "project: OPS\nfind_retry: 1m\n", wantErr: "find_retry"},
+		{name: "unknown find spacing", yaml: "project: OPS\nfind_spacing: 1m\n", wantErr: "find_spacing"},
+		{name: "unknown poll field", yaml: "project: OPS\npoll: {interval: 1h}\n", wantErr: "interval"},
 		{name: "missing project", yaml: "create_retries: 3\n", wantErr: "project"},
-		{name: "multiple documents", yaml: "project: SRE\n---\nproject: OPS\n", wantErr: "multiple YAML documents"},
-		{name: "malformed second document", yaml: "project: SRE\n---\n[\n", wantErr: "ticket settings"},
-		{name: "schema keyword is not a settings member", yaml: "project: SRE\ntype: object\n", wantErr: "field type not found"},
+		{name: "multiple documents", yaml: "project: OPS\n---\nproject: OPS\n", wantErr: "multiple YAML documents"},
+		{name: "malformed second document", yaml: "project: OPS\n---\n[\n", wantErr: "ticket settings"},
+		{name: "schema keyword is not a settings member", yaml: "project: OPS\ntype: object\n", wantErr: "field type not found"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -173,12 +173,12 @@ func TestTKM_12_ShippedSettingsAreValuesWithASeparateSchema(t *testing.T) {
 
 func TestTKM_12_ValidateLoadedSettings(t *testing.T) {
 	t.Run("Defaults are materialized in place", func(t *testing.T) {
-		document := map[string]any{"project": "SRE"}
+		document := map[string]any{"project": "OPS"}
 		if err := ValidateLoadedSettings(document); err != nil {
 			t.Fatal(err)
 		}
 		want := map[string]any{
-			"project": "SRE", "fields": map[string]any{}, "create_deadline": "10m", "create_retry_after": "2m",
+			"project": "OPS", "fields": map[string]any{}, "create_deadline": "10m", "create_retry_after": "2m",
 			"create_retries": int64(3), "max_comment_parts": int64(4),
 			"poll": map[string]any{"every": "1h", "when": "true"},
 		}
@@ -188,13 +188,13 @@ func TestTKM_12_ValidateLoadedSettings(t *testing.T) {
 	})
 	t.Run("Explicit values are kept", func(t *testing.T) {
 		document := map[string]any{
-			"project": "OPS", "fields": map[string]any{"Team": "SRE"}, "create_retries": 0,
+			"project": "OPS", "fields": map[string]any{"Team": "OPS"}, "create_retries": 0,
 			"poll": map[string]any{"every": "5m", "when": `data.ticket != ""`},
 		}
 		if err := ValidateLoadedSettings(document); err != nil {
 			t.Fatal(err)
 		}
-		if document["create_retries"] != int64(0) || document["fields"].(map[string]any)["Team"] != "SRE" ||
+		if document["create_retries"] != int64(0) || document["fields"].(map[string]any)["Team"] != "OPS" ||
 			document["poll"].(map[string]any)["every"] != "5m" || document["poll"].(map[string]any)["when"] != `data.ticket != ""` {
 			t.Fatalf("explicit values changed: %#v", document)
 		}
@@ -204,11 +204,11 @@ func TestTKM_12_ValidateLoadedSettings(t *testing.T) {
 		document map[string]any
 		want     string
 	}{
-		{name: "Bad poll expression", document: map[string]any{"project": "SRE", "poll": map[string]any{"when": "data."}}, want: "poll.when"},
-		{name: "Retry below minimum", document: map[string]any{"project": "SRE", "create_retry_after": "9s"}, want: "create_retry_after"},
-		{name: "Poll below minimum", document: map[string]any{"project": "SRE", "poll": map[string]any{"every": "4m"}}, want: "poll.every"},
-		{name: "Bad part limit", document: map[string]any{"project": "SRE", "max_comment_parts": 20}, want: "max_comment_parts"},
-		{name: "Unknown member", document: map[string]any{"project": "SRE", "find_retry": "1m"}, want: "find_retry"},
+		{name: "Bad poll expression", document: map[string]any{"project": "OPS", "poll": map[string]any{"when": "data."}}, want: "poll.when"},
+		{name: "Retry below minimum", document: map[string]any{"project": "OPS", "create_retry_after": "9s"}, want: "create_retry_after"},
+		{name: "Poll below minimum", document: map[string]any{"project": "OPS", "poll": map[string]any{"every": "4m"}}, want: "poll.every"},
+		{name: "Bad part limit", document: map[string]any{"project": "OPS", "max_comment_parts": 20}, want: "max_comment_parts"},
+		{name: "Unknown member", document: map[string]any{"project": "OPS", "find_retry": "1m"}, want: "find_retry"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			before := fmt.Sprint(tc.document)

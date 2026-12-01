@@ -67,7 +67,7 @@ func TestIF11ProcessHandlerFailureRedeliveredAfterAckWait(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		msg := &fakeJSMsg{subject: "aegis.ticket", data: []byte(`{"ticket":"SRE-12"}`), headers: nats.Header{},
+		msg := &fakeJSMsg{subject: "aegis.ticket", data: []byte(`{"ticket":"OPS-12"}`), headers: nats.Header{},
 			metadata: &jetstream.MsgMetadata{Sequence: jetstream.SequencePair{Stream: 9}, NumDelivered: 3}}
 		settleProcessMessage(context.Background(), engine, "proc-enrich", msg, nil)
 		if msg.acks != 0 || msg.naks != 0 || msg.terms != 0 {
@@ -115,7 +115,7 @@ func TestIF11ProcessHandlerFailureRedeliveredAfterAckWait(t *testing.T) {
 		go func() {
 			done <- RunNamedProcessConsumer(ctx, consumer, engine, 1, ProcessConsumerOptions{Name: cfg.Durable, MaxInFlight: cfg.MaxAckPending})
 		}()
-		if _, err := js.PublishMsg(ctx, &nats.Msg{Subject: "aegis.ticket", Data: []byte(`{"ticket":"SRE-12"}`),
+		if _, err := js.PublishMsg(ctx, &nats.Msg{Subject: "aegis.ticket", Data: []byte(`{"ticket":"OPS-12"}`),
 			Header: nats.Header{"Nats-Msg-Id": []string{"if11:start"}}}); err != nil {
 			t.Fatal(err)
 		}
@@ -125,7 +125,7 @@ func TestIF11ProcessHandlerFailureRedeliveredAfterAckWait(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			location, _ := engine.locationFor("SRE-12", ProcessID("enrich", "SRE-12"))
+			location, _ := engine.locationFor("OPS-12", ProcessID("enrich", "OPS-12"))
 			if _, getErr := r.proc.Get(ctx, location.key); getErr == nil && info.NumAckPending == 0 {
 				break
 			}

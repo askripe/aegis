@@ -118,8 +118,3 @@ func sameStrings(a, b []string) bool {
 	}
 	return true
 }
-
-// The ITI-A-448 child-list ledger check (GRL-21, tasks 5.6) has one
-// repository copy: internal/grafanalib/ledger_test.go coverageLedger, asserted by
-// the grafanalib ledger tests. E-26 / F-140 removed this second frozen copy
-// (which had drifted: it lacked ITI-A-479, ITI-A-480 and ITI-A-481).

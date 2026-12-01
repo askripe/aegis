@@ -70,10 +70,10 @@ func waitingPayload(cmd effectrt.Command, seq int, expected time.Time) map[strin
 func TestRV_16_PollBeforeCommentBranch(t *testing.T) {
 	t.Run("Repeat after attach", func(t *testing.T) {
 		r := newTicketRig(t)
-		createAndAttach(t, r, "SRE-12", false)
-		attachAnswer(r, "SRE-12")
+		createAndAttach(t, r, "OPS-12", false)
+		attachAnswer(r, "OPS-12")
 		polls := len(r.commands("youtrack", "get_issue"))
-		r.mustDeliver("aegis.link", repeatLink("SRE-12", "linking:812"), "linking:812")
+		r.mustDeliver("aegis.link", repeatLink("OPS-12", "linking:812"), "linking:812")
 		if got := len(r.commands("youtrack", "get_issue")); got != polls+1 {
 			t.Fatalf("repeat after attach armed %d polls, want exactly one more", got-polls)
 		}
@@ -82,14 +82,14 @@ func TestRV_16_PollBeforeCommentBranch(t *testing.T) {
 		}
 		unresolved(r, r.command("youtrack", "get_issue"))
 		item := r.command("proc", "aggregate")
-		if item.Args["item_key"] != "repeat:SRE-12:812" {
+		if item.Args["item_key"] != "repeat:OPS-12:812" {
 			t.Fatalf("repeat after attach commented the wrong occurrence: %+v", item.Args)
 		}
 	})
 	t.Run("Open ticketed link", func(t *testing.T) {
 		r := newTicketRig(t)
-		cmd := openExisting(t, r, "SRE-12")
-		if cmd.Args["issue"] != "SRE-12" || !noCommand(r, "proc", "aggregate") {
+		cmd := openExisting(t, r, "OPS-12")
+		if cmd.Args["issue"] != "OPS-12" || !noCommand(r, "proc", "aggregate") {
 			t.Fatal("open repeat did not poll before commenting")
 		}
 	})
@@ -98,7 +98,7 @@ func TestRV_16_PollBeforeCommentBranch(t *testing.T) {
 func TestRV_17_PollRequestAndResult(t *testing.T) {
 	t.Run("Poll fails", func(t *testing.T) {
 		r := newTicketRig(t)
-		cmd := openExisting(t, r, "SRE-12")
+		cmd := openExisting(t, r, "OPS-12")
 		r.result(cmd, "failed", nil, &effectrt.Error{Class: "transient", Code: "exhausted"})
 		if !r.outcome("poll failed") || !noCommand(r, "proc", "aggregate") || len(r.publications("aegis.in.youtrack.state")) != 0 {
 			t.Fatal("failed poll produced a comment or resolution")
@@ -106,7 +106,7 @@ func TestRV_17_PollRequestAndResult(t *testing.T) {
 	})
 	t.Run("YouTrack returns null", func(t *testing.T) {
 		r := newTicketRig(t)
-		cmd := openExisting(t, r, "SRE-12")
+		cmd := openExisting(t, r, "OPS-12")
 		unresolved(r, cmd)
 		if len(r.commands("proc", "aggregate")) != 1 {
 			t.Fatal("null resolved was not treated as unresolved")
@@ -114,8 +114,8 @@ func TestRV_17_PollRequestAndResult(t *testing.T) {
 	})
 	t.Run("Not found counts as a failed poll", func(t *testing.T) {
 		r := newTicketRig(t)
-		cmd := openExisting(t, r, "SRE-12")
-		output := effectorGetIssueOutput(t, "SRE-12", nil, true)
+		cmd := openExisting(t, r, "OPS-12")
+		output := effectorGetIssueOutput(t, "OPS-12", nil, true)
 		if output["outcome"] != "not_found" {
 			t.Fatalf("real absent-issue output = %#v", output)
 		}
@@ -125,31 +125,31 @@ func TestRV_17_PollRequestAndResult(t *testing.T) {
 		}
 	})
 	t.Run("Real effector ok outputs are accepted", func(t *testing.T) {
-		unresolvedOutput := effectorGetIssueOutput(t, "SRE-12", nil, false)
+		unresolvedOutput := effectorGetIssueOutput(t, "OPS-12", nil, false)
 		if unresolvedOutput["outcome"] != "ok" || unresolvedOutput["resolved"] != nil {
 			t.Fatalf("real unresolved output = %#v", unresolvedOutput)
 		}
 		r := newTicketRig(t)
-		r.result(openExisting(t, r, "SRE-12"), "ok", unresolvedOutput, nil)
+		r.result(openExisting(t, r, "OPS-12"), "ok", unresolvedOutput, nil)
 		if r.outcome("poll failed") || len(r.commands("proc", "aggregate")) != 1 {
 			t.Fatalf("real unresolved output was not an unresolved poll: %s", r.logs.String())
 		}
-		resolvedOutput := effectorGetIssueOutput(t, "SRE-12", int64(1795430400123), false)
+		resolvedOutput := effectorGetIssueOutput(t, "OPS-12", int64(1795430400123), false)
 		if resolvedOutput["outcome"] != "ok" || resolvedOutput["resolved"] != float64(1795430400123) {
 			t.Fatalf("real resolved output = %#v", resolvedOutput)
 		}
 		r = newTicketRig(t)
-		r.result(openExisting(t, r, "SRE-12"), "ok", resolvedOutput, nil)
+		r.result(openExisting(t, r, "OPS-12"), "ok", resolvedOutput, nil)
 		if r.outcome("poll failed") || len(r.publications("aegis.in.youtrack.state")) != 1 || !r.outcome("state polled") {
 			t.Fatalf("real resolved output published no synthetic resolution: %s", r.logs.String())
 		}
 	})
 	t.Run("Resolution timestamp is implausible", func(t *testing.T) {
 		r := newTicketRig(t)
-		cmd := openExisting(t, r, "SRE-12")
+		cmd := openExisting(t, r, "OPS-12")
 		// The effector itself rejects such a value (YTE-4); the process
 		// guards it too, on an otherwise real ok output.
-		output := effectorGetIssueOutput(t, "SRE-12", nil, false)
+		output := effectorGetIssueOutput(t, "OPS-12", nil, false)
 		output["resolved"] = 1
 		r.result(cmd, "ok", output, nil)
 		if !r.outcome("poll failed") || !noCommand(r, "proc", "aggregate") || len(r.publications("aegis.in.youtrack.state")) != 0 {
@@ -171,15 +171,15 @@ func TestRV_17_PollResultClassification(t *testing.T) {
 	}
 	t.Run("Null resolved is unresolved", func(t *testing.T) {
 		r := newTicketRig(t)
-		output := effectorGetIssueOutput(t, "SRE-12", nil, false)
+		output := effectorGetIssueOutput(t, "OPS-12", nil, false)
 		resolvedAs("null")(output)
-		r.result(openExisting(t, r, "SRE-12"), "ok", output, nil)
+		r.result(openExisting(t, r, "OPS-12"), "ok", output, nil)
 		if r.outcome("poll failed") || !r.outcome("state polled") || len(r.commands("proc", "aggregate")) != 1 || len(r.publications("aegis.in.youtrack.state")) != 0 {
 			t.Fatalf("null resolved was not an unresolved poll: %s", r.logs.String())
 		}
 		item := r.command("proc", "aggregate")
-		if item.Key != "yt_repeat:SRE-12" || item.Args["family"] != "yt_repeat" || item.Args["key"] != "yt_repeat:SRE-12" || item.Args["item_key"] != "repeat:SRE-12:812" ||
-			item.Args["payload"] != "Alertmanager: firing  CbRtOrderExecLatency  since 2026-11-22T10:00:00Z" || item.Args["sink_args"].(map[string]any)["issue"] != "SRE-12" {
+		if item.Key != "yt_repeat:OPS-12" || item.Args["family"] != "yt_repeat" || item.Args["key"] != "yt_repeat:OPS-12" || item.Args["item_key"] != "repeat:OPS-12:812" ||
+			item.Args["payload"] != "Alertmanager: firing  CbRtOrderExecLatency  since 2026-11-22T10:00:00Z" || item.Args["sink_args"].(map[string]any)["issue"] != "OPS-12" {
 			t.Fatalf("null resolved queued the wrong yt_repeat item: key %q args %+v", item.Key, item.Args)
 		}
 		pollTransition, pollOutcome := requireLastPollOutcome(t, r)
@@ -197,30 +197,30 @@ func TestRV_17_PollResultClassification(t *testing.T) {
 	}{
 		{
 			name: "Minimum accepted value", raw: "946684800000", msgID: "in:yts:dc11ad025151afb6cc56d33f1764ef4423169b03",
-			envelope: `{"body":{"changed_at":946684800000,"issue":"SRE-12","resolved":true},"dedup_key":"yts:dc11ad025151afb6cc56d33f1764ef4423169b03","ingress":"host-test-1","kind":"hook","principal":"aegis","received_at":"2026-11-22T10:00:02.000Z","source":"youtrack","type":"state","v":1}`,
+			envelope: `{"body":{"changed_at":946684800000,"issue":"OPS-12","resolved":true},"dedup_key":"yts:dc11ad025151afb6cc56d33f1764ef4423169b03","ingress":"host-test-1","kind":"hook","principal":"aegis","received_at":"2026-11-22T10:00:02.000Z","source":"youtrack","type":"state","v":1}`,
 		},
 		{
 			name: "Typical value", raw: "1795430400123", msgID: "in:yts:9bdcb46547fb0120d2520626ca970db610bb08ba",
-			envelope: `{"body":{"changed_at":1795430400123,"issue":"SRE-12","resolved":true},"dedup_key":"yts:9bdcb46547fb0120d2520626ca970db610bb08ba","ingress":"host-test-1","kind":"hook","principal":"aegis","received_at":"2026-11-22T10:00:02.000Z","source":"youtrack","type":"state","v":1}`,
+			envelope: `{"body":{"changed_at":1795430400123,"issue":"OPS-12","resolved":true},"dedup_key":"yts:9bdcb46547fb0120d2520626ca970db610bb08ba","ingress":"host-test-1","kind":"hook","principal":"aegis","received_at":"2026-11-22T10:00:02.000Z","source":"youtrack","type":"state","v":1}`,
 		},
 		{
 			name: "Whole number written with a fraction part", raw: "1795430400123.0", msgID: "in:yts:9bdcb46547fb0120d2520626ca970db610bb08ba",
-			envelope: `{"body":{"changed_at":1795430400123,"issue":"SRE-12","resolved":true},"dedup_key":"yts:9bdcb46547fb0120d2520626ca970db610bb08ba","ingress":"host-test-1","kind":"hook","principal":"aegis","received_at":"2026-11-22T10:00:02.000Z","source":"youtrack","type":"state","v":1}`,
+			envelope: `{"body":{"changed_at":1795430400123,"issue":"OPS-12","resolved":true},"dedup_key":"yts:9bdcb46547fb0120d2520626ca970db610bb08ba","ingress":"host-test-1","kind":"hook","principal":"aegis","received_at":"2026-11-22T10:00:02.000Z","source":"youtrack","type":"state","v":1}`,
 		},
 		{
 			name: "Whole number in exponent form", raw: "1.795430400123e12", msgID: "in:yts:9bdcb46547fb0120d2520626ca970db610bb08ba",
-			envelope: `{"body":{"changed_at":1795430400123,"issue":"SRE-12","resolved":true},"dedup_key":"yts:9bdcb46547fb0120d2520626ca970db610bb08ba","ingress":"host-test-1","kind":"hook","principal":"aegis","received_at":"2026-11-22T10:00:02.000Z","source":"youtrack","type":"state","v":1}`,
+			envelope: `{"body":{"changed_at":1795430400123,"issue":"OPS-12","resolved":true},"dedup_key":"yts:9bdcb46547fb0120d2520626ca970db610bb08ba","ingress":"host-test-1","kind":"hook","principal":"aegis","received_at":"2026-11-22T10:00:02.000Z","source":"youtrack","type":"state","v":1}`,
 		},
 		{
 			name: "Largest accepted value", raw: "4102444799999", msgID: "in:yts:22bc14ab3338c0ca6df002162f2e4f12468351c8",
-			envelope: `{"body":{"changed_at":4102444799999,"issue":"SRE-12","resolved":true},"dedup_key":"yts:22bc14ab3338c0ca6df002162f2e4f12468351c8","ingress":"host-test-1","kind":"hook","principal":"aegis","received_at":"2026-11-22T10:00:02.000Z","source":"youtrack","type":"state","v":1}`,
+			envelope: `{"body":{"changed_at":4102444799999,"issue":"OPS-12","resolved":true},"dedup_key":"yts:22bc14ab3338c0ca6df002162f2e4f12468351c8","ingress":"host-test-1","kind":"hook","principal":"aegis","received_at":"2026-11-22T10:00:02.000Z","source":"youtrack","type":"state","v":1}`,
 		},
 	} {
 		t.Run("Resolved/"+tc.name, func(t *testing.T) {
 			r := newTicketRig(t)
-			output := effectorGetIssueOutput(t, "SRE-12", nil, false)
+			output := effectorGetIssueOutput(t, "OPS-12", nil, false)
 			resolvedAs(tc.raw)(output)
-			r.result(openExisting(t, r, "SRE-12"), "ok", output, nil)
+			r.result(openExisting(t, r, "OPS-12"), "ok", output, nil)
 			pubs := r.publications("aegis.in.youtrack.state")
 			if r.outcome("poll failed") || !noCommand(r, "proc", "aggregate") || len(pubs) != 1 {
 				t.Fatalf("resolved %s was not a resolved poll: %s", tc.raw, r.logs.String())
@@ -262,9 +262,9 @@ func TestRV_17_PollResultClassification(t *testing.T) {
 	} {
 		t.Run("Failed/"+tc.name, func(t *testing.T) {
 			r := newTicketRig(t)
-			output := effectorGetIssueOutput(t, "SRE-12", nil, false)
+			output := effectorGetIssueOutput(t, "OPS-12", nil, false)
 			tc.mutate(output)
-			r.result(openExisting(t, r, "SRE-12"), "ok", output, nil)
+			r.result(openExisting(t, r, "OPS-12"), "ok", output, nil)
 			if reason := r.outcomeRecord("poll failed")["reason"]; reason != "poll_failed" {
 				t.Fatalf("poll failed reason = %v, want poll_failed", reason)
 			}
@@ -282,13 +282,13 @@ func TestRV_18_CommentUnresolvedTicket(t *testing.T) {
 	for _, scenario := range []string{"Unresolved repeat", "Poll says unresolved"} {
 		t.Run(scenario, func(t *testing.T) {
 			r := newTicketRig(t)
-			poll := openExisting(t, r, "SRE-12")
+			poll := openExisting(t, r, "OPS-12")
 			unresolved(r, poll)
 			item := r.command("proc", "aggregate")
-			if item.Key != "yt_repeat:SRE-12" || item.Args["family"] != "yt_repeat" || item.Args["key"] != "yt_repeat:SRE-12" || item.Args["item_key"] != "repeat:SRE-12:812" {
+			if item.Key != "yt_repeat:OPS-12" || item.Args["family"] != "yt_repeat" || item.Args["key"] != "yt_repeat:OPS-12" || item.Args["item_key"] != "repeat:OPS-12:812" {
 				t.Fatalf("wrong aggregate item: %+v", item)
 			}
-			if item.Args["payload"] != "Alertmanager: firing  CbRtOrderExecLatency  since 2026-11-22T10:00:00Z" || item.Args["sink_args"].(map[string]any)["issue"] != "SRE-12" {
+			if item.Args["payload"] != "Alertmanager: firing  CbRtOrderExecLatency  since 2026-11-22T10:00:00Z" || item.Args["sink_args"].(map[string]any)["issue"] != "OPS-12" {
 				t.Fatalf("wrong aggregate payload: %+v", item.Args)
 			}
 			if _, exists := item.Args["marker"]; exists {
@@ -299,21 +299,21 @@ func TestRV_18_CommentUnresolvedTicket(t *testing.T) {
 			}
 			r.result(item, "ok", map[string]any{"outcome": "delivered"}, nil)
 			events := r.publications("aegis.ticket.repeat")
-			if len(events) != 1 || events[0].MsgID != "ticket-repeat:SRE-12:812" || !r.outcome("comment added") {
+			if len(events) != 1 || events[0].MsgID != "ticket-repeat:OPS-12:812" || !r.outcome("comment added") {
 				t.Fatalf("repeat event after ok = %+v", events)
 			}
 		})
 	}
 	t.Run("Unresolved repeat validates its own comment fields", func(t *testing.T) {
 		r := newTicketRig(t)
-		event := repeatLink("SRE-12", "linking:812")
+		event := repeatLink("OPS-12", "linking:812")
 		delete(event, "status")
 		r.mustDeliver("aegis.link", event, "linking:812")
 		unresolved(r, r.command("youtrack", "get_issue"))
 		if !noCommand(r, "proc", "aggregate") || len(r.publications("aegis.ticket.repeat")) != 0 || !r.outcome("ticket failed") {
 			t.Fatal("unresolved repeat commented without its required status field")
 		}
-		r.mustDeliver("aegis.link", repeatLink("SRE-12", "linking:813"), "linking:813")
+		r.mustDeliver("aegis.link", repeatLink("OPS-12", "linking:813"), "linking:813")
 		unresolved(r, r.command("youtrack", "get_issue"))
 		if len(r.commands("proc", "aggregate")) != 1 {
 			t.Fatal("a later valid repeat did not recover from the branch validation failure")
@@ -321,7 +321,7 @@ func TestRV_18_CommentUnresolvedTicket(t *testing.T) {
 	})
 	t.Run("Repeat publication survives a post-commit crash", func(t *testing.T) {
 		r := newTicketRig(t)
-		poll := openExisting(t, r, "SRE-12")
+		poll := openExisting(t, r, "OPS-12")
 		unresolved(r, poll)
 		item := r.command("proc", "aggregate")
 		r.publishHook = func(p effectrt.Publication) error {
@@ -336,7 +336,7 @@ func TestRV_18_CommentUnresolvedTicket(t *testing.T) {
 		pending := r.record(ticketRecordKey).Pending
 		repeatPending := 0
 		for _, item := range pending {
-			if item.Kind == "publish" && item.Subject == "aegis.ticket.repeat" && item.MsgID == "ticket-repeat:SRE-12:812" {
+			if item.Kind == "publish" && item.Subject == "aegis.ticket.repeat" && item.MsgID == "ticket-repeat:OPS-12:812" {
 				repeatPending++
 			}
 		}
@@ -350,22 +350,22 @@ func TestRV_18_CommentUnresolvedTicket(t *testing.T) {
 			t.Fatalf("repeat result redelivery failed: %v", err)
 		}
 		pubs := r.publications("aegis.ticket.repeat")
-		if len(pubs) != 1 || pubs[0].MsgID != "ticket-repeat:SRE-12:812" {
+		if len(pubs) != 1 || pubs[0].MsgID != "ticket-repeat:OPS-12:812" {
 			t.Fatalf("pending repeat was not flushed exactly once: %+v", pubs)
 		}
 	})
 }
 
-// syntheticSRE12MsgID is the RV-19 message id of SRE-12 resolved at epoch ms
+// syntheticSRE12MsgID is the RV-19 message id of OPS-12 resolved at epoch ms
 // 1795430400123: "in:yts:" plus the first 40 hex characters of the SHA-256 of
-// "SRE-12\ntrue\n1795430400123" (ING-4), written out as a literal.
+// "OPS-12\ntrue\n1795430400123" (ING-4), written out as a literal.
 const syntheticSRE12MsgID = "in:yts:9bdcb46547fb0120d2520626ca970db610bb08ba"
 
 func TestRV_19_SyntheticClosureEvent(t *testing.T) {
 	t.Run("Poll says resolved", func(t *testing.T) {
 		r := newTicketRig(t)
-		poll := openExisting(t, r, "SRE-12")
-		r.result(poll, "ok", effectorGetIssueOutput(t, "SRE-12", int64(1795430400123), false), nil)
+		poll := openExisting(t, r, "OPS-12")
+		r.result(poll, "ok", effectorGetIssueOutput(t, "OPS-12", int64(1795430400123), false), nil)
 		pubs := r.publications("aegis.in.youtrack.state")
 		if len(pubs) != 1 || !noCommand(r, "proc", "aggregate") || len(r.publications("aegis.youtrack")) != 0 {
 			t.Fatal("resolved poll used the wrong output path")
@@ -378,7 +378,7 @@ func TestRV_19_SyntheticClosureEvent(t *testing.T) {
 		// committed the poll result, stamped by the runtime, not the
 		// zero-trimming CEL string form (F-99); ingress is the publishing host
 		// instance (ING-10).
-		const want = `{"body":{"changed_at":1795430400123,"issue":"SRE-12","resolved":true},"dedup_key":"yts:9bdcb46547fb0120d2520626ca970db610bb08ba","ingress":"host-test-1","kind":"hook","principal":"aegis","received_at":"2026-11-22T10:00:02.000Z","source":"youtrack","type":"state","v":1}`
+		const want = `{"body":{"changed_at":1795430400123,"issue":"OPS-12","resolved":true},"dedup_key":"yts:9bdcb46547fb0120d2520626ca970db610bb08ba","ingress":"host-test-1","kind":"hook","principal":"aegis","received_at":"2026-11-22T10:00:02.000Z","source":"youtrack","type":"state","v":1}`
 		if string(pubs[0].Data) != want {
 			t.Fatalf("synthetic envelope = %s, want %s", pubs[0].Data, want)
 		}
@@ -387,9 +387,9 @@ func TestRV_19_SyntheticClosureEvent(t *testing.T) {
 		r := newTicketRig(t)
 		r.instance = "host-b"
 		r.engine = r.newEngine()
-		r.result(openExisting(t, r, "SRE-12"), "ok", effectorGetIssueOutput(t, "SRE-12", int64(1795430400123), false), nil)
-		r.mustDeliver("aegis.link", repeatLink("SRE-12", "linking:813"), "linking:813")
-		r.result(r.command("youtrack", "get_issue"), "ok", effectorGetIssueOutput(t, "SRE-12", int64(1795430400123), false), nil)
+		r.result(openExisting(t, r, "OPS-12"), "ok", effectorGetIssueOutput(t, "OPS-12", int64(1795430400123), false), nil)
+		r.mustDeliver("aegis.link", repeatLink("OPS-12", "linking:813"), "linking:813")
+		r.result(r.command("youtrack", "get_issue"), "ok", effectorGetIssueOutput(t, "OPS-12", int64(1795430400123), false), nil)
 		pubs := r.publications("aegis.in.youtrack.state")
 		if len(pubs) != 2 {
 			t.Fatalf("two resolved polls published %d synthetic resolutions", len(pubs))
@@ -410,13 +410,13 @@ func TestRV_19_SyntheticClosureEvent(t *testing.T) {
 		realHook := map[string]any{
 			"v": 1, "kind": "hook", "source": "youtrack", "type": "state",
 			"dedup_key": dedup, "received_at": "2026-11-22T10:00:00Z", "ingress": "ingress-a", "principal": "aegis",
-			"body": map[string]any{"issue": "SRE-12", "resolved": true, "changed_at": 1795430400123},
+			"body": map[string]any{"issue": "OPS-12", "resolved": true, "changed_at": 1795430400123},
 		}
 		if err := r.publish(effectrt.Publication{Subject: "aegis.in.youtrack.state", MsgID: "in:" + dedup, Data: mustJSON(t, realHook)}); err != nil {
 			t.Fatal(err)
 		}
-		poll := openExisting(t, r, "SRE-12")
-		r.result(poll, "ok", effectorGetIssueOutput(t, "SRE-12", int64(1795430400123), false), nil)
+		poll := openExisting(t, r, "OPS-12")
+		r.result(poll, "ok", effectorGetIssueOutput(t, "OPS-12", int64(1795430400123), false), nil)
 		if len(r.publications("aegis.in.youtrack.state")) != 2 {
 			t.Fatal("poll did not attempt its synthetic resolution")
 		}
@@ -426,13 +426,13 @@ func TestRV_19_SyntheticClosureEvent(t *testing.T) {
 	})
 	t.Run("Resolved ticket does not evaluate comment-only fields", func(t *testing.T) {
 		r := newTicketRig(t)
-		event := repeatLink("SRE-12", "linking:812")
+		event := repeatLink("OPS-12", "linking:812")
 		for _, field := range []string{"alertname", "status", "labels", "starts_at", "runbook_url"} {
 			delete(event, field)
 		}
 		r.mustDeliver("aegis.link", event, "linking:812")
 		poll := r.command("youtrack", "get_issue")
-		r.result(poll, "ok", effectorGetIssueOutput(t, "SRE-12", int64(1795430400123), false), nil)
+		r.result(poll, "ok", effectorGetIssueOutput(t, "OPS-12", int64(1795430400123), false), nil)
 		if len(r.publications("aegis.in.youtrack.state")) != 1 || !noCommand(r, "proc", "aggregate") || !r.outcome("state polled") {
 			t.Fatalf("resolved ticket evaluated unused comment fields: %s", r.logs.String())
 		}
@@ -443,7 +443,7 @@ func TestRV_19_SyntheticClosureEvent(t *testing.T) {
 func TestRV_20_PollBranchFailureAndProgress(t *testing.T) {
 	t.Run("Poll unauthorized", func(t *testing.T) {
 		r := newTicketRig(t)
-		poll := openExisting(t, r, "SRE-12")
+		poll := openExisting(t, r, "OPS-12")
 		r.result(poll, "failed", nil, &effectrt.Error{Class: "unauthorized", Code: "unauthorized"})
 		if r.requireRunning(ticketRecordKey).State != "open" || !r.outcome("poll failed") || !noCommand(r, "proc", "aggregate") || len(r.publications("aegis.in.youtrack.state")) != 0 {
 			t.Fatal("unauthorized poll produced an effect or changed state")
@@ -452,8 +452,8 @@ func TestRV_20_PollBranchFailureAndProgress(t *testing.T) {
 	})
 	t.Run("Poll returns malformed JSON", func(t *testing.T) {
 		r := newTicketRig(t)
-		poll := openExisting(t, r, "SRE-12")
-		r.result(poll, "ok", map[string]any{"issue": "SRE-12"}, nil)
+		poll := openExisting(t, r, "OPS-12")
+		r.result(poll, "ok", map[string]any{"issue": "OPS-12"}, nil)
 		if !r.outcome("poll failed") || !noCommand(r, "proc", "aggregate") || len(r.publications("aegis.in.youtrack.state")) != 0 {
 			t.Fatal("missing resolved member was accepted")
 		}
@@ -478,18 +478,18 @@ func assertPollFailureBounded(r *rig) {
 func TestRV_21_PollBranchRedelivery(t *testing.T) {
 	t.Run("Repeat redelivered after commit", func(t *testing.T) {
 		r := newTicketRig(t)
-		openExisting(t, r, "SRE-12")
-		r.mustDeliver("aegis.link", repeatLink("SRE-12", "linking:812"), "linking:812")
+		openExisting(t, r, "OPS-12")
+		r.mustDeliver("aegis.link", repeatLink("OPS-12", "linking:812"), "linking:812")
 		if len(r.commands("youtrack", "get_issue")) != 1 {
 			t.Fatal("redelivery armed a second poll")
 		}
 	})
 	t.Run("Closure completed before redelivery", func(t *testing.T) {
 		r := newTicketRig(t)
-		openExisting(t, r, "SRE-12")
-		r.mustDeliver("aegis.ticket.closed", map[string]any{"ticket": "SRE-12", "link": "link." + testHash, "episode": "4868"}, "closed:1")
+		openExisting(t, r, "OPS-12")
+		r.mustDeliver("aegis.ticket.closed", map[string]any{"ticket": "OPS-12", "link": "link." + testHash, "episode": "4868"}, "closed:1")
 		r.clearPublications()
-		r.mustDeliver("aegis.link", repeatLink("SRE-12", "linking:812"), "linking:812")
+		r.mustDeliver("aegis.link", repeatLink("OPS-12", "linking:812"), "linking:812")
 		if !noCommand(r, "youtrack", "get_issue") || len(r.publications("aegis.in.youtrack.state")) != 0 {
 			t.Fatal("closed redelivery polled or published")
 		}
@@ -499,8 +499,8 @@ func TestRV_21_PollBranchRedelivery(t *testing.T) {
 func TestTKM_6_OnePollAtATime(t *testing.T) {
 	t.Run("Repeat during poll", func(t *testing.T) {
 		r := newTicketRig(t)
-		first := openExisting(t, r, "SRE-12")
-		r.mustDeliver("aegis.link", repeatLink("SRE-12", "linking:52"), "linking:52")
+		first := openExisting(t, r, "OPS-12")
+		r.mustDeliver("aegis.link", repeatLink("OPS-12", "linking:52"), "linking:52")
 		if len(r.commands("youtrack", "get_issue")) != 1 {
 			t.Fatal("second poll armed while the first was active")
 		}
@@ -516,15 +516,15 @@ func TestTKM_6_OnePollAtATime(t *testing.T) {
 // repeat held for that poll and arms no second poll; the poll result handles
 // it (TKM-6).
 func TestTKM_6_CommentResultDuringArmedPoll(t *testing.T) {
-	// heldPoll opens SRE-12, answers the first poll unresolved (comment.0
+	// heldPoll opens OPS-12, answers the first poll unresolved (comment.0
 	// armed), then delivers repeat 813 so that poll is armed again with
 	// current = 813 and nothing pending.
 	heldPoll := func(t *testing.T) (*rig, effectrt.Command, effectrt.Command) {
 		t.Helper()
 		r := newTicketRig(t)
-		unresolved(r, openExisting(t, r, "SRE-12"))
+		unresolved(r, openExisting(t, r, "OPS-12"))
 		item := r.command("proc", "aggregate")
-		r.mustDeliver("aegis.link", repeatLink("SRE-12", "linking:813"), "linking:813")
+		r.mustDeliver("aegis.link", repeatLink("OPS-12", "linking:813"), "linking:813")
 		polls := r.commands("youtrack", "get_issue")
 		if len(polls) != 2 {
 			t.Fatalf("repeat armed %d polls in total, want 2", len(polls))
@@ -570,11 +570,11 @@ func TestTKM_6_CommentResultDuringArmedPoll(t *testing.T) {
 				case "unresolved":
 					unresolved(r, held)
 					items := r.commands("proc", "aggregate")
-					if len(items) != 2 || items[1].Args["item_key"] != "repeat:SRE-12:813" {
+					if len(items) != 2 || items[1].Args["item_key"] != "repeat:OPS-12:813" {
 						t.Fatalf("held repeat did not get its own aggregate item: %+v", items)
 					}
 				case "resolved":
-					r.result(held, "ok", effectorGetIssueOutput(t, "SRE-12", int64(1795430400123), false), nil)
+					r.result(held, "ok", effectorGetIssueOutput(t, "OPS-12", int64(1795430400123), false), nil)
 					pubs := r.publications("aegis.in.youtrack.state")
 					if len(pubs) != 1 || pubs[0].MsgID != syntheticSRE12MsgID {
 						t.Fatalf("resolved held poll published %+v, want one synthetic resolution", pubs)
@@ -597,7 +597,7 @@ func TestTKM_6_CommentResultDuringArmedPoll(t *testing.T) {
 	}
 	t.Run("Repeat held then comment result arms no duplicate poll", func(t *testing.T) {
 		r, item, held := heldPoll(t)
-		r.mustDeliver("aegis.link", repeatLink("SRE-12", "linking:814"), "linking:814")
+		r.mustDeliver("aegis.link", repeatLink("OPS-12", "linking:814"), "linking:814")
 		answerComment(r, item, true)
 		record := requireHeld(t, r, "813", 2)
 		pending, _ := record.Data["pending_repeat"].(map[string]any)
@@ -614,7 +614,7 @@ func TestTKM_6_CommentResultDuringArmedPoll(t *testing.T) {
 		}
 		unresolved(r, polls[2])
 		items := r.commands("proc", "aggregate")
-		if len(items) != 3 || items[1].Args["item_key"] != "repeat:SRE-12:813" || items[2].Args["item_key"] != "repeat:SRE-12:814" {
+		if len(items) != 3 || items[1].Args["item_key"] != "repeat:OPS-12:813" || items[2].Args["item_key"] != "repeat:OPS-12:814" {
 			t.Fatalf("held repeats did not get one aggregate item each: %+v", items)
 		}
 		r.requireRunning(ticketRecordKey)
@@ -622,7 +622,7 @@ func TestTKM_6_CommentResultDuringArmedPoll(t *testing.T) {
 	for _, poll := range []string{"unresolved", "resolved"} {
 		t.Run("Old comment before the periodic poll answers "+poll, func(t *testing.T) {
 			r := newTicketRig(t)
-			unresolved(r, openExisting(t, r, "SRE-12"))
+			unresolved(r, openExisting(t, r, "OPS-12"))
 			item := r.command("proc", "aggregate")
 			r.fireTimer("state_poll")
 			polls := r.commands("youtrack", "get_issue")
@@ -640,7 +640,7 @@ func TestTKM_6_CommentResultDuringArmedPoll(t *testing.T) {
 					t.Fatal("periodic unresolved poll after the comment result produced a comment")
 				}
 			} else {
-				r.result(polls[1], "ok", effectorGetIssueOutput(t, "SRE-12", int64(1795430400123), false), nil)
+				r.result(polls[1], "ok", effectorGetIssueOutput(t, "OPS-12", int64(1795430400123), false), nil)
 				if len(r.publications("aegis.in.youtrack.state")) != 1 {
 					t.Fatal("periodic resolved poll after the comment result published no synthetic resolution")
 				}
@@ -656,15 +656,15 @@ func TestTKM_6_CommentResultDuringArmedPoll(t *testing.T) {
 func TestTKM_7_AggregatedRepeatComment(t *testing.T) {
 	t.Run("Waiting then repeat", func(t *testing.T) {
 		r := newTicketRig(t)
-		poll := openExisting(t, r, "SRE-12")
+		poll := openExisting(t, r, "OPS-12")
 		unresolved(r, poll)
 		first := r.command("proc", "aggregate")
 		r.mustDeliver("aegis.wait.ticket", waitingPayload(first, 1, r.now.Add(3*time.Minute)), "wait:"+first.CmdID+":1")
-		r.mustDeliver("aegis.link", repeatLink("SRE-12", "linking:813"), "linking:813")
+		r.mustDeliver("aegis.link", repeatLink("OPS-12", "linking:813"), "linking:813")
 		secondPoll := r.command("youtrack", "get_issue")
 		unresolved(r, secondPoll)
 		items := r.commands("proc", "aggregate")
-		if len(items) != 2 || items[0].CmdID != first.CmdID || items[1].Args["item_key"] != "repeat:SRE-12:813" || items[0].Key != items[1].Key {
+		if len(items) != 2 || items[0].CmdID != first.CmdID || items[1].Args["item_key"] != "repeat:OPS-12:813" || items[0].Key != items[1].Key {
 			t.Fatalf("repeat items were not independently submitted: %+v", items)
 		}
 		record := r.requireRunning(ticketRecordKey)
@@ -679,34 +679,34 @@ func TestTKM_7_AggregatedRepeatComment(t *testing.T) {
 	})
 	t.Run("Part limit coalesces the latest repeat without another poll", func(t *testing.T) {
 		r := newTicketRig(t)
-		poll := openExisting(t, r, "SRE-12")
+		poll := openExisting(t, r, "OPS-12")
 		unresolved(r, poll)
 		items := []effectrt.Command{r.command("proc", "aggregate")}
 		for _, id := range []string{"linking:813", "linking:814", "linking:815"} {
-			r.mustDeliver("aegis.link", repeatLink("SRE-12", id), id)
+			r.mustDeliver("aegis.link", repeatLink("OPS-12", id), id)
 			unresolved(r, r.command("youtrack", "get_issue"))
 			items = r.commands("proc", "aggregate")
 		}
 		if len(items) != 4 {
 			t.Fatalf("armed comment items = %d, want the configured cap of four", len(items))
 		}
-		r.mustDeliver("aegis.link", repeatLink("SRE-12", "linking:816"), "linking:816")
+		r.mustDeliver("aegis.link", repeatLink("OPS-12", "linking:816"), "linking:816")
 		unresolved(r, r.command("youtrack", "get_issue"))
 		pollsBefore := len(r.commands("youtrack", "get_issue"))
-		r.mustDeliver("aegis.link", repeatLink("SRE-12", "linking:817"), "linking:817")
+		r.mustDeliver("aegis.link", repeatLink("OPS-12", "linking:817"), "linking:817")
 		if got := len(r.commands("youtrack", "get_issue")); got != pollsBefore {
 			t.Fatalf("a repeat already waiting for comment capacity armed another poll: %d -> %d", pollsBefore, got)
 		}
 		record := r.requireRunning(ticketRecordKey)
 		held := record.Data["pending_repeat"].(map[string]any)
-		if held["seq"] != "817" || held["ticket"] != "SRE-12" || dataInt(held["count"]) != 2 {
+		if held["seq"] != "817" || held["ticket"] != "OPS-12" || dataInt(held["count"]) != 2 {
 			t.Fatalf("comment-cap backlog did not retain the latest repeat and count: %+v", held)
 		}
 		r.result(items[0], "ok", map[string]any{"outcome": "delivered"}, nil)
 		heldPoll := r.command("youtrack", "get_issue")
 		unresolved(r, heldPoll)
 		latest := r.command("proc", "aggregate")
-		if latest.Args["item_key"] != "repeat:SRE-12:817" {
+		if latest.Args["item_key"] != "repeat:OPS-12:817" {
 			t.Fatalf("coalesced comment used the wrong sequence: %+v", latest.Args)
 		}
 	})
@@ -739,7 +739,7 @@ func TestTKM_8_WaitingReaction(t *testing.T) {
 	})
 	t.Run("Poll wait beyond its deadline fails only that poll", func(t *testing.T) {
 		r := newTicketRig(t)
-		poll := openExisting(t, r, "SRE-12")
+		poll := openExisting(t, r, "OPS-12")
 		if _, disabled := poll.Opts["wait_signal_after_ms"]; disabled {
 			t.Fatalf("poll disabled waiting signals: %+v", poll.Opts)
 		}
@@ -756,7 +756,7 @@ func TestTKM_8_WaitingReaction(t *testing.T) {
 	})
 	t.Run("Comment wait never produces a repeat event or resubmission", func(t *testing.T) {
 		r := newTicketRig(t)
-		poll := openExisting(t, r, "SRE-12")
+		poll := openExisting(t, r, "OPS-12")
 		unresolved(r, poll)
 		item := r.command("proc", "aggregate")
 		if _, disabled := item.Opts["wait_signal_after_ms"]; disabled {
@@ -774,11 +774,11 @@ func TestTKM_8_WaitingReaction(t *testing.T) {
 func TestTKM_9_Snooze(t *testing.T) {
 	t.Run("Snooze stops new comments", func(t *testing.T) {
 		r := newTicketRig(t)
-		poll := openExisting(t, r, "SRE-12")
+		poll := openExisting(t, r, "OPS-12")
 		unresolved(r, poll)
 		existing := r.command("proc", "aggregate")
-		r.mustDeliver("aegis.ticket.snooze", map[string]any{"ticket": "SRE-12", "link": "link." + testHash, "episode": "4868", "until": time.Date(2026, 11, 22, 12, 0, 0, 0, time.UTC).UnixMilli(), "by": "ivanov"}, "snooze:1")
-		r.mustDeliver("aegis.link", repeatLink("SRE-12", "linking:813"), "linking:813")
+		r.mustDeliver("aegis.ticket.snooze", map[string]any{"ticket": "OPS-12", "link": "link." + testHash, "episode": "4868", "until": time.Date(2026, 11, 22, 12, 0, 0, 0, time.UTC).UnixMilli(), "by": "ivanov"}, "snooze:1")
+		r.mustDeliver("aegis.link", repeatLink("OPS-12", "linking:813"), "linking:813")
 		unresolved(r, r.command("youtrack", "get_issue"))
 		pollTransition, pollOutcome := requireLastPollOutcome(t, r)
 		if pollTransition["state"] != "open" || pollTransition["reason"] != "snoozed" ||
@@ -789,15 +789,15 @@ func TestTKM_9_Snooze(t *testing.T) {
 			t.Fatal("snooze cancelled an existing item, submitted a new one, or published a resolution")
 		}
 		events := r.publications("aegis.ticket.repeat")
-		if len(events) != 1 || events[0].MsgID != "ticket-repeat:SRE-12:813" {
+		if len(events) != 1 || events[0].MsgID != "ticket-repeat:OPS-12:813" {
 			t.Fatalf("snoozed repeat events = %+v, want exactly the seq-813 TEV-5", events)
 		}
 		var event map[string]any
 		if err := json.Unmarshal(events[0].Data, &event); err != nil {
 			t.Fatal(err)
 		}
-		if event["snoozed"] != true || event["ticket"] != "SRE-12" {
-			t.Fatalf("snoozed repeat event = %+v, want snoozed=true for SRE-12", event)
+		if event["snoozed"] != true || event["ticket"] != "OPS-12" {
+			t.Fatalf("snoozed repeat event = %+v, want snoozed=true for OPS-12", event)
 		}
 		r.result(existing, "ok", map[string]any{"outcome": "delivered"}, nil)
 		if len(r.publications("aegis.ticket.repeat")) != 2 {
@@ -806,9 +806,9 @@ func TestTKM_9_Snooze(t *testing.T) {
 	})
 	t.Run("Snoozed ticket is still polled", func(t *testing.T) {
 		r := newTicketRig(t)
-		openExisting(t, r, "SRE-12")
+		openExisting(t, r, "OPS-12")
 		r.result(r.command("youtrack", "get_issue"), "failed", nil, &effectrt.Error{Class: "transient", Code: "exhausted"})
-		r.mustDeliver("aegis.ticket.snooze", map[string]any{"ticket": "SRE-12", "link": "link." + testHash, "episode": "4868", "until": time.Date(2026, 11, 23, 12, 0, 0, 0, time.UTC).UnixMilli(), "by": "ivanov"}, "snooze:2")
+		r.mustDeliver("aegis.ticket.snooze", map[string]any{"ticket": "OPS-12", "link": "link." + testHash, "episode": "4868", "until": time.Date(2026, 11, 23, 12, 0, 0, 0, time.UTC).UnixMilli(), "by": "ivanov"}, "snooze:2")
 		r.fireTimer("state_poll")
 		if len(r.commands("youtrack", "get_issue")) != 2 {
 			t.Fatal("snooze stopped the periodic state poll")
@@ -819,10 +819,10 @@ func TestTKM_9_Snooze(t *testing.T) {
 		// null clears it, and an invalid value leaves it unchanged.
 		set := time.Date(2026, 11, 22, 12, 0, 0, 0, time.UTC).UnixMilli()
 		r := newTicketRig(t)
-		openExisting(t, r, "SRE-12")
+		openExisting(t, r, "OPS-12")
 		deliver := func(id string, until any, present bool) {
 			t.Helper()
-			payload := map[string]any{"ticket": "SRE-12", "link": "link." + testHash, "episode": "4868", "by": "ivanov"}
+			payload := map[string]any{"ticket": "OPS-12", "link": "link." + testHash, "episode": "4868", "by": "ivanov"}
 			if present {
 				payload["until"] = until
 			}
@@ -876,8 +876,8 @@ func TestTKM_9_Snooze(t *testing.T) {
 func TestTKM_10_Termination(t *testing.T) {
 	t.Run("Closed while polling", func(t *testing.T) {
 		r := newTicketRig(t)
-		openExisting(t, r, "SRE-12")
-		r.mustDeliver("aegis.ticket.closed", map[string]any{"ticket": "SRE-12", "link": "link." + testHash, "episode": "4868"}, "closed:poll")
+		openExisting(t, r, "OPS-12")
+		r.mustDeliver("aegis.ticket.closed", map[string]any{"ticket": "OPS-12", "link": "link." + testHash, "episode": "4868"}, "closed:poll")
 		record := r.record(ticketRecordKey)
 		if record.Status != "completed" || record.Slots["poll"].Status != "cancelled" {
 			t.Fatalf("close did not cancel poll and terminate: %+v", record)
@@ -885,8 +885,8 @@ func TestTKM_10_Termination(t *testing.T) {
 	})
 	t.Run("Closed by command", func(t *testing.T) {
 		r := newTicketRig(t)
-		openExisting(t, r, "SRE-12")
-		r.mustDeliver("aegis.ticket.closed", map[string]any{"ticket": "SRE-12", "link": "link." + testHash, "episode": "4868"}, "closed:command")
+		openExisting(t, r, "OPS-12")
+		r.mustDeliver("aegis.ticket.closed", map[string]any{"ticket": "OPS-12", "link": "link." + testHash, "episode": "4868"}, "closed:command")
 		record := r.record(ticketRecordKey)
 		if record.Status != "completed" || record.Timers["state_poll"].Status != "cancelled" {
 			t.Fatalf("command close left state_poll active: %+v", record.Timers["state_poll"])
@@ -894,10 +894,10 @@ func TestTKM_10_Termination(t *testing.T) {
 	})
 	t.Run("Close preserves armed comment items", func(t *testing.T) {
 		r := newTicketRig(t)
-		poll := openExisting(t, r, "SRE-12")
+		poll := openExisting(t, r, "OPS-12")
 		unresolved(r, poll)
 		item := r.command("proc", "aggregate")
-		r.mustDeliver("aegis.ticket.closed", map[string]any{"ticket": "SRE-12", "link": "link." + testHash, "episode": "4868"}, "closed:with-comment")
+		r.mustDeliver("aegis.ticket.closed", map[string]any{"ticket": "OPS-12", "link": "link." + testHash, "episode": "4868"}, "closed:with-comment")
 		// EFR-21 cancels every armed slot of a terminal record, so TKM-10's
 		// "comment items complete under TKM-7" means the record ends closed only
 		// after its last armed item has answered.
@@ -909,7 +909,7 @@ func TestTKM_10_Termination(t *testing.T) {
 			t.Fatalf("close did not stop polling while the item completes: closing=%v timer=%+v", record.Data["closing"], record.Timers["state_poll"])
 		}
 		polls := len(r.commands("youtrack", "get_issue"))
-		r.mustDeliver("aegis.link", repeatLink("SRE-12", "linking:813"), "linking:813")
+		r.mustDeliver("aegis.link", repeatLink("OPS-12", "linking:813"), "linking:813")
 		if len(r.commands("youtrack", "get_issue")) != polls {
 			t.Fatal("a repeat after close armed a poll")
 		}
@@ -924,14 +924,14 @@ func TestTKM_10_Termination(t *testing.T) {
 	})
 	t.Run("Close ends after the last of several items", func(t *testing.T) {
 		r := newTicketRig(t)
-		unresolved(r, openExisting(t, r, "SRE-12"))
-		r.mustDeliver("aegis.link", repeatLink("SRE-12", "linking:813"), "linking:813")
+		unresolved(r, openExisting(t, r, "OPS-12"))
+		r.mustDeliver("aegis.link", repeatLink("OPS-12", "linking:813"), "linking:813")
 		unresolved(r, r.command("youtrack", "get_issue"))
 		items := r.commands("proc", "aggregate")
 		if len(items) != 2 {
 			t.Fatalf("items = %d, want two", len(items))
 		}
-		r.mustDeliver("aegis.ticket.closed", map[string]any{"ticket": "SRE-12", "link": "link." + testHash, "episode": "4868"}, "closed:two-items")
+		r.mustDeliver("aegis.ticket.closed", map[string]any{"ticket": "OPS-12", "link": "link." + testHash, "episode": "4868"}, "closed:two-items")
 		r.result(items[0], "ok", map[string]any{"outcome": "delivered"}, nil)
 		record := r.requireRunning(ticketRecordKey)
 		if record.Slots["comment.1"].Status != "armed" || len(r.publications("aegis.ticket.repeat")) != 1 {
@@ -945,8 +945,8 @@ func TestTKM_10_Termination(t *testing.T) {
 	})
 	t.Run("State poll timer after close is ignored", func(t *testing.T) {
 		r := newTicketRig(t)
-		unresolved(r, openExisting(t, r, "SRE-12"))
-		r.mustDeliver("aegis.ticket.closed", map[string]any{"ticket": "SRE-12", "link": "link." + testHash, "episode": "4868"}, "closed:timer")
+		unresolved(r, openExisting(t, r, "OPS-12"))
+		r.mustDeliver("aegis.ticket.closed", map[string]any{"ticket": "OPS-12", "link": "link." + testHash, "episode": "4868"}, "closed:timer")
 		polls := len(r.commands("youtrack", "get_issue"))
 		r.fireTimer("state_poll")
 		if len(r.commands("youtrack", "get_issue")) != polls {
@@ -959,7 +959,7 @@ func TestTKM_10_Termination(t *testing.T) {
 func TestTKM_11_SnoozeSignalKey(t *testing.T) {
 	t.Run("Snooze for unknown ticket", func(t *testing.T) {
 		r := newTicketRig(t)
-		r.mustDeliver("aegis.ticket.snooze", map[string]any{"ticket": "SRE-99", "link": "link." + testHash, "episode": "4868", "until": nil, "by": "ivanov"}, "snooze:unknown")
+		r.mustDeliver("aegis.ticket.snooze", map[string]any{"ticket": "OPS-99", "link": "link." + testHash, "episode": "4868", "until": nil, "by": "ivanov"}, "snooze:unknown")
 		if !strings.Contains(r.logs.String(), "no_process") {
 			t.Fatalf("unknown snooze was not dropped no_process: %s", r.logs.String())
 		}
@@ -969,11 +969,11 @@ func TestTKM_11_SnoozeSignalKey(t *testing.T) {
 func TestTKM_19_PeriodicStatePoll(t *testing.T) {
 	t.Run("Lost hook is caught within the hour", func(t *testing.T) {
 		r := newTicketRig(t)
-		openExisting(t, r, "SRE-12")
+		openExisting(t, r, "OPS-12")
 		r.result(r.command("youtrack", "get_issue"), "failed", nil, &effectrt.Error{Class: "transient", Code: "exhausted"})
 		r.fireTimer("state_poll")
 		poll := r.command("youtrack", "get_issue")
-		r.result(poll, "ok", effectorGetIssueOutput(t, "SRE-12", int64(1795430400123), false), nil)
+		r.result(poll, "ok", effectorGetIssueOutput(t, "OPS-12", int64(1795430400123), false), nil)
 		if len(r.publications("aegis.in.youtrack.state")) != 1 {
 			t.Fatal("periodic resolved poll did not publish the fallback closure")
 		}
@@ -984,7 +984,7 @@ func TestTKM_19_PeriodicStatePoll(t *testing.T) {
 	for _, outcome := range []string{"unresolved", "failed", "resolved"} {
 		t.Run("Hourly poll answered "+outcome+" keeps the next state poll", func(t *testing.T) {
 			r := newTicketRig(t)
-			openExisting(t, r, "SRE-12")
+			openExisting(t, r, "OPS-12")
 			r.result(r.command("youtrack", "get_issue"), "failed", nil, &effectrt.Error{Class: "transient", Code: "exhausted"})
 			before := r.requireRunning(ticketRecordKey).Timers["state_poll"]
 			if before == nil || before.Status != "pending" {
@@ -1005,7 +1005,7 @@ func TestTKM_19_PeriodicStatePoll(t *testing.T) {
 			case "failed":
 				r.result(polls[1], "failed", nil, &effectrt.Error{Class: "transient", Code: "exhausted"})
 			case "resolved":
-				r.result(polls[1], "ok", effectorGetIssueOutput(t, "SRE-12", int64(1795430400123), false), nil)
+				r.result(polls[1], "ok", effectorGetIssueOutput(t, "OPS-12", int64(1795430400123), false), nil)
 				if len(r.publications("aegis.in.youtrack.state")) != 1 {
 					t.Fatal("hourly resolved poll published no synthetic resolution")
 				}
@@ -1022,7 +1022,7 @@ func TestTKM_19_PeriodicStatePoll(t *testing.T) {
 	}
 	t.Run("Repeat poll refreshes the fallback deadline", func(t *testing.T) {
 		r := newTicketRig(t)
-		openExisting(t, r, "SRE-12")
+		openExisting(t, r, "OPS-12")
 		var previous time.Time
 		for _, timer := range r.arms {
 			if timer.Name == "state_poll" {
@@ -1036,12 +1036,12 @@ func TestTKM_19_PeriodicStatePoll(t *testing.T) {
 		}
 	})
 	t.Run("False poll predicate suppresses only the state poll", func(t *testing.T) {
-		settings, err := ParseSettings([]byte("project: SRE\npoll: {when: 'data.ticket == \"OPS-99\"'}\n"))
+		settings, err := ParseSettings([]byte("project: OPS\npoll: {when: 'data.ticket == \"OPS-99\"'}\n"))
 		if err != nil {
 			t.Fatal(err)
 		}
 		r := newRig(t, "ticket", settings.Map())
-		poll := openExisting(t, r, "SRE-12")
+		poll := openExisting(t, r, "OPS-12")
 		r.result(poll, "failed", nil, &effectrt.Error{Class: "transient", Code: "exhausted"})
 		r.clearPublications()
 		r.fireTimer("state_poll")
@@ -1058,12 +1058,12 @@ func TestTKM_19_PeriodicStatePoll(t *testing.T) {
 func TestTEV_5_TicketRepeatEvent(t *testing.T) {
 	t.Run("Ordinary repeat has the exact bounded schema", func(t *testing.T) {
 		r := newTicketRig(t)
-		poll := openExisting(t, r, "SRE-12")
+		poll := openExisting(t, r, "OPS-12")
 		unresolved(r, poll)
 		item := r.command("proc", "aggregate")
 		r.result(item, "ok", map[string]any{"outcome": "delivered"}, nil)
 		pubs := r.publications("aegis.ticket.repeat")
-		if len(pubs) != 1 || pubs[0].MsgID != "ticket-repeat:SRE-12:812" {
+		if len(pubs) != 1 || pubs[0].MsgID != "ticket-repeat:OPS-12:812" {
 			t.Fatalf("ordinary repeat publications = %+v", pubs)
 		}
 		var event map[string]any
@@ -1072,10 +1072,10 @@ func TestTEV_5_TicketRepeatEvent(t *testing.T) {
 		}
 		// TEV-5's created_at is the comment-result commit's event.at
 		// (string(event.at) of the result delivery), asserted exactly.
-		if len(event) != 13 || event["schema_version"] != float64(1) || event["ticket"] != "SRE-12" || event["status"] != "firing" || event["labels_truncated"] != false || event["created_at"] != r.now.Format(time.RFC3339) {
+		if len(event) != 13 || event["schema_version"] != float64(1) || event["ticket"] != "OPS-12" || event["status"] != "firing" || event["labels_truncated"] != false || event["created_at"] != r.now.Format(time.RFC3339) {
 			t.Fatalf("ordinary repeat schema = %+v", event)
 		}
-		if !reflect.DeepEqual(event["labels"], map[string]any{"alertname": "CbRtOrderExecLatency", "team": "cbridge"}) {
+		if !reflect.DeepEqual(event["labels"], map[string]any{"alertname": "CbRtOrderExecLatency", "team": "example"}) {
 			t.Fatalf("ordinary repeat labels = %#v", event["labels"])
 		}
 		for _, absent := range []string{"snoozed", "occurrence", "occurrences", "count"} {
@@ -1089,27 +1089,27 @@ func TestTEV_5_TicketRepeatEvent(t *testing.T) {
 	})
 	t.Run("Snoozed repeat", func(t *testing.T) {
 		r := newTicketRig(t)
-		openExisting(t, r, "SRE-12")
-		r.mustDeliver("aegis.ticket.snooze", map[string]any{"ticket": "SRE-12", "link": "link." + testHash, "episode": "4868", "until": time.Date(2026, 11, 23, 12, 0, 0, 0, time.UTC).UnixMilli(), "by": "ivanov"}, "snooze:3")
+		openExisting(t, r, "OPS-12")
+		r.mustDeliver("aegis.ticket.snooze", map[string]any{"ticket": "OPS-12", "link": "link." + testHash, "episode": "4868", "until": time.Date(2026, 11, 23, 12, 0, 0, 0, time.UTC).UnixMilli(), "by": "ivanov"}, "snooze:3")
 		unresolved(r, r.command("youtrack", "get_issue"))
 		if !noCommand(r, "proc", "aggregate") {
 			t.Fatal("snoozed repeat posted a comment")
 		}
 		events := r.publications("aegis.ticket.repeat")
-		if len(events) != 1 || events[0].MsgID != "ticket-repeat:SRE-12:812" || !strings.Contains(string(events[0].Data), `"snoozed":true`) {
+		if len(events) != 1 || events[0].MsgID != "ticket-repeat:OPS-12:812" || !strings.Contains(string(events[0].Data), `"snoozed":true`) {
 			t.Fatalf("snoozed TEV-5 = %+v", events)
 		}
 	})
 	t.Run("Repeat labels are elided in descending lexical order", func(t *testing.T) {
 		r := newTicketRig(t)
-		event := repeatLink("SRE-12", "linking:812")
+		event := repeatLink("OPS-12", "linking:812")
 		event["labels"] = map[string]any{
 			"aaaa": strings.Repeat("a", 7000),
 			"zzzz": strings.Repeat("z", 7000),
 			"keep": "v",
 		}
 		r.mustDeliver("aegis.link", event, "linking:812")
-		r.mustDeliver("aegis.ticket.snooze", map[string]any{"ticket": "SRE-12", "link": "link." + testHash, "episode": "4868", "until": time.Date(2026, 11, 23, 12, 0, 0, 0, time.UTC).UnixMilli(), "by": "ivanov"}, "snooze:labels")
+		r.mustDeliver("aegis.ticket.snooze", map[string]any{"ticket": "OPS-12", "link": "link." + testHash, "episode": "4868", "until": time.Date(2026, 11, 23, 12, 0, 0, 0, time.UTC).UnixMilli(), "by": "ivanov"}, "snooze:labels")
 		unresolved(r, r.command("youtrack", "get_issue"))
 		pubs := r.publications("aegis.ticket.repeat")
 		if len(pubs) != 1 || len(pubs[0].Data) > MaxEventBytes {
@@ -1129,8 +1129,8 @@ func TestTEV_5_TicketRepeatEvent(t *testing.T) {
 func TestTEV_3_NoTicketCreatedEventOnOtherBranches(t *testing.T) {
 	t.Run("Rejected attach", func(t *testing.T) {
 		r := newTicketRig(t)
-		createAndAttach(t, r, "SRE-12", false)
-		r.mustDeliver("aegis.sig.ticket", map[string]any{"signal": "rejected", "reason": "other_ticket", "ticket": "SRE-11", "link": "link." + testHash, "episode": "4868", "key": testHash + ":4868"}, "rejected:1")
+		createAndAttach(t, r, "OPS-12", false)
+		r.mustDeliver("aegis.sig.ticket", map[string]any{"signal": "rejected", "reason": "other_ticket", "ticket": "OPS-11", "link": "link." + testHash, "episode": "4868", "key": testHash + ":4868"}, "rejected:1")
 		if len(r.publications("aegis.ticket")) != 0 {
 			t.Fatal("rejected attach emitted ticket-created")
 		}
@@ -1140,13 +1140,13 @@ func TestTEV_3_NoTicketCreatedEventOnOtherBranches(t *testing.T) {
 func TestTEV_4_IndependenceFromConsumers(t *testing.T) {
 	t.Run("No enrich host", func(t *testing.T) {
 		r := newTicketRig(t)
-		createAndAttach(t, r, "SRE-12", false)
-		attachAnswer(r, "SRE-12")
-		r.mustDeliver("aegis.link", repeatLink("SRE-12", "linking:812"), "linking:812")
+		createAndAttach(t, r, "OPS-12", false)
+		attachAnswer(r, "OPS-12")
+		r.mustDeliver("aegis.link", repeatLink("OPS-12", "linking:812"), "linking:812")
 		unresolved(r, r.command("youtrack", "get_issue"))
 		item := r.command("proc", "aggregate")
 		r.result(item, "ok", map[string]any{"outcome": "delivered"}, nil)
-		r.mustDeliver("aegis.ticket.closed", map[string]any{"ticket": "SRE-12", "link": "link." + testHash, "episode": "4868"}, "closed:no-enrich")
+		r.mustDeliver("aegis.ticket.closed", map[string]any{"ticket": "OPS-12", "link": "link." + testHash, "episode": "4868"}, "closed:no-enrich")
 		if r.record(ticketRecordKey).Status != "completed" || len(r.publications("aegis.ticket.repeat")) != 1 {
 			t.Fatal("ticket transitions depended on an enrichment consumer")
 		}

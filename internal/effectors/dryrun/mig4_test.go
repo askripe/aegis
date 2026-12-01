@@ -405,7 +405,7 @@ func validCommand(id string) effector.Command {
 	return effector.Command{
 		V: 1, Kind: "command", CmdID: id, EffectKey: "effect-" + id, Corr: "corr-" + id,
 		Target: "youtrack", Op: "create_issue", Caller: effector.Caller{Type: "ticket", PID: "p1", Slot: "create", Gen: 1},
-		ReplyTo: "aegis.res.ticket", Args: map[string]any{"project": "SRE", "marker": "v2:test"},
+		ReplyTo: "aegis.res.ticket", Args: map[string]any{"project": "OPS", "marker": "v2:test"},
 		IssuedAt: dryRunNow, NotAfter: dryRunNow.Add(time.Minute),
 		Retry: effector.Retry{MaxAttempts: 1, Backoff: time.Millisecond, BackoffMax: time.Millisecond},
 	}

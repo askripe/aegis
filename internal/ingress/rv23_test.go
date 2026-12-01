@@ -27,7 +27,7 @@ func TestRV23_StateHookAuthentication(t *testing.T) {
 	t.Run("Unauthenticated hook", func(t *testing.T) {
 		b := newFakeBus()
 		s := newTestServer(t, b, rv23Sources())
-		body := []byte(`{"issue":"CBR-1","resolved":true,"changed_at":1700000000000}`)
+		body := []byte(`{"issue":"DEMO-1","resolved":true,"changed_at":1700000000000}`)
 		for _, headers := range []map[string]string{
 			{"X-Aegis-Token": "wrong-secret"},
 			{"X-Aegis-Token": ""},
@@ -52,7 +52,7 @@ func TestRV23_StateHookAuthentication(t *testing.T) {
 	t.Run("Authenticated hook uses the state subject not the core route", func(t *testing.T) {
 		b := newFakeBus()
 		s := newTestServer(t, b, rv23Sources())
-		body := []byte(`{"issue":"CBR-1","resolved":true,"changed_at":1700000000000}`)
+		body := []byte(`{"issue":"DEMO-1","resolved":true,"changed_at":1700000000000}`)
 		w := performRequest(s, http.MethodPost, YouTrackPath, body, map[string]string{"X-Aegis-Token": "rv23-workflow-secret"})
 		if w.Code != http.StatusOK {
 			t.Fatalf("authenticated hook = %d: %s", w.Code, w.Body.String())

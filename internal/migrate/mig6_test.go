@@ -75,7 +75,7 @@ func TestMIG6_ConsumerCutover(t *testing.T) {
 		}
 
 		raw := newTestStore()
-		raw.seed("link."+testHash("cutover"), `{"state":"open","ticket":"CBR-12","episode":"4711"}`)
+		raw.seed("link."+testHash("cutover"), `{"state":"open","ticket":"DEMO-12","episode":"4711"}`)
 		engine, _ := testLinkEngine(t, newTestStore(), raw)
 		delivery := effectrt.Delivery{
 			Type: "link", Subject: messages[0].Subject(), Data: messages[0].Data(),

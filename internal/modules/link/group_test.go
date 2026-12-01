@@ -20,9 +20,9 @@ func TestLNM17_GroupStepsCommitUndo(t *testing.T) {
 	t.Run("close held until commit", func(t *testing.T) {
 		rig := newLinkRig(t)
 		hash := aegisRouteHash
-		rig.seedLink(t, hash, "open", "42", "SRE-40", 42, 1)
+		rig.seedLink(t, hash, "open", "42", "OPS-40", 42, 1)
 		engine := rig.engine(t)
-		if err := closeLink(t, rig, engine, "group-close-o1", hash, "command", "SRE-40", "42", "o1", "yt:8-123"); err != nil {
+		if err := closeLink(t, rig, engine, "group-close-o1", hash, "command", "OPS-40", "42", "o1", "yt:8-123"); err != nil {
 			t.Fatal(err)
 		}
 		record := requireRecordState(t, rig.data, "link."+hash, "closed", "42")
@@ -44,16 +44,16 @@ func TestLNM17_GroupStepsCommitUndo(t *testing.T) {
 	t.Run("undo reopens a closed link", func(t *testing.T) {
 		rig := newLinkRig(t)
 		hash := aegisRouteHash
-		rig.seedLink(t, hash, "open", "42", "SRE-40", 42, 7)
+		rig.seedLink(t, hash, "open", "42", "OPS-40", 42, 7)
 		engine := rig.engine(t)
-		if err := closeLink(t, rig, engine, "group-close-undo", hash, "command", "SRE-40", "42", "o1", "yt:8-123"); err != nil {
+		if err := closeLink(t, rig, engine, "group-close-undo", hash, "command", "OPS-40", "42", "o1", "yt:8-123"); err != nil {
 			t.Fatal(err)
 		}
 		if err := groupSignal(t, rig, engine, "undo", "group-undo-o1", hash, "command", "o1", "yt:8-123"); err != nil {
 			t.Fatal(err)
 		}
 		record := requireRecordState(t, rig.data, "link."+hash, "open", "42")
-		if record["ticket"] != "SRE-40" || record["data"].(map[string]any)["members"] != float64(7) {
+		if record["ticket"] != "OPS-40" || record["data"].(map[string]any)["members"] != float64(7) {
 			t.Fatalf("undo did not restore previous state: %+v", record)
 		}
 		if _, present := record["data"].(map[string]any)["group_op"]; present {
@@ -69,19 +69,19 @@ func TestLNM17_GroupStepsCommitUndo(t *testing.T) {
 	t.Run("undo moves a relinked link back", func(t *testing.T) {
 		rig := newLinkRig(t)
 		hash := "A"
-		rig.seedLink(t, hash, "open", "42", "SRE-12", 42, 3)
+		rig.seedLink(t, hash, "open", "42", "OPS-12", 42, 3)
 		engine := rig.engine(t)
-		if err := relinkLink(t, rig, engine, "group-relink-o2", hash, "SRE-12", "SRE-40", "42", "o2", "yt:8-123"); err != nil {
+		if err := relinkLink(t, rig, engine, "group-relink-o2", hash, "OPS-12", "OPS-40", "42", "o2", "yt:8-123"); err != nil {
 			t.Fatal(err)
 		}
 		if err := groupSignal(t, rig, engine, "undo", "group-undo-o2", hash, "command", "o2", "yt:8-123"); err != nil {
 			t.Fatal(err)
 		}
 		record := requireRecordState(t, rig.data, "link."+hash, "open", "42")
-		if record["ticket"] != "SRE-12" {
+		if record["ticket"] != "OPS-12" {
 			t.Fatalf("relink undo left ticket: %+v", record)
 		}
-		index := rig.data.getJSON(t, "ticket.SRE-40")
+		index := rig.data.getJSON(t, "ticket.OPS-40")
 		if len(index["links"].([]any)) != 1 || index["links"].([]any)[0] != "link."+hash {
 			t.Fatalf("undo removed the historical target index entry: %+v", index)
 		}
@@ -91,7 +91,7 @@ func TestLNM17_GroupStepsCommitUndo(t *testing.T) {
 	t.Run("unknown undo is idempotent and unknown commit drops", func(t *testing.T) {
 		rig := newLinkRig(t)
 		hash := aegisRouteHash
-		rig.seedLink(t, hash, "open", "42", "SRE-12", 42, 1)
+		rig.seedLink(t, hash, "open", "42", "OPS-12", 42, 1)
 		engine := rig.engine(t)
 		if err := groupSignal(t, rig, engine, "commit", "unknown-commit", hash, "command", "missing", "yt:8-123"); err != nil {
 			t.Fatal(err)
@@ -110,23 +110,23 @@ func TestLNM17_GroupStepsCommitUndo(t *testing.T) {
 	t.Run("new operation restores older relink before applying", func(t *testing.T) {
 		rig := newLinkRig(t)
 		hash := aegisRouteHash
-		rig.seedLink(t, hash, "open", "42", "SRE-12", 42, 1)
+		rig.seedLink(t, hash, "open", "42", "OPS-12", 42, 1)
 		engine := rig.engine(t)
-		if err := relinkLink(t, rig, engine, "group-relink-o1", hash, "SRE-12", "SRE-40", "42", "o1", "yt:8-123"); err != nil {
+		if err := relinkLink(t, rig, engine, "group-relink-o1", hash, "OPS-12", "OPS-40", "42", "o1", "yt:8-123"); err != nil {
 			t.Fatal(err)
 		}
-		if err := relinkLink(t, rig, engine, "group-relink-o2", hash, "SRE-12", "SRE-50", "42", "o2", "yt:8-123"); err != nil {
+		if err := relinkLink(t, rig, engine, "group-relink-o2", hash, "OPS-12", "OPS-50", "42", "o2", "yt:8-123"); err != nil {
 			t.Fatal(err)
 		}
 		record := requireRecordState(t, rig.data, "link."+hash, "open", "42")
-		if record["ticket"] != "SRE-50" || record["data"].(map[string]any)["group_op"].(map[string]any)["op"] != "o2" {
+		if record["ticket"] != "OPS-50" || record["data"].(map[string]any)["group_op"].(map[string]any)["op"] != "o2" {
 			t.Fatalf("new operation did not replace older state: %+v", record)
 		}
 		if err := groupSignal(t, rig, engine, "undo", "group-undo-new-o2", hash, "command", "o2", "yt:8-123"); err != nil {
 			t.Fatal(err)
 		}
 		record = requireRecordState(t, rig.data, "link."+hash, "open", "42")
-		if record["ticket"] != "SRE-12" {
+		if record["ticket"] != "OPS-12" {
 			t.Fatalf("new operation undo did not restore original ticket: %+v", record)
 		}
 	})
@@ -134,12 +134,12 @@ func TestLNM17_GroupStepsCommitUndo(t *testing.T) {
 	t.Run("new close operation restores older close before applying", func(t *testing.T) {
 		rig := newLinkRig(t)
 		hash := aegisRouteHash
-		rig.seedLink(t, hash, "open", "42", "SRE-40", 42, 9)
+		rig.seedLink(t, hash, "open", "42", "OPS-40", 42, 9)
 		engine := rig.engine(t)
-		if err := closeLink(t, rig, engine, "group-close-first", hash, "command", "SRE-40", "42", "o1", "yt:8-123"); err != nil {
+		if err := closeLink(t, rig, engine, "group-close-first", hash, "command", "OPS-40", "42", "o1", "yt:8-123"); err != nil {
 			t.Fatal(err)
 		}
-		if err := closeLink(t, rig, engine, "group-close-second", hash, "command", "SRE-40", "42", "o2", "yt:8-123"); err != nil {
+		if err := closeLink(t, rig, engine, "group-close-second", hash, "command", "OPS-40", "42", "o2", "yt:8-123"); err != nil {
 			t.Fatal(err)
 		}
 		record := requireRecordState(t, rig.data, "link."+hash, "closed", "42")
@@ -159,7 +159,7 @@ func TestLNM17_GroupStepsCommitUndo(t *testing.T) {
 
 func seedGroupMembership(t *testing.T, rig *linkRig, hash string) []string {
 	t.Helper()
-	rig.seedLink(t, hash, "open", "42", "SRE-40", 42, 3)
+	rig.seedLink(t, hash, "open", "42", "OPS-40", 42, 3)
 	keys := make([]string, 3)
 	for alert := 0; alert < len(keys); alert++ {
 		keys[alert] = "member." + hash + ".42.record.R." + strconv.Itoa(alert)
@@ -206,7 +206,7 @@ func TestLNM17_GroupCloseCompaction(t *testing.T) {
 		hash := aegisRouteHash
 		members := seedGroupMembership(t, rig, hash)
 		engine := rig.engine(t)
-		if err := closeLink(t, rig, engine, "compact-group-close-undo", hash, "command", "SRE-40", "42", "o1", "yt:8-123"); err != nil {
+		if err := closeLink(t, rig, engine, "compact-group-close-undo", hash, "command", "OPS-40", "42", "o1", "yt:8-123"); err != nil {
 			t.Fatal(err)
 		}
 		requireRecordState(t, rig.data, "link."+hash, "closed", "42")
@@ -223,7 +223,7 @@ func TestLNM17_GroupCloseCompaction(t *testing.T) {
 		hash := aegisRouteHash
 		members := seedGroupMembership(t, rig, hash)
 		engine := rig.engine(t)
-		if err := closeLink(t, rig, engine, "compact-group-close-commit", hash, "command", "SRE-40", "42", "o1", "yt:8-123"); err != nil {
+		if err := closeLink(t, rig, engine, "compact-group-close-commit", hash, "command", "OPS-40", "42", "o1", "yt:8-123"); err != nil {
 			t.Fatal(err)
 		}
 		requireGroupMembership(t, rig, hash, members, false)
@@ -239,11 +239,11 @@ func TestLNM17_GroupCloseCompaction(t *testing.T) {
 		hash := aegisRouteHash
 		members := seedGroupMembership(t, rig, hash)
 		engine := rig.engine(t)
-		if err := closeLink(t, rig, engine, "compact-group-close-first", hash, "command", "SRE-40", "42", "o1", "yt:8-123"); err != nil {
+		if err := closeLink(t, rig, engine, "compact-group-close-first", hash, "command", "OPS-40", "42", "o1", "yt:8-123"); err != nil {
 			t.Fatal(err)
 		}
 		requireGroupMembership(t, rig, hash, members, false)
-		if err := closeLink(t, rig, engine, "compact-group-close-second", hash, "command", "SRE-40", "42", "o2", "yt:8-123"); err != nil {
+		if err := closeLink(t, rig, engine, "compact-group-close-second", hash, "command", "OPS-40", "42", "o2", "yt:8-123"); err != nil {
 			t.Fatal(err)
 		}
 		record := requireRecordState(t, rig.data, "link."+hash, "closed", "42")

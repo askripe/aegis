@@ -135,7 +135,7 @@ func TestOBS6SpanNamesKindsAndAttributes(t *testing.T) {
 	t.Run("subject families exclude identifiers", func(t *testing.T) {
 		for input, want := range map[string]string{
 			"aegis.cmd.youtrack.comment":                 "aegis.cmd.youtrack.comment",
-			"aegis.cmd.youtrack.SRE-123":                 "aegis.cmd.youtrack.<id>",
+			"aegis.cmd.youtrack.OPS-123":                 "aegis.cmd.youtrack.<id>",
 			"aegis.dlq.proc.ticket":                      "aegis.dlq.proc.ticket",
 			"aegis.shadow.cmd.youtrack.comment":          "aegis.shadow.cmd.youtrack.comment",
 			"aegis.res.4bf92f3577b34da6a3ce929d0e0e4736": "aegis.res.<id>",

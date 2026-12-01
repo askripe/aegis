@@ -12,7 +12,7 @@ In v2, ingress SHALL serve `POST /v1/youtrack`. After source authentication (`IN
 
 #### Scenario: Hook through ingress
 - **GIVEN** the YouTrack workflow is authenticated
-- **WHEN** it posts `{"issue":"SRE-12","resolved":true,"changed_at":1795430400000}` to `/v1/youtrack`
+- **WHEN** it posts `{"issue":"OPS-12","resolved":true,"changed_at":1795430400000}` to `/v1/youtrack`
 - **THEN** ingress SHALL publish the validated body in a state envelope on `aegis.in.youtrack.state` for `closure` and respond `200` after the publication acknowledgement
 
 #### Scenario: Non-object JSON
@@ -30,7 +30,7 @@ In v2, ingress SHALL serve `POST /v1/youtrack`. After source authentication (`IN
 For a message on `aegis.in.youtrack.state`, `closure` SHALL require a body object with non-empty string `issue`, boolean `resolved` and valid integer `changed_at` (`ING-4`, `ING-10`). Invalid state messages SHALL decline the start or drop the signal with reason `bad_payload`. They SHALL NOT change closure or link state or emit `close`. A valid state message SHALL be ordered by `changed_at` under `CLM-12`. A valid `resolved:false` may record `reopen_seen` on an existing record under `CLM-12` or decline the start if no record exists.
 
 #### Scenario: Reopened notification
-- **GIVEN** an existing closure record for SRE-12 in state `known`
+- **GIVEN** an existing closure record for OPS-12 in state `known`
 - **WHEN** a valid `resolved:false` state message arrives with a `changed_at` newer than the last applied state
 - **THEN** `closure` SHALL record `reopen_seen` and update the last state time under `CLM-12` without changing the link
 
@@ -54,8 +54,8 @@ resolution (CLM-2, CLM-3; several links may be bound to one ticket, YT-5, LNM-14
 `ticket.<T>` itself. Whether each link is open with that ticket SHALL be decided by `link` (LNM-8).
 
 #### Scenario: Unknown ticket
-- **WHEN** a resolution arrives for SRE-99, which aegis never attached
-- **THEN** `closure` SHALL wait in `pending`, find no `ticket.SRE-99` (CLM-2) and end on the `pending_expiry` timer without a signal to any link
+- **WHEN** a resolution arrives for OPS-99, which aegis never attached
+- **THEN** `closure` SHALL wait in `pending`, find no `ticket.OPS-99` (CLM-2) and end on the `pending_expiry` timer without a signal to any link
 
 #### Scenario: Matching open link
 - **WHEN** the `closure` record points to a link that `link` finds open with the payload ticket
@@ -67,18 +67,14 @@ resolution (CLM-2, CLM-3; several links may be bound to one ticket, YT-5, LNM-14
 
 ### Requirement: RV-10 — Close-link write
 
-Change (against add-alert-enrichment RV-10): the close write is no longer an outbox entry written before a direct link overwrite by the ordered closure procedure; it is the `link` transition of LNM-8, which commits the closed record and the TEV-6 entry together in one revision-CAS commit, so the write-order rule and the separate outbox-failure path no longer apply.
-
 The close write SHALL be the `link` transition of LNM-8: terminal `closed`, episode and ticket unchanged, TEV-6 entry
 in the same commit.
 
 #### Scenario: Link is closed
-- **WHEN** `close {SRE-12, 4868}` matches open `link.H`
-- **THEN** the record SHALL be `closed` with ticket SRE-12 and episode `"4868"`
+- **WHEN** `close {OPS-12, 4868}` matches open `link.H`
+- **THEN** the record SHALL be `closed` with ticket OPS-12 and episode `"4868"`
 
 ### Requirement: RV-11 — Closure failure boundary
-
-Change (against add-alert-enrichment RV-11): failures no longer fail an ordered closure delivery; a malformed payload declines or drops, store and bus failures are retried by the runtime without a partial commit, and `closure` publishes no event itself (TEV-6 is emitted by `link`, RV-10).
 
 A malformed resolution payload SHALL decline the start or drop the signal (`bad_payload`) and SHALL change no link.
 `closure` SHALL make no YouTrack request and no write call (CLM-7); store and bus failures SHALL be retried by the
@@ -99,7 +95,7 @@ Change: duplicates are absorbed by the ingress message id and the `closure` reco
 Duplicate workflow, poll and reconciliation resolution messages with equal `issue`, `resolved` and `changed_at` SHALL share message id `in:yts:<h40>` and be stored once within the window (`ING-4`, `ING-10`). Beyond that window, a stale state message SHALL be dropped under `CLM-12`. Command-source resolutions use the message identity in `CMD-18`. A repeated `close` to a closed link SHALL be answered `rejected closed` without a write.
 
 #### Scenario: Hook and poll both report
-- **GIVEN** the hook moved `closure` SRE-12 to `closing`
+- **GIVEN** the hook moved `closure` OPS-12 to `closing`
 - **WHEN** the synthetic resolution from the poll arrives after the dedup window
 - **THEN** no second `close` SHALL be sent
 
@@ -131,7 +127,7 @@ resolution on `aegis.in.youtrack.state` (ING-10) whose `changed_at` is YouTrack'
 YTE-4), never the poll time (ING-10). No other subject SHALL carry a resolution; the command closure trigger (CMD-18, CLM-15) SHALL use the same subject, and the commands module SHALL NOT signal `link` or `closure` to close outside the steps of its group operations (the runtime sends those on behalf of the operation's owner, EFR-28, Q-2956).
 
 #### Scenario: Poll detects resolution
-- **WHEN** `ticket` finds SRE-12 resolved at YouTrack time 1795430400000
+- **WHEN** `ticket` finds OPS-12 resolved at YouTrack time 1795430400000
 - **THEN** it SHALL publish a synthetic resolution with `changed_at` 1795430400000 on `aegis.in.youtrack.state` and
   SHALL NOT signal `link`
 
@@ -185,8 +181,8 @@ resolution older than an earlier reopen that arrives more than 6 d later is not 
 refuses a `close` for a link that is not open with that ticket.
 
 #### Scenario: Started by the ticket event
-- **WHEN** `aegis.ticket` for SRE-12 arrives
-- **THEN** `closure` SRE-12 SHALL start in `known` with link and episode from TEV-1
+- **WHEN** `aegis.ticket` for OPS-12 arrives
+- **THEN** `closure` OPS-12 SHALL start in `known` with link and episode from TEV-1
 
 ### Requirement: CLM-2 — Pending resolution
 
@@ -199,14 +195,14 @@ CLM-3 with `close {ticket}` without an episode (LNM-8 matches by ticket) for eve
 `unknown_ticket`. When the index lookup returns a non-`ok` result and the resolution is still recorded, the process SHALL rearm the index call. An `ok` result with an unsupported outcome or a malformed found index SHALL end `skipped` with outcome `bad_index` and SHALL NOT request a link close. A found index SHALL accept `links` as a list of nonempty `link.` keys or, when `links` is absent, a single legacy `link` key.
 
 #### Scenario: Hook before ticket event
-- **GIVEN** the state hook for SRE-12 arrived before `aegis.ticket`
-- **WHEN** `aegis.ticket` SRE-12 arrives 2 s later
-- **THEN** `close {SRE-12, episode}` SHALL be signalled once
+- **GIVEN** the state hook for OPS-12 arrived before `aegis.ticket`
+- **WHEN** `aegis.ticket` OPS-12 arrives 2 s later
+- **THEN** `close {OPS-12, episode}` SHALL be signalled once
 
 #### Scenario: Closure record expired before the hook
-- **GIVEN** the `closure` record of SRE-7 expired while its link stayed open
-- **WHEN** the resolution hook for SRE-7 arrives
-- **THEN** `store.get ticket.SRE-7` SHALL find the listed links and one `close {SRE-7}` SHALL be signalled to each of them
+- **GIVEN** the `closure` record of OPS-7 expired while its link stayed open
+- **WHEN** the resolution hook for OPS-7 arrives
+- **THEN** `store.get ticket.OPS-7` SHALL find the listed links and one `close {OPS-7}` SHALL be signalled to each of them
 
 ### Requirement: CLM-3 — Close request
 
@@ -219,12 +215,12 @@ list order) with `close {ticket, from:"closure", source, op}` without an episode
 signals, count answers or compensate itself; the runtime does (EFR-28).
 
 #### Scenario: Hook
-- **WHEN** a resolution for known SRE-12 arrives and `ticket.SRE-12` lists only that link
+- **WHEN** a resolution for known OPS-12 arrives and `ticket.OPS-12` lists only that link
 - **THEN** exactly one `close` SHALL be emitted
 
 #### Scenario: Ticket shared after relink
-- **GIVEN** `closure` SRE-40 is `known` with `link.K` and `ticket.SRE-40` lists `link.K` and `link.H`
-- **WHEN** a resolution for SRE-40 arrives
+- **GIVEN** `closure` OPS-40 is `known` with `link.K` and `ticket.OPS-40` lists `link.K` and `link.H`
+- **WHEN** a resolution for OPS-40 arrives
 - **THEN** one `close` SHALL be emitted to `link.K` and one to `link.H`
 
 ### Requirement: CLM-4 — Completion
@@ -243,12 +239,12 @@ as `state_mismatch` (RCN-4, RCN-9); repeated failures halt the `closure` type (E
 - **THEN** `closure` SHALL be terminal with `outcome` `rejected:stale`
 
 #### Scenario: Two links close together
-- **GIVEN** `ticket.SRE-40` lists `link.K` and `link.H`, both open with SRE-40
-- **WHEN** SRE-40 is resolved and both links answer `closed`
+- **GIVEN** `ticket.OPS-40` lists `link.K` and `link.H`, both open with OPS-40
+- **WHEN** OPS-40 is resolved and both links answer `closed`
 - **THEN** `closure` SHALL end with `outcome` `closed` and `aegis.ticket.closed` SHALL be emitted for both links after the commit
 
 #### Scenario: One link fails
-- **GIVEN** `ticket.SRE-40` lists `link.K` and `link.H` and `link.K` answered `closed`
+- **GIVEN** `ticket.OPS-40` lists `link.K` and `link.H` and `link.K` answered `closed`
 - **WHEN** `link.H` does not answer within two `close_wait` periods
 - **THEN** the runtime SHALL send `undo` to `link.K`, `link.K` SHALL be open again, and `closure` SHALL end with `outcome` `failed:no_answer`
 
@@ -258,7 +254,7 @@ A `resolved:false` after `closed` SHALL be dropped (`terminal_process`); a new e
 alert (LNM-3).
 
 #### Scenario: Ticket reopened by a human
-- **WHEN** SRE-12 is reopened after its link closed
+- **WHEN** OPS-12 is reopened after its link closed
 - **THEN** no link SHALL change until a firing alert arrives
 
 ### Requirement: CLM-6 — Closure sources
@@ -267,7 +263,7 @@ alert (LNM-3).
 `reconcile` (synthetic resolutions on the same subject, `principal: "aegis"`, ING-10, RV-15), or `command` (synthetic resolution of CMD-18 on the same subject, `principal: "aegis"`, CLM-15); every source SHALL follow the same transitions.
 
 #### Scenario: Reconciliation repair
-- **WHEN** a synthetic resolution from reconciliation (RCN-9) arrives for known SRE-12
+- **WHEN** a synthetic resolution from reconciliation (RCN-9) arrives for known OPS-12
 - **THEN** `closure` SHALL send `close` exactly as for a hook
 
 ### Requirement: CLM-7 — No calls
@@ -305,9 +301,9 @@ A migrated `closure` record in `known` (if migration creates one, MIG-1) SHALL b
 migrated record SHALL be found through `ticket.<T>` (CLM-2).
 
 #### Scenario: Migrated link
-- **GIVEN** v1 link `link.H` open with SRE-7 was migrated
-- **WHEN** SRE-7 is resolved
-- **THEN** `close {SRE-7, E}` SHALL be emitted
+- **GIVEN** v1 link `link.H` open with OPS-7 was migrated
+- **WHEN** OPS-7 is resolved
+- **THEN** `close {OPS-7, E}` SHALL be emitted
 
 ### Requirement: CLM-11 — Close answer wait
 
@@ -318,7 +314,7 @@ reopened by compensation, and `closure` SHALL end terminal `closed` with outcome
 failed` (CLM-4), which reconciliation reports as `state_mismatch`.
 
 #### Scenario: Link record absent
-- **GIVEN** `close {SRE-12}` was dropped `no_process` because the link record vanished
+- **GIVEN** `close {OPS-12}` was dropped `no_process` because the link record vanished
 - **WHEN** the step wait `close_wait` passes twice
 - **THEN** one re-sent `close` SHALL have been emitted and `closure` SHALL end `failed:no_answer`
 
@@ -331,7 +327,7 @@ failed` (CLM-4), which reconciliation reports as `state_mismatch`.
 with no mutation of closure state or link state.
 
 #### Scenario: Old resolution after a reopen
-- **GIVEN** `closure` SRE-12 applied `resolved:false` with `changed_at` 2000
+- **GIVEN** `closure` OPS-12 applied `resolved:false` with `changed_at` 2000
 - **WHEN** a `resolved:true` hook with `changed_at` 1500 arrives from another ingress replica
 - **THEN** it SHALL be dropped `stale_hook` and no `close` SHALL be sent
 
@@ -375,13 +371,13 @@ bound link is closed once.
 
 #### Scenario: Close by command
 
-- **GIVEN** an allowed author writes `/aegis close` on SRE-12 and the group operation of CMD-16 commits (the only link listed in `ticket.SRE-12` is closed by it)
-- **WHEN** `closure` SRE-12 receives the synthetic resolution on `aegis.in.youtrack.state` with `source: "command"` and message id `cmdclose:<root key>`
+- **GIVEN** an allowed author writes `/aegis close` on OPS-12 and the group operation of CMD-16 commits (the only link listed in `ticket.OPS-12` is closed by it)
+- **WHEN** `closure` OPS-12 receives the synthetic resolution on `aegis.in.youtrack.state` with `source: "command"` and message id `cmdclose:<root key>`
 - **THEN** its close step for `link` H SHALL be answered `rejected closed`, no link SHALL change, and `closure` SHALL end with outcome `rejected:closed` (CLM-16)
 
 #### Scenario: Workflow hook after command close
 
-- **GIVEN** `closure` SRE-12 ended `closed` after a command resolution
+- **GIVEN** `closure` OPS-12 ended `closed` after a command resolution
 - **WHEN** the YouTrack workflow hook for the resulting `Done` arrives
 - **THEN** no second `close` SHALL be emitted
 
@@ -391,12 +387,12 @@ The command group owns the changes to each link and the final YouTrack writes (`
 
 #### Scenario: Relink to another ticket
 
-- **GIVEN** link H open with SRE-12 and an allowed author writes `/aegis relink SRE-40` on SRE-12, and the group operation of CMD-17 commits (the link now carries SRE-40; SRE-40 may also be bound to other links)
-- **WHEN** `closure` SRE-12 handles the command-source resolution and sends `close` for SRE-12
-- **THEN** `link` SHALL answer `rejected stale`, the link SHALL stay open on SRE-40, and `closure` SHALL end with outcome `rejected:stale` and `closure requested` logged with `source: command`
+- **GIVEN** link H open with OPS-12 and an allowed author writes `/aegis relink OPS-40` on OPS-12, and the group operation of CMD-17 commits (the link now carries OPS-40; OPS-40 may also be bound to other links)
+- **WHEN** `closure` OPS-12 handles the command-source resolution and sends `close` for OPS-12
+- **THEN** `link` SHALL answer `rejected stale`, the link SHALL stay open on OPS-40, and `closure` SHALL end with outcome `rejected:stale` and `closure requested` logged with `source: command`
 
 #### Scenario: Close by command
 
-- **GIVEN** an allowed author writes `/aegis close` on SRE-12 and the group operation of CMD-16 commits
-- **WHEN** `closure` SRE-12 handles the command-source resolution and sends `close` for SRE-12
+- **GIVEN** an allowed author writes `/aegis close` on OPS-12 and the group operation of CMD-16 commits
+- **WHEN** `closure` OPS-12 handles the command-source resolution and sends `close` for OPS-12
 - **THEN** `link` SHALL answer `rejected closed`, the link SHALL stay closed, and `closure` SHALL end with outcome `rejected:closed` and `closure requested` logged with `source: command`

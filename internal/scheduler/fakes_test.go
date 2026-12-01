@@ -359,7 +359,7 @@ func commandBytes(t *testing.T, id string) []byte {
 		"v": 1, "kind": "command", "cmd_id": id, "effect_key": "effect-" + id,
 		"corr": "pid.q.1", "target": "youtrack", "op": "comment",
 		"caller":   map[string]any{"type": "ticket", "pid": "pid", "slot": "q", "gen": 1, "depth": 1},
-		"reply_to": "aegis.res.ticket", "args": map[string]any{"issue": "SRE-1"},
+		"reply_to": "aegis.res.ticket", "args": map[string]any{"issue": "OPS-1"},
 		"issued_at": "2026-01-02T02:00:00.000Z", "not_after": "2026-01-02T04:00:00.000Z",
 		"retry": map[string]any{"max_attempts": 3, "backoff": "1s", "backoff_max": "10s"},
 	}

@@ -94,7 +94,7 @@ func a3u2StartEnrich(t *testing.T, settings, ticket string, labels map[string]an
 		t.Fatalf("new enrich engine: %v", err)
 	}
 	merged := map[string]any{
-		"kubernetes_cluster_name": "gk8seu52", "namespace": "prod", "team": "cbridge",
+		"kubernetes_cluster_name": "example-primary", "namespace": "prod", "team": "example",
 		"category": "latency", "client_id": "client-a", "pod": "pod-1",
 	}
 	for k, v := range labels {
@@ -106,9 +106,9 @@ func a3u2StartEnrich(t *testing.T, settings, ticket string, labels map[string]an
 	}
 	data := map[string]any{
 		"schema_version": 1, "ticket": ticket, "link": "link.abc", "episode": "42",
-		"alertname": "cBridgeRouterOrderExecutionLatencyMajor", "labels": merged,
+		"alertname": "ExampleRouterOrderExecutionLatencyMajor", "labels": merged,
 		"starts_at": "2026-11-22T10:00:00Z", "created_at": "2026-11-22T10:00:00Z",
-		"runbook_url": "https://yt.example/articles/ITI-A-449",
+		"runbook_url": "https://yt.example/articles/example-latency",
 	}
 	event := effectrt.Event{Kind: "start", Subject: "aegis.ticket", ID: ticket, Data: data, At: runtimeTestTime,
 		Key: ticket, PID: effectrt.ProcessID("enrich", ticket)}
@@ -150,7 +150,7 @@ func TestGRL12SnapshotFiltersOnRealEnrichProcedure(t *testing.T) {
 			t.Fatalf("snapshot commands = %d, published %v", len(snapshots), modules)
 		}
 		params := snapshots[0].Args["params"].(map[string]any)
-		want := `{"category":"latency","kubernetes_cluster_name":"gk8seu52","team":"cbridge"}`
+		want := `{"category":"latency","kubernetes_cluster_name":"example-primary","team":"example"}`
 		if got := a3u2JSON(t, params["matchers"]); got != want {
 			t.Fatalf("default snapshot matchers:\n got %s\nwant %s", got, want)
 		}
@@ -163,7 +163,7 @@ func TestGRL12SnapshotFiltersOnRealEnrichProcedure(t *testing.T) {
 			t.Fatalf("snapshot commands = %d, published %v", len(snapshots), modules)
 		}
 		params := snapshots[0].Args["params"].(map[string]any)
-		want := `{"data_type":"q\"x","kubernetes_cluster_name":"gk8seu52","team":"cbridge"}`
+		want := `{"data_type":"q\"x","kubernetes_cluster_name":"example-primary","team":"example"}`
 		if got := a3u2JSON(t, params["matchers"]); got != want {
 			t.Fatalf("custom snapshot matchers:\n got %s\nwant %s", got, want)
 		}

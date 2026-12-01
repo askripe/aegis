@@ -27,7 +27,7 @@ func TestF579PlanLimitsReachSummaries(t *testing.T) {
 		limits, _ := defaults["limits"].(map[string]any)
 		limits["max_series"], limits["max_log_lines"], limits["max_alerts"] = maxSeries, maxLogLines, maxAlerts
 		if logsItem != "" {
-			setQueryKind(t, settings, "cb-rt-order-exec-latency", logsItem, "logs_range")
+			setQueryKind(t, settings, "example-rt-order-exec-latency", logsItem, "logs_range")
 		}
 		r := newEnrichRig(t, settings)
 		r.mustApplyStart("aegis.ticket", "T-limits", "T-limits", shippedEvent("T-limits", majorAlert, nil), at)

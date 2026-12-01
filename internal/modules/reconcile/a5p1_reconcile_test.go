@@ -55,7 +55,7 @@ func TestF1067EveryCutNamesWhereCollectionStopped(t *testing.T) {
 	openWithTicket := func(f *testFixtures, n int) {
 		for i := 0; i < n; i++ {
 			linkKey := fmt.Sprintf("link.%s-%d", testHashA, i)
-			ticket := fmt.Sprintf("SRE-%d", 12+i)
+			ticket := fmt.Sprintf("OPS-%d", 12+i)
 			f.put("data", linkKey, testLink("open", "4868", ticket, testBaseTime.Add(-time.Hour)))
 			f.put("data", "ticket."+ticket, map[string]any{"link": linkKey, "links": []any{linkKey}})
 		}
@@ -63,7 +63,7 @@ func TestF1067EveryCutNamesWhereCollectionStopped(t *testing.T) {
 	reportIssue := func(calls int) func(map[string]any) {
 		return func(settings map[string]any) {
 			settings["max_yt_calls"] = calls
-			settings["report"] = map[string]any{"issue": "SRE-9"}
+			settings["report"] = map[string]any{"issue": "OPS-9"}
 		}
 	}
 	for _, test := range []struct {

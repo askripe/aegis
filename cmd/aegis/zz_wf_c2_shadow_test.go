@@ -83,9 +83,9 @@ func TestWFC2_ShadowCompositionRunsLinkAndTicketToDryRun(t *testing.T) {
 		switch {
 		case r.URL.Path == "/api/users/me":
 			_, _ = w.Write([]byte(`{"login":"aegis-bot"}`))
-		case r.URL.Path == "/api/admin/projects/SRE/customFields":
+		case r.URL.Path == "/api/admin/projects/OPS/customFields":
 			_, _ = w.Write([]byte(`[{"field":{"name":"Aegis ID"}}]`))
-		case r.URL.Path == "/api/admin/projects/SRE":
+		case r.URL.Path == "/api/admin/projects/OPS":
 			_, _ = w.Write([]byte(`{"id":"project-1"}`))
 		default:
 			w.WriteHeader(http.StatusNotFound)
@@ -122,7 +122,7 @@ func TestWFC2_ShadowCompositionRunsLinkAndTicketToDryRun(t *testing.T) {
 	// production registry, so live youtrack and grafana effectors must exist.
 	// Neither is called on the shadow path: the shadow command subject
 	// aegis.shadow.cmd.youtrack.create_issue is answered by the dry-run role.
-	cfg.Effector = &config.EffectorConfig{Target: "youtrack", Operations: map[string]config.OperationConfig{}, YouTrack: &config.YouTrackConfig{BaseURL: upstream.URL, Token: ytToken, Projects: []string{"SRE"}, CreateGrace: 10 * time.Second, RepeatMax: 1}}
+	cfg.Effector = &config.EffectorConfig{Target: "youtrack", Operations: map[string]config.OperationConfig{}, YouTrack: &config.YouTrackConfig{BaseURL: upstream.URL, Token: ytToken, Projects: []string{"OPS"}, CreateGrace: 10 * time.Second, RepeatMax: 1}}
 	cfg.Effectors = map[string]*config.EffectorConfig{
 		"grafana": {Target: "grafana", Grafana: &config.GrafanaConfig{BaseURL: grafanaUpstream.URL, Token: "test-grafana-token-not-secret"}},
 	}

@@ -593,7 +593,7 @@ func TestKustomizationIncludesEveryResourceFile(t *testing.T) {
 }
 
 func TestYAMLStructureValidationRejectsAmbiguousDocuments(t *testing.T) {
-	valid := []byte("apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: aegis-test\ndata:\n  aegis.yaml: |\n    nats:\n      url: nats://nats.nats-aegis.svc:4222\n")
+	valid := []byte("apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: aegis-test\ndata:\n  aegis.yaml: |\n    nats:\n      url: nats://nats.example:4222\n")
 	if err := validateYAMLStructure("valid.yaml", valid); err != nil {
 		t.Fatalf("valid YAML rejected: %v", err)
 	}

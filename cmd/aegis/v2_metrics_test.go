@@ -102,15 +102,15 @@ func TestOBS_LiveCombinedRolesExportEveryRoleMetric(t *testing.T) {
 		switch {
 		case r.URL.Path == "/api/users/me":
 			_, _ = io.WriteString(w, `{"login":"aegis-bot"}`)
-		case r.URL.Path == "/api/admin/projects/SRE/customFields":
+		case r.URL.Path == "/api/admin/projects/OPS/customFields":
 			_, _ = io.WriteString(w, `[{"field":{"name":"Aegis ID"}}]`)
-		case r.URL.Path == "/api/admin/projects/SRE":
+		case r.URL.Path == "/api/admin/projects/OPS":
 			_, _ = io.WriteString(w, `{"id":"project-1"}`)
 		case r.URL.Path == "/api/issues" && r.Method == http.MethodGet:
 			_, _ = io.WriteString(w, `[]`)
 		case r.URL.Path == "/api/issues" && r.Method == http.MethodPost:
 			created.Add(1)
-			_, _ = io.WriteString(w, `{"id":"1","idReadable":"SRE-1"}`)
+			_, _ = io.WriteString(w, `{"id":"1","idReadable":"OPS-1"}`)
 		default:
 			w.WriteHeader(http.StatusNotFound)
 		}
@@ -134,7 +134,7 @@ states:
   done:
     terminal: true
 transitions:
-  start: '{"state":"creating","data":{},"calls":[{"slot":"create","target":"youtrack.create_issue","args":{"project":"SRE","summary":"combined","description":"combined","marker":"__MARKER__"},"timeout":duration("1m")}]}'
+  start: '{"state":"creating","data":{},"calls":[{"slot":"create","target":"youtrack.create_issue","args":{"project":"OPS","summary":"combined","description":"combined","marker":"__MARKER__"},"timeout":duration("1m")}]}'
   result: 'slot == "create" && result.status == "ok" ? {"state":"done","data":{},"result":{"outcome":"accepted"}} : {"state":"done","data":{},"result":{"outcome":"failed"}}'
 `
 	definition = strings.Replace(definition, "__MARKER__", "aegis2i"+strings.Repeat("0", 64)+"e42", 1)
@@ -142,7 +142,7 @@ transitions:
 		t.Fatal(err)
 	}
 	cfg := roleTestConfig(t, server.URL(), dir)
-	cfg.Effector = &config.EffectorConfig{Target: "youtrack", Operations: map[string]config.OperationConfig{}, YouTrack: &config.YouTrackConfig{BaseURL: upstream.URL, Token: ytToken, Projects: []string{"SRE"}, CreateGrace: 10 * time.Second, RepeatMax: 1}}
+	cfg.Effector = &config.EffectorConfig{Target: "youtrack", Operations: map[string]config.OperationConfig{}, YouTrack: &config.YouTrackConfig{BaseURL: upstream.URL, Token: ytToken, Projects: []string{"OPS"}, CreateGrace: 10 * time.Second, RepeatMax: 1}}
 	checkConn, err := openV2Host(context.Background(), cfg, false, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
@@ -222,7 +222,7 @@ transitions:
 		{`aegis_waiting_slots{type="writer"}`, equal(0), "0"},
 		{`aegis_metric_series_refused_total`, equal(0), "0"},
 	})
-	for _, forbidden := range []string{"SRE-1", ytToken, `consumer="other"`} {
+	for _, forbidden := range []string{"OPS-1", ytToken, `consumer="other"`} {
 		if strings.Contains(body, forbidden) {
 			t.Fatalf("metrics expose %q:\n%s", forbidden, body)
 		}
@@ -439,7 +439,7 @@ func TestOBS10_OperatorCommandsFromTheCommandModule(t *testing.T) {
 			"v": 1, "kind": "hook", "source": "youtrack", "type": "comment",
 			"dedup_key": "ytc:" + id, "received_at": now.Format(time.RFC3339Nano),
 			"ingress": "test-ingress", "principal": "youtrack-workflow",
-			"body": map[string]any{"issue": "SRE-12", "comment_id": id, "author_login": author, "text": text, "created_ms": created.UnixMilli()},
+			"body": map[string]any{"issue": "OPS-12", "comment_id": id, "author_login": author, "text": text, "created_ms": created.UnixMilli()},
 		})
 		if err := engine.Handle(context.Background(), effectrt.Delivery{Type: "command", Subject: "aegis.in.youtrack.comment", Data: data, MsgID: "in:ytc:" + id, StreamTime: now}); err != nil {
 			t.Fatalf("comment %s: %v", id, err)
@@ -475,7 +475,7 @@ func TestOBS10_OperatorCommandsFromTheCommandModule(t *testing.T) {
 			t.Errorf("%s = %v (present %v), want %v", series, got, ok, want)
 		}
 	}
-	for _, word := range []string{`verb="reopen"`, `verb="foo"`, "petrov", "ivanov", "SRE-12"} {
+	for _, word := range []string{`verb="reopen"`, `verb="foo"`, "petrov", "ivanov", "OPS-12"} {
 		if strings.Contains(body, word) {
 			t.Errorf("metrics expose %s", word)
 		}

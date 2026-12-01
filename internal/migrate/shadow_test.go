@@ -21,7 +21,7 @@ func TestMigrationSeedShadowValidationAndRecovery(t *testing.T) {
 	values := map[string]string{
 		"link.h":            `{"state":"open","episode":"4711"}`,
 		"member.h.4711.R.0": `{"link":"link.h","episode":"4711","record":"R","alert":0}`,
-		"ticket.CBR-12":     `{"link":"link.h"}`,
+		"ticket.DEMO-12":     `{"link":"link.h"}`,
 	}
 	for key, value := range values {
 		production.seed(key, value)

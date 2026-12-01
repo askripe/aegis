@@ -21,11 +21,11 @@ func TestSettingsDefaultsAndStrictDecoding(t *testing.T) {
 	})
 
 	t.Run("configured values", func(t *testing.T) {
-		settings, err := ParseSettings([]byte("cron: '*/5 * * * *'\non_start: true\nmin_interval: 2m\nlookback: 48h\ngrace: 0s\nmax_run: 20m\nmax_findings: 25\nmax_yt_calls: 9\nreport:\n  issue: SRE-1\nreport_empty: true\nunresolved_states: [Open]\n"))
+		settings, err := ParseSettings([]byte("cron: '*/5 * * * *'\non_start: true\nmin_interval: 2m\nlookback: 48h\ngrace: 0s\nmax_run: 20m\nmax_findings: 25\nmax_yt_calls: 9\nreport:\n  issue: OPS-1\nreport_empty: true\nunresolved_states: [Open]\n"))
 		if err != nil {
 			t.Fatal(err)
 		}
-		if !settings.OnStart || !settings.ReportEmpty || settings.MinInterval != 2*time.Minute || settings.Lookback != 48*time.Hour || settings.Grace != 0 || settings.MaxRun != 20*time.Minute || settings.MaxFindings != 25 || settings.MaxYTCalls != 9 || settings.Report.Issue != "SRE-1" {
+		if !settings.OnStart || !settings.ReportEmpty || settings.MinInterval != 2*time.Minute || settings.Lookback != 48*time.Hour || settings.Grace != 0 || settings.MaxRun != 20*time.Minute || settings.MaxFindings != 25 || settings.MaxYTCalls != 9 || settings.Report.Issue != "OPS-1" {
 			t.Fatalf("configured values not retained: %+v", settings)
 		}
 	})
@@ -48,7 +48,7 @@ func TestSettingsDefaultsAndStrictDecoding(t *testing.T) {
 		{name: "bad max run", yaml: "max_run: 25h\n", want: "max_run"},
 		{name: "too many findings", yaml: "max_findings: 501\n", want: "max_findings"},
 		{name: "negative yt calls", yaml: "max_yt_calls: -1\n", want: "max_yt_calls"},
-		{name: "report newline", yaml: "report:\n  issue: \"SRE-1\\nSRE-2\"\n", want: "report.issue"},
+		{name: "report newline", yaml: "report:\n  issue: \"OPS-1\\nOPS-2\"\n", want: "report.issue"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			_, err := ParseSettings([]byte(test.yaml))

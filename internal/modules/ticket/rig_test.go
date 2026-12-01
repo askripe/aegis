@@ -456,9 +456,9 @@ func linkEvent(hash string) map[string]any {
 		"alert":          0,
 		"alertname":      "CbRtOrderExecLatency",
 		"status":         "firing",
-		"labels":         map[string]any{"alertname": "CbRtOrderExecLatency", "team": "cbridge"},
+		"labels":         map[string]any{"alertname": "CbRtOrderExecLatency", "team": "example"},
 		"starts_at":      "2026-11-22T10:00:00Z",
-		"runbook_url":    "https://yt.example/articles/ITI-A-449",
+		"runbook_url":    "https://yt.example/articles/example-latency",
 		"externalURL":    "http://am.example/#/alerts?receiver=aegis",
 	}
 }

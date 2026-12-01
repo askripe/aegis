@@ -62,7 +62,7 @@ func TestD211VariablesCheckDeadline(t *testing.T) {
 		t.Cleanup(func() { callBound = saved })
 		grafana := d211Grafana(t, "76", nil)
 		results := Check(context.Background(), Grafana{BaseURL: grafana.URL, Datasources: map[string]string{"vm": "victoria-metrics"}},
-			map[string]map[string]any{"cbridge_prod": module(t, exampleModule)})
+			map[string]map[string]any{"example_prod": module(t, exampleModule)})
 		got := d211Results(results)
 		if len(results) != 4 {
 			t.Fatalf("results = %+v", results)
@@ -82,7 +82,7 @@ func TestD211VariablesCheckDeadline(t *testing.T) {
 		grafana := d211Grafana(t, "76", cancel)
 		values := module(t, exampleModule)
 		results := Check(ctx, Grafana{BaseURL: grafana.URL, Datasources: map[string]string{"vm": "victoria-metrics"}},
-			map[string]map[string]any{"cbridge_prod": values, "cbridge_uat": values})
+			map[string]map[string]any{"example_prod": values, "example_uat": values})
 		got := map[string]Result{}
 		for _, r := range results {
 			got[r.Module+":"+r.Kind+":"+r.Name] = r
@@ -90,10 +90,10 @@ func TestD211VariablesCheckDeadline(t *testing.T) {
 		if len(results) != 8 {
 			t.Fatalf("results = %+v", results)
 		}
-		if r := got["cbridge_prod:dashboard:uproxy"]; !r.OK || !r.Checked {
+		if r := got["example_prod:dashboard:uproxy"]; !r.OK || !r.Checked {
 			t.Fatalf("the dashboard read before the deadline must pass: %+v", r)
 		}
-		if r := got["cbridge_prod:panel:uproxy.buffer"]; r.OK || !r.Checked || r.Error == NotCheckedDeadline {
+		if r := got["example_prod:panel:uproxy.buffer"]; r.OK || !r.Checked || r.Error == NotCheckedDeadline {
 			t.Fatalf("the render cut by the deadline is the one failure: %+v", r)
 		}
 		failed, notChecked := 0, 0

@@ -138,7 +138,7 @@ func TestMIG8_ReplayHooksPostsUnconsumedHooksToV1Routes(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := js.Publish(ctx, "aegis.in.youtrack.state",
-		replayHookEnvelope(t, "youtrack", "state", "yts-1", `{"issue":"SRE-1","resolved":true,"changed_at":4711}`), jetstream.WithMsgID("yts-1")); err != nil {
+		replayHookEnvelope(t, "youtrack", "state", "yts-1", `{"issue":"OPS-1","resolved":true,"changed_at":4711}`), jetstream.WithMsgID("yts-1")); err != nil {
 		t.Fatal(err)
 	}
 	// The stage consumer consumed and acknowledged the first hook only.
@@ -173,7 +173,7 @@ func TestMIG8_ReplayHooksPostsUnconsumedHooksToV1Routes(t *testing.T) {
 	if poster.deliveries[0].source != "alertmanager" || poster.deliveries[0].hookType != "notification" || poster.deliveries[0].body != `{"alerts":[2]}` {
 		t.Fatalf("first delivery = %+v, want the unconsumed alertmanager body", poster.deliveries[0])
 	}
-	if poster.deliveries[1].source != "youtrack" || poster.deliveries[1].hookType != "state" || poster.deliveries[1].body != `{"issue":"SRE-1","resolved":true,"changed_at":4711}` {
+	if poster.deliveries[1].source != "youtrack" || poster.deliveries[1].hookType != "state" || poster.deliveries[1].body != `{"issue":"OPS-1","resolved":true,"changed_at":4711}` {
 		t.Fatalf("second delivery = %+v, want the youtrack state body", poster.deliveries[1])
 	}
 }
@@ -202,7 +202,7 @@ func TestMIG8_ReplayLinksPublishesOneEventPerUnticketedOpenLink(t *testing.T) {
 	data.seed("link.aaaa", `{"state":"open","ticket":"","episode":"4711"}`)
 	data.seed("member.aaaa.4711.record.01AAAA.0", `{"link":"link.aaaa","episode":"4711","record":"record.01AAAA","alert":0}`)
 	data.seed("member.aaaa.4711.record.01BBBB.1", `{"link":"link.aaaa","episode":"4711","record":"record.01BBBB","alert":1}`)
-	data.seed("link.bbbb", `{"state":"open","ticket":"SRE-9","episode":"8"}`)
+	data.seed("link.bbbb", `{"state":"open","ticket":"OPS-9","episode":"8"}`)
 	data.seed("member.bbbb.8.record.01CCCC.0", `{"link":"link.bbbb","episode":"8","record":"record.01CCCC","alert":0}`)
 	data.seed("link.cccc", `{"state":"closed","ticket":"","episode":"5"}`)
 	data.seed("member.cccc.5.record.01DDDD.0", `{"link":"link.cccc","episode":"5","record":"record.01DDDD","alert":0}`)
@@ -246,10 +246,10 @@ func TestMIG8_ReplayLinksPublishesOneEventPerUnticketedOpenLink(t *testing.T) {
 func TestMIG6_MIG8_ReplayClosureRepublishesV1MessagesAsStateHooks(t *testing.T) {
 	ctx := context.Background()
 	_, js := replayTestStream(t)
-	if _, err := js.Publish(ctx, V1ClosureSubject, []byte(`{"issue":"SRE-7","resolved":false}`), jetstream.WithMsgID("v1-closure-1")); err != nil {
+	if _, err := js.Publish(ctx, V1ClosureSubject, []byte(`{"issue":"OPS-7","resolved":false}`), jetstream.WithMsgID("v1-closure-1")); err != nil {
 		t.Fatal(err)
 	}
-	second, err := js.Publish(ctx, V1ClosureSubject, []byte(`{"issue":"SRE-8","resolved":true,"changed_at":4712}`), jetstream.WithMsgID("v1-closure-2"))
+	second, err := js.Publish(ctx, V1ClosureSubject, []byte(`{"issue":"OPS-8","resolved":true,"changed_at":4712}`), jetstream.WithMsgID("v1-closure-2"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -280,7 +280,7 @@ func TestMIG6_MIG8_ReplayClosureRepublishesV1MessagesAsStateHooks(t *testing.T) 
 	if envelope.Version != 1 || envelope.Kind != "hook" || envelope.Source != "youtrack" || envelope.Type != "state" {
 		t.Fatalf("envelope header = v%d %s %s %s", envelope.Version, envelope.Kind, envelope.Source, envelope.Type)
 	}
-	if string(envelope.Body) != `{"issue":"SRE-8","resolved":true,"changed_at":4712}` {
+	if string(envelope.Body) != `{"issue":"OPS-8","resolved":true,"changed_at":4712}` {
 		t.Fatalf("envelope body = %s, want the unchanged v1 payload", envelope.Body)
 	}
 	if envelope.DedupKey != dedupKey || envelope.Ingress != "migrate" {

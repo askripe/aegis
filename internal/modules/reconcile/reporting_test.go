@@ -19,31 +19,31 @@ const (
 
 func fiveCategoryFixtures() *testFixtures {
 	fixtures := newTestFixtures()
-	fixtures.put("effects", "sent.c7", map[string]any{"target": "youtrack", "op": "comment", "issue": "SRE-1", "sent_at": testBaseTime.Add(-2 * time.Hour).UnixMilli()})
+	fixtures.put("effects", "sent.c7", map[string]any{"target": "youtrack", "op": "comment", "issue": "OPS-1", "sent_at": testBaseTime.Add(-2 * time.Hour).UnixMilli()})
 
 	linkA := "link." + testHashA
 	fixtures.put("data", linkA, testLink("open", "4868", "", testBaseTime.Add(-2*time.Hour)))
 	fixtures.put("data", "tkr."+testHashA+".4868", map[string]any{"state": "failed", "data": map[string]any{"fail_reason": "terminal"}})
 
 	linkB := "link." + testHashB
-	fixtures.put("data", linkB, testLink("open", "4868", "SRE-11", testBaseTime.Add(-2*time.Hour)))
-	fixtures.issues["SRE-11"] = testIssue(nil, testMarker(testHashB, "4868"))
+	fixtures.put("data", linkB, testLink("open", "4868", "OPS-11", testBaseTime.Add(-2*time.Hour)))
+	fixtures.issues["OPS-11"] = testIssue(nil, testMarker(testHashB, "4868"))
 	marked := testIssue(nil, testMarker(testHashB, "4868"))
-	marked["issue"] = "SRE-12"
+	marked["issue"] = "OPS-12"
 	marked["own"] = true
 	marked["summary"] = "unrelated summary"
 	fixtures.searchItems = append(fixtures.searchItems, marked)
 
 	linkC := "link." + testHashC
-	fixtures.put("data", linkC, testLink("open", "4868", "SRE-13", testBaseTime.Add(-2*time.Hour)))
-	fixtures.put("data", "ticket.SRE-13", map[string]any{"link": linkC, "links": []any{linkC}})
-	fixtures.issues["SRE-13"] = testIssue(testBaseTime.Add(-10*time.Minute).UnixMilli(), testMarker(testHashC, "4868"))
+	fixtures.put("data", linkC, testLink("open", "4868", "OPS-13", testBaseTime.Add(-2*time.Hour)))
+	fixtures.put("data", "ticket.OPS-13", map[string]any{"link": linkC, "links": []any{linkC}})
+	fixtures.issues["OPS-13"] = testIssue(testBaseTime.Add(-10*time.Minute).UnixMilli(), testMarker(testHashC, "4868"))
 
 	missingLink := "link." + strings.Repeat("d", 64)
-	fixtures.put("data", "ticket.SRE-14", map[string]any{"link": missingLink, "links": []any{missingLink}})
-	fixtures.issues["SRE-14"] = testIssue(nil, nil)
+	fixtures.put("data", "ticket.OPS-14", map[string]any{"link": missingLink, "links": []any{missingLink}})
+	fixtures.issues["OPS-14"] = testIssue(nil, nil)
 	unbound := testIssue(nil, nil)
-	unbound["issue"] = "SRE-14"
+	unbound["issue"] = "OPS-14"
 	unbound["own"] = true
 	fixtures.searchItems = append(fixtures.searchItems, unbound)
 	return fixtures
@@ -53,15 +53,15 @@ func TestRCN5MarkerIsTheJoinKey(t *testing.T) {
 	t.Run("Field cleared by a human", func(t *testing.T) {
 		fixtures := newTestFixtures()
 		linkKey := "link." + testHashA
-		fixtures.put("data", linkKey, testLink("open", "4868", "SRE-12", testBaseTime.Add(-2*time.Hour)))
-		fixtures.put("data", "ticket.SRE-12", map[string]any{"link": linkKey, "links": []any{linkKey}})
-		fixtures.issues["SRE-12"] = testIssue(nil, nil)
+		fixtures.put("data", linkKey, testLink("open", "4868", "OPS-12", testBaseTime.Add(-2*time.Hour)))
+		fixtures.put("data", "ticket.OPS-12", map[string]any{"link": linkKey, "links": []any{linkKey}})
+		fixtures.issues["OPS-12"] = testIssue(nil, nil)
 		cleared := testIssue(nil, nil)
-		cleared["issue"] = "SRE-12"
+		cleared["issue"] = "OPS-12"
 		cleared["own"] = true
 		cleared["summary"] = "AEGIS-4868"
 		spoof := testIssue(nil, nil)
-		spoof["issue"] = "SRE-99"
+		spoof["issue"] = "OPS-99"
 		spoof["own"] = true
 		spoof["summary"] = "AEGIS-4868"
 		fixtures.searchItems = []any{cleared, spoof}
@@ -78,7 +78,7 @@ func TestRCN5MarkerIsTheJoinKey(t *testing.T) {
 func TestRCN6ReportFirst(t *testing.T) {
 	t.Run("Repair waits for the report", func(t *testing.T) {
 		fixtures := newTestFixtures()
-		fixtures.put("effects", "sent.c7", map[string]any{"target": "youtrack", "op": "comment", "issue": "SRE-1", "sent_at": testBaseTime.Add(-2 * time.Hour).UnixMilli()})
+		fixtures.put("effects", "sent.c7", map[string]any{"target": "youtrack", "op": "comment", "issue": "OPS-1", "sent_at": testBaseTime.Add(-2 * time.Hour).UnixMilli()})
 		rig := newTestRig(t, "reconcile", fixtures, nil)
 		startTestRun(t, rig, "force")
 		publications := rig.publicationSnapshot()
@@ -160,11 +160,11 @@ func TestRCN7ReportSinks(t *testing.T) {
 
 	t.Run("Forced by a command", func(t *testing.T) {
 		fixtures := newTestFixtures()
-		fixtures.put("effects", "sent.c7", map[string]any{"target": "youtrack", "op": "comment", "issue": "SRE-1", "sent_at": testBaseTime.Add(-2 * time.Hour).UnixMilli()})
-		fixtures.put("effects", "sent.c8", map[string]any{"target": "youtrack", "op": "comment", "issue": "SRE-1", "sent_at": testBaseTime.Add(-3 * time.Hour).UnixMilli()})
+		fixtures.put("effects", "sent.c7", map[string]any{"target": "youtrack", "op": "comment", "issue": "OPS-1", "sent_at": testBaseTime.Add(-2 * time.Hour).UnixMilli()})
+		fixtures.put("effects", "sent.c8", map[string]any{"target": "youtrack", "op": "comment", "issue": "OPS-1", "sent_at": testBaseTime.Add(-3 * time.Hour).UnixMilli()})
 		rig := newTestRig(t, "reconcile", fixtures, nil)
 		run := testRun("force")
-		run["reply_to"] = map[string]any{"source": "youtrack", "issue": "SRE-1", "comment_id": "8-9"}
+		run["reply_to"] = map[string]any{"source": "youtrack", "issue": "OPS-1", "comment_id": "8-9"}
 		if err := rig.start("aegis.reconcile.run", "rcn-run:all:req-1", run); err != nil {
 			t.Fatal(err)
 		}
@@ -173,7 +173,7 @@ func TestRCN7ReportSinks(t *testing.T) {
 			t.Fatalf("forced command sent %d replies, want one", len(comments))
 		}
 		text := comments[0].Args["text"].(string)
-		if comments[0].Args["issue"] != "SRE-1" || !strings.Contains(text, "sent_no_done=2") || !strings.Contains(text, testRepairsReportName) || !strings.Contains(text, "7 d") {
+		if comments[0].Args["issue"] != "OPS-1" || !strings.Contains(text, "sent_no_done=2") || !strings.Contains(text, testRepairsReportName) || !strings.Contains(text, "7 d") {
 			t.Fatalf("reply lacks counts, object, or retention: %q", text)
 		}
 	})
@@ -247,9 +247,9 @@ func TestRCN9RepairPrinciplesAndStateMismatch(t *testing.T) {
 		fixtures := newTestFixtures()
 		linkKey := "link." + testHashA
 		resolved := testBaseTime.Add(-5 * time.Minute).UnixMilli()
-		fixtures.put("data", linkKey, testLink("open", "4868", "SRE-12", testBaseTime.Add(-2*time.Hour)))
-		fixtures.put("data", "ticket.SRE-12", map[string]any{"link": linkKey, "links": []any{linkKey}})
-		fixtures.issues["SRE-12"] = testIssue(resolved, testMarker(testHashA, "4868"))
+		fixtures.put("data", linkKey, testLink("open", "4868", "OPS-12", testBaseTime.Add(-2*time.Hour)))
+		fixtures.put("data", "ticket.OPS-12", map[string]any{"link": linkKey, "links": []any{linkKey}})
+		fixtures.issues["OPS-12"] = testIssue(resolved, testMarker(testHashA, "4868"))
 		rig := newTestRig(t, "reconcile", fixtures, nil)
 		startTestRun(t, rig, "force")
 		messages := rig.publicationsFor("aegis.in.youtrack.state")
@@ -258,10 +258,10 @@ func TestRCN9RepairPrinciplesAndStateMismatch(t *testing.T) {
 		}
 		body := decodeTestObject(t, messages[0].data)
 		hook := body["body"].(map[string]any)
-		if hook["issue"] != "SRE-12" || hook["resolved"] != true || hook["changed_at"] != float64(resolved) || hook["changed_at"] == float64(testBaseTime.UnixMilli()) {
+		if hook["issue"] != "OPS-12" || hook["resolved"] != true || hook["changed_at"] != float64(resolved) || hook["changed_at"] == float64(testBaseTime.UnixMilli()) {
 			t.Fatalf("wrong synthetic resolution: %#v", body)
 		}
-		sum := sha256.Sum256([]byte(fmt.Sprintf("SRE-12\ntrue\n%d", resolved)))
+		sum := sha256.Sum256([]byte(fmt.Sprintf("OPS-12\ntrue\n%d", resolved)))
 		if body["dedup_key"] != fmt.Sprintf("yts:%x", sum)[:44] || messages[0].msgID != "in:"+body["dedup_key"].(string) {
 			t.Fatalf("wrong dedup identity: %#v", body)
 		}
@@ -274,9 +274,9 @@ func TestRCN9RepairPrinciplesAndStateMismatch(t *testing.T) {
 		fixtures := newTestFixtures()
 		linkKey := "link." + testHashA
 		resolved := testBaseTime.Add(-9 * time.Minute).UnixMilli()
-		fixtures.put("data", linkKey, testLink("open", "4868", "SRE-12", testBaseTime.Add(-2*time.Hour)))
-		fixtures.put("data", "ticket.SRE-12", map[string]any{"link": linkKey, "links": []any{linkKey}})
-		fixtures.issues["SRE-12"] = testIssue(resolved, testMarker(testHashA, "4868"))
+		fixtures.put("data", linkKey, testLink("open", "4868", "OPS-12", testBaseTime.Add(-2*time.Hour)))
+		fixtures.put("data", "ticket.OPS-12", map[string]any{"link": linkKey, "links": []any{linkKey}})
+		fixtures.issues["OPS-12"] = testIssue(resolved, testMarker(testHashA, "4868"))
 		rig := newTestRig(t, "reconcile", fixtures, nil)
 		startTestRun(t, rig, "force")
 		messages := rig.publicationsFor("aegis.in.youtrack.state")
@@ -304,7 +304,7 @@ func TestRCN9RepairPrinciplesAndStateMismatch(t *testing.T) {
 			t.Fatalf("synthetic envelope = %v", envelope)
 		}
 		body := envelope["body"].(map[string]any)
-		if body["issue"] != "SRE-12" || body["resolved"] != true || body["changed_at"] != float64(resolved) ||
+		if body["issue"] != "OPS-12" || body["resolved"] != true || body["changed_at"] != float64(resolved) ||
 			body["source"] != "reconcile" || body["by"] != "test" {
 			t.Fatalf("synthetic body = %v", body)
 		}
@@ -319,13 +319,13 @@ func TestRCN9RepairPrinciplesAndStateMismatch(t *testing.T) {
 	t.Run("Ticket left open after the link closed", func(t *testing.T) {
 		fixtures := newTestFixtures()
 		linkKey := "link." + testHashA
-		fixtures.put("data", linkKey, testLink("closed", "4868", "SRE-12", testBaseTime.Add(-2*time.Hour)))
-		fixtures.put("data", "ticket.SRE-12", map[string]any{"link": linkKey, "links": []any{linkKey}})
-		fixtures.issues["SRE-12"] = testIssue(nil, testMarker(testHashA, "4868"))
+		fixtures.put("data", linkKey, testLink("closed", "4868", "OPS-12", testBaseTime.Add(-2*time.Hour)))
+		fixtures.put("data", "ticket.OPS-12", map[string]any{"link": linkKey, "links": []any{linkKey}})
+		fixtures.issues["OPS-12"] = testIssue(nil, testMarker(testHashA, "4868"))
 		rig := newTestRig(t, "reconcile", fixtures, nil)
 		startTestRun(t, rig, "force")
 		calls := rig.commandsFor("youtrack.set_state")
-		if len(calls) != 1 || calls[0].Args["issue"] != "SRE-12" || calls[0].Args["state"] != "Done" {
+		if len(calls) != 1 || calls[0].Args["issue"] != "OPS-12" || calls[0].Args["state"] != "Done" {
 			t.Fatalf("wrong close repair: %#v", calls)
 		}
 		if fmt.Sprint(calls[0].Args["only_if"]) != "[Open In Progress]" {
@@ -336,11 +336,11 @@ func TestRCN9RepairPrinciplesAndStateMismatch(t *testing.T) {
 	t.Run("Group operation left pending", func(t *testing.T) {
 		fixtures := newTestFixtures()
 		linkKey := "link." + testHashA
-		link := testLink("open", "4868", "SRE-12", testBaseTime.Add(-2*time.Hour))
+		link := testLink("open", "4868", "OPS-12", testBaseTime.Add(-2*time.Hour))
 		link["data"].(map[string]any)["group_op"] = map[string]any{"op": "grp:1", "kind": "close", "at": testBaseTime.Add(-time.Hour).UnixMilli()}
 		fixtures.put("data", linkKey, link)
-		fixtures.put("data", "ticket.SRE-12", map[string]any{"link": linkKey, "links": []any{linkKey}})
-		fixtures.issues["SRE-12"] = testIssue(nil, testMarker(testHashA, "4868"))
+		fixtures.put("data", "ticket.OPS-12", map[string]any{"link": linkKey, "links": []any{linkKey}})
+		fixtures.issues["OPS-12"] = testIssue(nil, testMarker(testHashA, "4868"))
 		rig := newTestRig(t, "reconcile", fixtures, nil)
 		startTestRun(t, rig, "force")
 		repairs := rig.fixtures.objects[testRepairsReportName].content["repairs"].([]any)
@@ -354,8 +354,8 @@ func TestRCN9RepairPrinciplesAndStateMismatch(t *testing.T) {
 
 	t.Run("Partial write", func(t *testing.T) {
 		fixtures := newTestFixtures()
-		written := map[string]any{"item": "write:0", "target": "youtrack.link_issues", "args": map[string]any{"issue": "SRE-12", "other": "SRE-11"}}
-		fixtures.put("proc", "proc.command.one", map[string]any{"data": map[string]any{"ticket": "SRE-12"}, "result": map[string]any{"output": map[string]any{"outcome": "compensation_failed", "not_undone": []any{written}}}})
+		written := map[string]any{"item": "write:0", "target": "youtrack.link_issues", "args": map[string]any{"issue": "OPS-12", "other": "OPS-11"}}
+		fixtures.put("proc", "proc.command.one", map[string]any{"data": map[string]any{"ticket": "OPS-12"}, "result": map[string]any{"output": map[string]any{"outcome": "compensation_failed", "not_undone": []any{written}}}})
 		rig := newTestRig(t, "reconcile", fixtures, nil)
 		startTestRun(t, rig, "force")
 		repairs := rig.fixtures.objects[testRepairsReportName].content["repairs"].([]any)
@@ -374,7 +374,7 @@ func TestRCN10Bounds(t *testing.T) {
 	t.Run("Large backlog", func(t *testing.T) {
 		fixtures := newTestFixtures()
 		for i := 0; i < 800; i++ {
-			fixtures.put("effects", fmt.Sprintf("sent.c%03d", i), map[string]any{"target": "youtrack", "op": "comment", "issue": "SRE-1", "sent_at": testBaseTime.Add(-time.Hour).UnixMilli()})
+			fixtures.put("effects", fmt.Sprintf("sent.c%03d", i), map[string]any{"target": "youtrack", "op": "comment", "issue": "OPS-1", "sent_at": testBaseTime.Add(-time.Hour).UnixMilli()})
 		}
 		rig := newTestRig(t, "reconcile", fixtures, nil)
 		startTestRun(t, rig, "report")
@@ -388,7 +388,7 @@ func TestRCN10Bounds(t *testing.T) {
 		fixtures := newTestFixtures()
 		for i := 0; i < 5; i++ {
 			key := fmt.Sprintf("link.%s-%d", testHashA, i)
-			fixtures.put("data", key, testLink("open", "1", fmt.Sprintf("SRE-%d", i+1), testBaseTime.Add(-time.Hour)))
+			fixtures.put("data", key, testLink("open", "1", fmt.Sprintf("OPS-%d", i+1), testBaseTime.Add(-time.Hour)))
 		}
 		rig := newTestRig(t, "reconcile", fixtures, func(settings map[string]any) { settings["max_yt_calls"] = 3 })
 		startTestRun(t, rig, "report")

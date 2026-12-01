@@ -135,7 +135,7 @@ A run SHALL evaluate `require` entries in order and then steps in order. On rede
 
 #### Scenario: Successful run with an emit step
 
-- **GIVEN** a run wrote outbox entry `ticket_created.SRE-12` in state `staged`
+- **GIVEN** a run wrote outbox entry `ticket_created.OPS-12` in state `staged`
 - **WHEN** its last step succeeds
 - **THEN** the runtime SHALL mark the entry `ready` and attempt its publication before acknowledging the delivery
 

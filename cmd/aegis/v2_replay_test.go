@@ -96,7 +96,7 @@ func TestV2ReplayHooksReachesV1HTTPEndpoint(t *testing.T) {
 		t.Fatalf("create stores: %v", err)
 	}
 	AMBody := `{"alerts":[{"status":"firing"}]}`
-	YTSBody := `{"issue":"SRE-1","resolved":true,"changed_at":4711}`
+	YTSBody := `{"issue":"OPS-1","resolved":true,"changed_at":4711}`
 	amEnvelope := fmt.Sprintf(`{"v":1,"kind":"hook","source":"alertmanager","type":"notification","dedup_key":"am-1","received_at":"2026-11-24T12:00:00.000Z","ingress":"replay-test","principal":"none","body":%s}`, AMBody)
 	ytsEnvelope := fmt.Sprintf(`{"v":1,"kind":"hook","source":"youtrack","type":"state","dedup_key":"yts-1","received_at":"2026-11-24T12:00:01.000Z","ingress":"replay-test","principal":"none","body":%s}`, YTSBody)
 	for _, publication := range []struct {
@@ -159,7 +159,7 @@ func TestV2ReplayLinksPublishesAndDeduplicates(t *testing.T) {
 	data := conn.Data()
 	replaySeed(t, data, "link.aaaa", `{"state":"open","ticket":"","episode":"4711"}`)
 	replaySeed(t, data, "member.aaaa.4711.record.01AAAA.0", `{"link":"link.aaaa","episode":"4711","record":"record.01AAAA","alert":0}`)
-	replaySeed(t, data, "link.bbbb", `{"state":"open","ticket":"SRE-9","episode":"8"}`)
+	replaySeed(t, data, "link.bbbb", `{"state":"open","ticket":"OPS-9","episode":"8"}`)
 	replaySeed(t, data, "member.bbbb.8.record.01BBBB.0", `{"link":"link.bbbb","episode":"8","record":"record.01BBBB","alert":0}`)
 	conn.Close()
 
@@ -230,12 +230,12 @@ func TestV2ReplayClosurePublishesAndDeduplicates(t *testing.T) {
 		t.Fatalf("create stores: %v", err)
 	}
 	if _, err := conn.BusV2().PublishMessage(context.Background(), bus.Publication{
-		Subject: migrate.V1ClosureSubject, MsgID: "v1-closure-1", Data: []byte(`{"issue":"SRE-7","resolved":false}`),
+		Subject: migrate.V1ClosureSubject, MsgID: "v1-closure-1", Data: []byte(`{"issue":"OPS-7","resolved":false}`),
 	}); err != nil {
 		t.Fatal(err)
 	}
 	second, err := conn.BusV2().PublishMessage(context.Background(), bus.Publication{
-		Subject: migrate.V1ClosureSubject, MsgID: "v1-closure-2", Data: []byte(`{"issue":"SRE-8","resolved":true,"changed_at":4712}`),
+		Subject: migrate.V1ClosureSubject, MsgID: "v1-closure-2", Data: []byte(`{"issue":"OPS-8","resolved":true,"changed_at":4712}`),
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -316,7 +316,7 @@ func TestV2ReplayClosurePublishesAndDeduplicates(t *testing.T) {
 	if err := json.Unmarshal(messages[0].Data(), &envelope); err != nil {
 		t.Fatal(err)
 	}
-	if envelope.Source != "youtrack" || envelope.Type != "state" || string(envelope.Body) != `{"issue":"SRE-8","resolved":true,"changed_at":4712}` {
+	if envelope.Source != "youtrack" || envelope.Type != "state" || string(envelope.Body) != `{"issue":"OPS-8","resolved":true,"changed_at":4712}` {
 		t.Fatalf("state hook envelope = %+v %s", envelope, envelope.Body)
 	}
 }

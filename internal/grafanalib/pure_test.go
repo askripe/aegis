@@ -24,14 +24,14 @@ var a3u4WindowModules = []struct {
 		return compareArgs([]map[string]any{{"id": "p-1", "panel": map[string]any{"dashboard": "dash", "title": "One"}, "attachment": "aegis-0000000000000001-p-1.png"}})
 	}},
 	{"snapshot_active_alerts", "alerts_query", "snapshot", func() map[string]any {
-		return libraryArgs(map[string]any{"matchers": map[string]any{"team": "cbridge", "kubernetes_cluster_name": "gk8seu52"}, "datasource": "vm"})
+		return libraryArgs(map[string]any{"matchers": map[string]any{"team": "example", "kubernetes_cluster_name": "example-primary"}, "datasource": "vm"})
 	}},
 	{"ticket_note", "ticket_comment_once", "comment", noteArgs},
 	{"panel_resolve", "grafana.dashboard", "dashboard", resolveArgs},
 	{"panel_render_attach", "aggregate", "render", renderArgs},
 	{"query_run_summarize", "metrics.query_range", "query", func() map[string]any { return queryArgs("metrics_range") }},
 	{"alerts_query", "alerts.snapshot", "snapshot", func() map[string]any {
-		return libraryArgs(map[string]any{"matchers": map[string]any{"team": "cbridge", "kubernetes_cluster_name": "gk8seu52"}, "datasource": "vm"})
+		return libraryArgs(map[string]any{"matchers": map[string]any{"team": "example", "kubernetes_cluster_name": "example-primary"}, "datasource": "vm"})
 	}},
 	{"ticket_comment_once", "aggregate", "comment", commentArgs},
 }
@@ -107,7 +107,7 @@ func TestGRL19FrozenWindowReachesPrimitivesUnchanged(t *testing.T) {
 	})
 	t.Run("alerts snapshot", func(t *testing.T) {
 		r := newModuleRig(t, "alerts_query")
-		r.start(t, libraryArgs(map[string]any{"matchers": map[string]any{"team": "cbridge", "kubernetes_cluster_name": "gk8seu52"}, "datasource": "vm"}))
+		r.start(t, libraryArgs(map[string]any{"matchers": map[string]any{"team": "example", "kubernetes_cluster_name": "example-primary"}, "datasource": "vm"}))
 		window := requireOneCommand(t, r, "alerts.snapshot", "snapshot").Command.Args["window"].(map[string]any)
 		if len(window) != 1 || integerValue(t, window["time_ms"]) != to {
 			t.Fatalf("snapshot window = %#v", window)
@@ -143,7 +143,7 @@ func TestGRL16RenderSinkCarriesNoAuthority(t *testing.T) {
 		t.Fatalf("render sink keys = %v, want [panel_id size uid vars window]", keys)
 	}
 	vars := sink["vars"].(map[string]any)
-	if sink["uid"] != "cbridge-v2-orders" || integerValue(t, sink["panel_id"]) != 17 || vars["client_id"] != "https://evil.example/x" || vars["namespace"] != "prod" || len(vars) != 2 {
+	if sink["uid"] != "example-v2-orders" || integerValue(t, sink["panel_id"]) != 17 || vars["client_id"] != "https://evil.example/x" || vars["namespace"] != "prod" || len(vars) != 2 {
 		t.Fatalf("render sink = %#v", sink)
 	}
 }

@@ -251,8 +251,8 @@ func TestHST1ShippedRuntimeMakesNoOutboundCall(t *testing.T) {
 
 	// One ticket event on the declared start subject of both shipped types.
 	event := `{"schema_version":1,"ticket":"HST1-1","link":"link.hst1","episode":"1",` +
-		`"alertname":"cBridgeRouterOrderExecutionLatencyMajor","labels":{"team":"cbridge","severity":"warning","instance":"a","client_id":"acme"},` +
-		`"starts_at":"2026-11-24T00:00:00.000Z","runbook_url":"https://runbooks.example/ITI-A-1",` +
+		`"alertname":"ExampleRouterOrderExecutionLatencyMajor","labels":{"team":"example","severity":"warning","instance":"a","client_id":"acme"},` +
+		`"starts_at":"2026-11-24T00:00:00.000Z","runbook_url":"https://runbooks.example/example-availability",` +
 		`"created_at":"2026-11-24T00:00:01.000Z"}`
 	if _, err := conn.BusV2().PublishMessage(ctx, bus.Publication{Subject: "aegis.ticket", MsgID: "hst1-ticket-1", Data: []byte(event)}); err != nil {
 		t.Fatal(err)

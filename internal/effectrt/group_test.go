@@ -39,9 +39,9 @@ transitions:
 }
 
 const (
-	writeSetState = `{"slot":"group","target":"youtrack.set_state","args":{"issue":"SRE-40","state":"Done"},"timeout":"1m"}`
-	writeLink     = `{"slot":"group","target":"youtrack.link_issues","args":{"issue":"SRE-12","other":"SRE-7","link_type":"duplicates"},"timeout":"1m"}`
-	writeSecond   = `{"slot":"group","target":"youtrack.set_state","args":{"issue":"SRE-12","state":"Duplicate"},"timeout":"1m"}`
+	writeSetState = `{"slot":"group","target":"youtrack.set_state","args":{"issue":"OPS-40","state":"Done"},"timeout":"1m"}`
+	writeLink     = `{"slot":"group","target":"youtrack.link_issues","args":{"issue":"OPS-12","other":"OPS-7","link_type":"duplicates"},"timeout":"1m"}`
+	writeSecond   = `{"slot":"group","target":"youtrack.set_state","args":{"issue":"OPS-12","state":"Duplicate"},"timeout":"1m"}`
 )
 
 type linkState struct {
@@ -64,7 +64,7 @@ func newGroupHarness(t *testing.T, kind string, steps []string, write []string) 
 	r := newRig(t, groupYAML(kind, steps, write))
 	h := &groupHarness{r: r, kind: kind, steps: append([]string(nil), steps...), links: map[string]*linkState{}}
 	for _, key := range steps {
-		h.links[key] = &linkState{Ticket: "SRE-12", Open: true}
+		h.links[key] = &linkState{Ticket: "OPS-12", Open: true}
 	}
 	r.publisher.hook = h.observe
 	return h
@@ -110,17 +110,17 @@ func (h *groupHarness) observe(publication Publication) error {
 		h.links[key].Open = false
 		h.links[key].Op = h.op
 		if h.kind == "relink" {
-			h.links[key].Ticket = "SRE-40"
+			h.links[key].Ticket = "OPS-40"
 		}
 	case "undo":
 		h.links[key].Open = true
-		h.links[key].Ticket = "SRE-12"
+		h.links[key].Ticket = "OPS-12"
 		h.links[key].Op = ""
 	case "commit":
 		h.links[key].Op = ""
 		h.links[key].Open = h.kind == "relink"
 		if h.kind == "relink" {
-			h.links[key].Ticket = "SRE-40"
+			h.links[key].Ticket = "OPS-40"
 		}
 	}
 	return nil
@@ -130,7 +130,7 @@ func startGroupOperation(t *testing.T, h *groupHarness, ticket, msgID string) st
 	t.Helper()
 	h.ticket = ticket
 	h.op = "grp:" + ProcessID("closure", ticket) + ":" + msgID
-	startEvent(t, h.r.engine, ticket, msgID, map[string]any{"new_ticket": "SRE-40"})
+	startEvent(t, h.r.engine, ticket, msgID, map[string]any{"new_ticket": "OPS-40"})
 	return h.op
 }
 
@@ -185,7 +185,7 @@ func lastGroupEvent(t *testing.T, h *groupHarness, op string) map[string]any {
 func TestEFR28AllOrNothingGroupOperation(t *testing.T) {
 	t.Run("All links close", func(t *testing.T) {
 		h := newGroupHarness(t, "close", []string{"K", "H"}, nil)
-		op := startGroupOperation(t, h, "SRE-40", "g1")
+		op := startGroupOperation(t, h, "OPS-40", "g1")
 		if got := groupPublications(h, ":do"); len(got) != 1 || got[0].MsgID != "grp:"+op+":0:do" {
 			t.Fatalf("first step %#v", got)
 		}
@@ -207,7 +207,7 @@ func TestEFR28AllOrNothingGroupOperation(t *testing.T) {
 	})
 	t.Run("One link fails and compensation reopens", func(t *testing.T) {
 		h := newGroupHarness(t, "close", []string{"K", "H", "M"}, nil)
-		op := startGroupOperation(t, h, "SRE-40", "g2")
+		op := startGroupOperation(t, h, "OPS-40", "g2")
 		answerGroup(t, h, op, "K", "closed", "", 1)
 		answerGroup(t, h, op, "H", "closed", "", 2)
 		fireGroupWait(t, h, op) // resend M
@@ -227,7 +227,7 @@ func TestEFR28AllOrNothingGroupOperation(t *testing.T) {
 	})
 	t.Run("Unanswered undo ends compensation failed", func(t *testing.T) {
 		h := newGroupHarness(t, "close", []string{"K", "H"}, nil)
-		op := startGroupOperation(t, h, "SRE-40", "g3")
+		op := startGroupOperation(t, h, "OPS-40", "g3")
 		answerGroup(t, h, op, "K", "closed", "", 1)
 		answerGroup(t, h, op, "H", "rejected", "fatal", 2)
 		fireGroupWait(t, h, op)
@@ -239,7 +239,7 @@ func TestEFR28AllOrNothingGroupOperation(t *testing.T) {
 	})
 	t.Run("Stale link is skipped", func(t *testing.T) {
 		h := newGroupHarness(t, "close", []string{"K", "H"}, nil)
-		op := startGroupOperation(t, h, "SRE-40", "g4")
+		op := startGroupOperation(t, h, "OPS-40", "g4")
 		answerGroup(t, h, op, "K", "closed", "", 1)
 		answerGroup(t, h, op, "H", "rejected", "stale", 2)
 		last := lastGroupEvent(t, h, op)
@@ -249,18 +249,18 @@ func TestEFR28AllOrNothingGroupOperation(t *testing.T) {
 	})
 	t.Run("Relink of two links compensates in reverse", func(t *testing.T) {
 		h := newGroupHarness(t, "relink", []string{"A", "B"}, nil)
-		op := startGroupOperation(t, h, "SRE-12", "g5")
+		op := startGroupOperation(t, h, "OPS-12", "g5")
 		answerGroup(t, h, op, "A", "relinked", "", 1)
 		answerGroup(t, h, op, "B", "rejected", "conflict", 2)
 		answerGroup(t, h, op, "A", "undone", "", 3)
 		last := lastGroupEvent(t, h, op)
-		if last["outcome"] != "compensated" || h.links["A"].Ticket != "SRE-12" || !h.links["A"].Open {
+		if last["outcome"] != "compensated" || h.links["A"].Ticket != "OPS-12" || !h.links["A"].Open {
 			t.Fatalf("relink compensation %#v links %#v", last, h.links["A"])
 		}
 	})
 	t.Run("Close write fails finally", func(t *testing.T) {
 		h := newGroupHarness(t, "close", []string{"K"}, []string{writeSetState})
-		op := startGroupOperation(t, h, "SRE-40", "g6")
+		op := startGroupOperation(t, h, "OPS-40", "g6")
 		answerGroup(t, h, op, "K", "closed", "", 1)
 		writes := h.r.publisher.bySubject("aegis.cmd.youtrack.set_state")
 		if len(writes) != 1 || writes[0].MsgID != "grp:"+op+":w0" {
@@ -281,7 +281,7 @@ func TestEFR28AllOrNothingGroupOperation(t *testing.T) {
 	})
 	t.Run("Relink write fails before later item", func(t *testing.T) {
 		h := newGroupHarness(t, "relink", []string{"A", "B"}, []string{writeLink, writeSecond})
-		op := startGroupOperation(t, h, "SRE-12", "g7")
+		op := startGroupOperation(t, h, "OPS-12", "g7")
 		answerGroup(t, h, op, "A", "relinked", "", 1)
 		answerGroup(t, h, op, "B", "relinked", "", 2)
 		if err := respondToCommand(t, h.r.engine, latestCommand(t, h.r), "failed", 3); err != nil {
@@ -293,13 +293,13 @@ func TestEFR28AllOrNothingGroupOperation(t *testing.T) {
 			t.Fatal("later write was published after failure")
 		}
 		last := lastGroupEvent(t, h, op)
-		if last["outcome"] != "compensated" || h.links["A"].Ticket != "SRE-12" || h.links["B"].Ticket != "SRE-12" || len(groupPublications(h, ":commit")) != 0 {
+		if last["outcome"] != "compensated" || h.links["A"].Ticket != "OPS-12" || h.links["B"].Ticket != "OPS-12" || len(groupPublications(h, ":commit")) != 0 {
 			t.Fatalf("relink write compensation %#v", last)
 		}
 	})
 	t.Run("Write failure after written item preserves external write", func(t *testing.T) {
 		h := newGroupHarness(t, "relink", []string{"A"}, []string{writeLink, writeSecond})
-		op := startGroupOperation(t, h, "SRE-12", "g8")
+		op := startGroupOperation(t, h, "OPS-12", "g8")
 		answerGroup(t, h, op, "A", "relinked", "", 1)
 		first := latestCommand(t, h.r)
 		if err := respondToCommand(t, h.r.engine, first, "ok", 2); err != nil {
@@ -325,7 +325,7 @@ func TestEFR28AllOrNothingGroupOperation(t *testing.T) {
 	})
 	t.Run("Every step skipped performs no write", func(t *testing.T) {
 		h := newGroupHarness(t, "close", []string{"K"}, []string{writeSetState})
-		op := startGroupOperation(t, h, "SRE-40", "g9")
+		op := startGroupOperation(t, h, "OPS-40", "g9")
 		answerGroup(t, h, op, "K", "rejected", "closed", 1)
 		last := lastGroupEvent(t, h, op)
 		if last["outcome"] != "skipped" || last["reason"] != "closed" || len(h.r.publisher.bySubject("aegis.cmd.youtrack.set_state")) != 0 {
@@ -334,20 +334,20 @@ func TestEFR28AllOrNothingGroupOperation(t *testing.T) {
 	})
 	t.Run("Two links relink and commit after final write", func(t *testing.T) {
 		h := newGroupHarness(t, "relink", []string{"A", "B"}, []string{writeLink})
-		op := startGroupOperation(t, h, "SRE-12", "g10")
+		op := startGroupOperation(t, h, "OPS-12", "g10")
 		answerGroup(t, h, op, "A", "relinked", "", 1)
 		answerGroup(t, h, op, "B", "relinked", "", 2)
 		if err := respondToCommand(t, h.r.engine, latestCommand(t, h.r), "ok", 3); err != nil {
 			t.Fatal(err)
 		}
 		last := lastGroupEvent(t, h, op)
-		if last["outcome"] != "committed" || h.links["A"].Ticket != "SRE-40" || h.links["B"].Ticket != "SRE-40" || len(groupPublications(h, ":commit")) != 2 {
+		if last["outcome"] != "committed" || h.links["A"].Ticket != "OPS-40" || h.links["B"].Ticket != "OPS-40" || len(groupPublications(h, ":commit")) != 2 {
 			t.Fatalf("relink commit %#v", last)
 		}
 	})
 	t.Run("Group write deadline compensates instead of ordinary result transition", func(t *testing.T) {
 		h := newGroupHarness(t, "close", []string{"K"}, []string{writeSetState})
-		op := startGroupOperation(t, h, "SRE-40", "write-deadline")
+		op := startGroupOperation(t, h, "OPS-40", "write-deadline")
 		answerGroup(t, h, op, "K", "closed", "", 1)
 		timers, _ := h.r.scheduler.snapshot()
 		var deadline Timer
@@ -377,7 +377,7 @@ func TestEFR28AllOrNothingGroupOperation(t *testing.T) {
 	})
 	t.Run("Crash after group signal publish replays pending before answer", func(t *testing.T) {
 		h := newGroupHarness(t, "close", []string{"K", "H"}, nil)
-		h.ticket = "SRE-40"
+		h.ticket = "OPS-40"
 		h.op = "grp:" + ProcessID("closure", h.ticket) + ":group-crash"
 		attempts := []string{}
 		originalHook := h.r.publisher.hook
@@ -395,7 +395,7 @@ func TestEFR28AllOrNothingGroupOperation(t *testing.T) {
 			}
 			return originalHook(p)
 		}
-		delivery := Delivery{Subject: "aegis.ticket", Data: mustJSONDirect(map[string]any{"ticket": h.ticket, "new_ticket": "SRE-40"}), MsgID: "group-crash", Seq: 1, StreamTime: time.Date(2026, 11, 22, 10, 0, 0, 0, time.UTC)}
+		delivery := Delivery{Subject: "aegis.ticket", Data: mustJSONDirect(map[string]any{"ticket": h.ticket, "new_ticket": "OPS-40"}), MsgID: "group-crash", Seq: 1, StreamTime: time.Date(2026, 11, 22, 10, 0, 0, 0, time.UTC)}
 		if err := h.r.engine.Handle(context.Background(), delivery); err == nil {
 			t.Fatal("injected crash did not reach the delivery")
 		}
@@ -430,7 +430,7 @@ func TestEFR29HaltAndResume(t *testing.T) {
 				h.r.engine.halts = shared.r.halts
 				h.r.haltedGauge = shared.r.haltedGauge
 			}
-			op := startGroupOperation(t, h, fmt.Sprintf("SRE-%d", i+1), id)
+			op := startGroupOperation(t, h, fmt.Sprintf("OPS-%d", i+1), id)
 			answerGroup(t, h, op, "K", "rejected", "fatal", 1)
 			if lastGroupEvent(t, h, op)["outcome"] != "compensated" {
 				t.Fatal("group did not compensate")
@@ -470,7 +470,7 @@ func TestEFR29HaltAndResume(t *testing.T) {
 		h := newGroupHarness(t, "close", []string{"K"}, nil)
 		h.r.engine.applyHalt(context.Background(), HaltOperation{Type: "closure", Op: "old-1", Outcome: "compensated"})
 		h.r.engine.applyHalt(context.Background(), HaltOperation{Type: "closure", Op: "old-2", Outcome: "compensation_failed"})
-		op := startGroupOperation(t, h, "SRE-40", "success")
+		op := startGroupOperation(t, h, "OPS-40", "success")
 		answerGroup(t, h, op, "K", "closed", "", 1)
 		entry, err := h.r.catalog.Get(context.Background(), "halt.closure")
 		if err != nil {
@@ -589,7 +589,7 @@ func TestEFR29HaltAndResume(t *testing.T) {
 		r := newRig(t, patched)
 		h := &groupHarness{r: r, kind: "close", steps: append([]string(nil), steps...), links: map[string]*linkState{}}
 		for _, key := range steps {
-			h.links[key] = &linkState{Ticket: "SRE-12", Open: true}
+			h.links[key] = &linkState{Ticket: "OPS-12", Open: true}
 		}
 		r.publisher.hook = h.observe
 		return h
@@ -624,7 +624,7 @@ func TestEFR29HaltAndResume(t *testing.T) {
 	for name, group := range failingGroups {
 		t.Run("compensated with "+name+" is counted", func(t *testing.T) {
 			h := failedGroupHarness(t, []string{"K"}, group)
-			op := startGroupOperation(t, h, "SRE-40", "fail-comp")
+			op := startGroupOperation(t, h, "OPS-40", "fail-comp")
 			answerGroup(t, h, op, "K", "rejected", "fatal", 1)
 			if got := haltFailures(t, h); got != 1 {
 				t.Fatalf("halt.closure failures = %d, want 1", got)
@@ -638,7 +638,7 @@ func TestEFR29HaltAndResume(t *testing.T) {
 	}
 	t.Run("compensation_failed with a CEL error is counted", func(t *testing.T) {
 		h := failedGroupHarness(t, []string{"K", "H"}, failingGroups["CEL error"])
-		op := startGroupOperation(t, h, "SRE-40", "fail-undo")
+		op := startGroupOperation(t, h, "OPS-40", "fail-undo")
 		answerGroup(t, h, op, "K", "closed", "", 1)
 		answerGroup(t, h, op, "H", "rejected", "fatal", 2)
 		fireGroupWait(t, h, op)
@@ -653,7 +653,7 @@ func TestEFR29HaltAndResume(t *testing.T) {
 		if _, err := h.r.catalog.Create(context.Background(), "halt.closure", mustJSONDirect(HaltRecord{Failures: 2, LastOp: "old", RecentOps: []string{"old"}})); err != nil {
 			t.Fatal(err)
 		}
-		op := startGroupOperation(t, h, "SRE-40", "fail-commit")
+		op := startGroupOperation(t, h, "OPS-40", "fail-commit")
 		answerGroup(t, h, op, "K", "closed", "", 1)
 		if commits := groupPublications(h, ":commit"); len(commits) != 1 || commits[0].MsgID != "grp:"+op+":0:commit" {
 			t.Fatalf("commit control signal = %#v, want one", commits)

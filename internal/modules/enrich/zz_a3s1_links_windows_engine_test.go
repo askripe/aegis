@@ -66,10 +66,10 @@ func TestGRL16LinkAuthorityAndExploreStateOnRealEngine(t *testing.T) {
 			id, path string
 			from, to int64
 		}{
-			{"p-flow", "/d/cbridge-v2-orders", a3u4MS0900, a3u4MS1015},
-			{"l-svc", "/d/cbridge-v2-svc-router", a3u4MS0900, a3u4MS1015},
-			{"l-logs", "/d/cbridge-v2-logs", a3u4MS0900, a3u4MS1015},
-			{"cmp", "/d/cbridge-v2-orders", a3u4MS0900Prev, a3u4MS1015Prev},
+			{"p-flow", "/d/example-v2-orders", a3u4MS0900, a3u4MS1015},
+			{"l-svc", "/d/example-v2-svc-router", a3u4MS0900, a3u4MS1015},
+			{"l-logs", "/d/example-v2-logs", a3u4MS0900, a3u4MS1015},
+			{"cmp", "/d/example-v2-orders", a3u4MS0900Prev, a3u4MS1015Prev},
 		} {
 			raw, _ := findPlanItem(t, items, tc.id)["link"].(string)
 			line := strings.Split(raw, "\n")[0]
@@ -103,7 +103,7 @@ func TestGRL16LinkAuthorityAndExploreStateOnRealEngine(t *testing.T) {
 		if err != nil || u.Scheme != "https" || u.Host != "grafana.example" || u.User != nil || u.Path != "/explore" || len(u.Query()) != 1 {
 			t.Fatalf("Explore link = %s (%v)", lines[1], err)
 		}
-		const wantState = `{"datasource":"vm","range":{"from":1795251600000,"to":1795256100000},"template_id":"enrich.cb-rt-order-exec-latency.q-latency"}`
+		const wantState = `{"datasource":"vm","range":{"from":1795251600000,"to":1795256100000},"template_id":"enrich.example-rt-order-exec-latency.q-latency"}`
 		if left := u.Query().Get("left"); left != wantState {
 			t.Fatalf("Explore state = %s, want compact %s", left, wantState)
 		}
@@ -173,7 +173,7 @@ func TestGRL19WindowClampAndFrozenAlertWindowOnRealEngine(t *testing.T) {
 	t.Run("every kind clamps by moving from later", func(t *testing.T) {
 		settings, _ := loadShippedEngineSettings(t)
 		pilot, _ := settings["pilot"].(map[string]any)
-		pilot["profiles"] = append(pilot["profiles"].([]any), "cb-rt-client-disconnects")
+		pilot["profiles"] = append(pilot["profiles"].([]any), "example-rt-client-disconnects")
 		a3u4SetWindow(t, settings, "max", "1h0m0s")
 		r := newEnrichRig(t, settings)
 		at := mustTime(t, "2026-11-22T10:00:00Z")

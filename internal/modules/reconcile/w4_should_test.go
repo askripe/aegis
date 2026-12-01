@@ -113,7 +113,7 @@ func addIndexes(fixtures *testFixtures, count int) {
 		for j := 0; j < 4; j++ {
 			links = append(links, fmt.Sprintf("link.%060d%04d", i, j))
 		}
-		fixtures.put("data", fmt.Sprintf("ticket.SRE-%d", 1000+i), map[string]any{"link": links[0], "links": links})
+		fixtures.put("data", fmt.Sprintf("ticket.OPS-%d", 1000+i), map[string]any{"link": links[0], "links": links})
 	}
 }
 
@@ -140,7 +140,7 @@ func TestReconcileReducedFactBudgetPerState(t *testing.T) {
 			addIndexes(f, 1400)
 			for i := 0; i < 500; i++ {
 				f.put("effects", fmt.Sprintf("sent.%064d", i), map[string]any{"target": "youtrack", "op": "comment",
-					"issue": "SRE-" + strings.Repeat("7", 40), "sent_at": recent.UnixMilli()})
+					"issue": "OPS-" + strings.Repeat("7", 40), "sent_at": recent.UnixMilli()})
 			}
 		}, check: func(t *testing.T, rig *testRig) {
 			if got := scansOf(rig, "effects", "sent."); got != 1 {
@@ -150,10 +150,10 @@ func TestReconcileReducedFactBudgetPerState(t *testing.T) {
 				t.Fatalf("collection went past sent: %d done pages", got)
 			}
 		}},
-		{name: "command records", scope: "SRE-999", setup: func(f *testFixtures) {
+		{name: "command records", scope: "OPS-999", setup: func(f *testFixtures) {
 			addIndexes(f, 1400)
 			for i := 0; i < 100; i++ {
-				f.put("proc", fmt.Sprintf("proc.command.%03d", i), map[string]any{"data": map[string]any{"ticket": "SRE-1"},
+				f.put("proc", fmt.Sprintf("proc.command.%03d", i), map[string]any{"data": map[string]any{"ticket": "OPS-1"},
 					"result": map[string]any{"output": map[string]any{"outcome": "compensation_failed",
 						"not_undone": []any{map[string]any{"item": strings.Repeat("n", 600), "target": "youtrack"}}}}})
 			}
@@ -221,7 +221,7 @@ func TestReconcileReducedFactBudgetPerState(t *testing.T) {
 			// The link pages are served 50 at a time so every raw result
 			// stays below the 256 KiB event limit.
 			for i := 0; i < 150; i++ {
-				ticket := fmt.Sprintf("SRE-%04d-%s", i, strings.Repeat("q", 2000))
+				ticket := fmt.Sprintf("OPS-%04d-%s", i, strings.Repeat("q", 2000))
 				f.put("data", fmt.Sprintf("link.%064d", i), map[string]any{"state": "open", "episode": "1",
 					"ticket": ticket, "start_at": recent.UTC().Format(time.RFC3339Nano)})
 			}
@@ -252,7 +252,7 @@ func TestReconcileReducedFactBudgetPerState(t *testing.T) {
 			for i := 0; i < 1400; i++ {
 				issue := testIssue(nil, nil)
 				issue["state"] = strings.Repeat("o", 2000)
-				f.issues[fmt.Sprintf("SRE-%d", 1000+i)] = issue
+				f.issues[fmt.Sprintf("OPS-%d", 1000+i)] = issue
 			}
 		}, check: func(t *testing.T, rig *testRig) {
 			if got := len(rig.commandsFor("youtrack.get_issue")); got == 0 || got >= 100 {
@@ -289,10 +289,10 @@ func TestRCN4FindingMapLookups(t *testing.T) {
 	t.Run("marked issue listed by its ticket index is not marked_no_link", func(t *testing.T) {
 		for _, withIndex := range []bool{true, false} {
 			fixtures := newTestFixtures()
-			fixtures.searchItems = []any{markedIssue("SRE-12", testHashA, "1")}
-			fixtures.issues["SRE-12"] = testIssue(nil, testMarker(testHashA, "1"))
+			fixtures.searchItems = []any{markedIssue("OPS-12", testHashA, "1")}
+			fixtures.issues["OPS-12"] = testIssue(nil, testMarker(testHashA, "1"))
 			if withIndex {
-				fixtures.put("data", "ticket.SRE-12", map[string]any{"link": "link." + testHashA, "links": []any{"link." + testHashA}})
+				fixtures.put("data", "ticket.OPS-12", map[string]any{"link": "link." + testHashA, "links": []any{"link." + testHashA}})
 			}
 			rig := newTestRig(t, "reconcile", fixtures, nil)
 			startTestRun(t, rig, "report")
@@ -310,7 +310,7 @@ func TestRCN4FindingMapLookups(t *testing.T) {
 		fixtures := newTestFixtures()
 		fixtures.put("data", "link."+testHashA, testLink("open", "4868", "", testBaseTime.Add(-time.Minute)))
 		fixtures.put("data", "tkr."+testHashA+".4868", map[string]any{"state": "creating", "status": "failed", "class": "transition_error", "data": map[string]any{}})
-		fixtures.searchItems = []any{markedIssue("SRE-12", testHashA, "4868")}
+		fixtures.searchItems = []any{markedIssue("OPS-12", testHashA, "4868")}
 		rig := newTestRig(t, "reconcile", fixtures, nil)
 		startTestRun(t, rig, "force")
 		got := reportFindings(t, fixtures, "marked_no_link")
@@ -325,8 +325,8 @@ func TestRCN4FindingMapLookups(t *testing.T) {
 	t.Run("closed link with a marker of another episode is no state_mismatch", func(t *testing.T) {
 		for _, episode := range []string{"41", "42"} {
 			fixtures := newTestFixtures()
-			fixtures.put("data", "link."+testHashA, testLink("closed", "42", "SRE-11", testBaseTime.Add(-2*time.Hour)))
-			fixtures.issues["SRE-11"] = testIssue(nil, testMarker(testHashA, episode))
+			fixtures.put("data", "link."+testHashA, testLink("closed", "42", "OPS-11", testBaseTime.Add(-2*time.Hour)))
+			fixtures.issues["OPS-11"] = testIssue(nil, testMarker(testHashA, episode))
 			rig := newTestRig(t, "reconcile", fixtures, nil)
 			startTestRun(t, rig, "force")
 			got := reportFindings(t, fixtures, "state_mismatch")
@@ -352,8 +352,8 @@ func TestRCN4FindingMapLookups(t *testing.T) {
 		} {
 			t.Run(test.name, func(t *testing.T) {
 				fixtures := newTestFixtures()
-				fixtures.put("data", "ticket.SRE-12", map[string]any{"link": "link." + testHashA, "links": []any{"link." + testHashA}})
-				fixtures.issues["SRE-12"] = test.issue
+				fixtures.put("data", "ticket.OPS-12", map[string]any{"link": "link." + testHashA, "links": []any{"link." + testHashA}})
+				fixtures.issues["OPS-12"] = test.issue
 				rig := newTestRig(t, "reconcile", fixtures, nil)
 				startTestRun(t, rig, "force")
 				got := reportFindings(t, fixtures, "ticket_unbound")
@@ -400,7 +400,7 @@ func TestF926FinishedRecordCarriesNullSinkFailure(t *testing.T) {
 		// makes the report_repairs initialisation site reach the finished record.
 		{"force run with repairs and a reply", fiveCategoryFixtures, func() map[string]any {
 			run := testRun("force")
-			run["reply_to"] = map[string]any{"source": "youtrack", "issue": "SRE-1", "comment_id": "8-9"}
+			run["reply_to"] = map[string]any{"source": "youtrack", "issue": "OPS-1", "comment_id": "8-9"}
 			return run
 		}()},
 	} {
@@ -428,7 +428,7 @@ func TestRCN1MalformedRequestSignalKeys(t *testing.T) {
 	t.Run("second malformed scope reaches __bad_scope__ as a signal", func(t *testing.T) {
 		rig := newTestRig(t, "reconcile_gate", nil, nil)
 		for _, id := range []string{"req:first", "req:second"} {
-			if err := rig.start("aegis.reconcile.request", id, map[string]any{"scope": "SRE:12", "by": "cli"}); err != nil {
+			if err := rig.start("aegis.reconcile.request", id, map[string]any{"scope": "OPS:12", "by": "cli"}); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -438,25 +438,25 @@ func TestRCN1MalformedRequestSignalKeys(t *testing.T) {
 		if record := rig.record("__bad_scope__"); record.State != "idle" || record.Status == "failed" {
 			t.Fatalf("__bad_scope__ record = %#v", record)
 		}
-		key := "proc.reconcile_gate." + effectrt.ProcessID("reconcile_gate", "SRE:12")
+		key := "proc.reconcile_gate." + effectrt.ProcessID("reconcile_gate", "OPS:12")
 		if _, err := rig.proc.Get(context.Background(), key); !errors.Is(err, store.ErrNotFound) {
-			t.Fatalf("a record exists under the malformed scope SRE:12: %v", err)
+			t.Fatalf("a record exists under the malformed scope OPS:12: %v", err)
 		}
 	})
 
 	t.Run("valid scope with empty by is declined on its own gate", func(t *testing.T) {
 		rig := newTestRig(t, "reconcile_gate", nil, nil)
-		if err := rig.start("aegis.reconcile.request", "req:valid", map[string]any{"scope": "SRE-12", "mode": "report", "by": "cli"}); err != nil {
+		if err := rig.start("aegis.reconcile.request", "req:valid", map[string]any{"scope": "OPS-12", "mode": "report", "by": "cli"}); err != nil {
 			t.Fatal(err)
 		}
-		if err := rig.start("aegis.reconcile.request", "req:bad", map[string]any{"scope": "SRE-12", "by": ""}); err != nil {
+		if err := rig.start("aegis.reconcile.request", "req:bad", map[string]any{"scope": "OPS-12", "by": ""}); err != nil {
 			t.Fatal(err)
 		}
 		waitForMalformedRequestCondition(t, "bad_payload decline", func() bool {
 			return countTestOutcomes(rig.logs.String(), "reconcile declined", "bad_payload") == 1
 		})
-		if record := rig.record("SRE-12"); fmt.Sprint(record.Data["reply_next"]) != "1" || record.Data["running"] != "SRE-12:req:valid" {
-			t.Fatalf("SRE-12 gate after the decline: %#v", record.Data)
+		if record := rig.record("OPS-12"); fmt.Sprint(record.Data["reply_next"]) != "1" || record.Data["running"] != "OPS-12:req:valid" {
+			t.Fatalf("OPS-12 gate after the decline: %#v", record.Data)
 		}
 		key := "proc.reconcile_gate." + effectrt.ProcessID("reconcile_gate", "__bad_scope__")
 		if _, err := rig.proc.Get(context.Background(), key); !errors.Is(err, store.ErrNotFound) {
@@ -469,28 +469,28 @@ func TestRCN1MalformedRequestSignalKeys(t *testing.T) {
 // run_deadline_ms and advances reply_next for each reply slot.
 func TestRCN2MalformedRequestKeepsEveryGateField(t *testing.T) {
 	rig := newTestRig(t, "reconcile_gate", nil, nil)
-	if err := rig.start("aegis.reconcile.request", "req:valid", map[string]any{"scope": "SRE-12", "mode": "report", "by": "cli"}); err != nil {
+	if err := rig.start("aegis.reconcile.request", "req:valid", map[string]any{"scope": "OPS-12", "mode": "report", "by": "cli"}); err != nil {
 		t.Fatal(err)
 	}
-	running := rig.record("SRE-12").Data["running"]
+	running := rig.record("OPS-12").Data["running"]
 	rig.now = rig.now.Add(time.Minute)
 	if err := rig.start("aegis.sig.reconcile_gate", "finished:valid", map[string]any{"run": running, "finished_at": rig.now}); err != nil {
 		t.Fatal(err)
 	}
-	before := rig.record("SRE-12")
+	before := rig.record("OPS-12")
 	if before.Data["running"] != "" || fmt.Sprint(before.Data["last_finished_ms"]) == "0" {
-		t.Fatalf("GIVEN a finished SRE-12 gate, got %#v", before.Data)
+		t.Fatalf("GIVEN a finished OPS-12 gate, got %#v", before.Data)
 	}
 	for n, id := range []string{"req:bad:1", "req:bad:2"} {
-		bad := map[string]any{"scope": "SRE-12", "by": "", "reply_to": map[string]any{"source": "youtrack", "issue": "SRE-77"}}
+		bad := map[string]any{"scope": "OPS-12", "by": "", "reply_to": map[string]any{"source": "youtrack", "issue": "OPS-77"}}
 		if err := rig.start("aegis.reconcile.request", id, bad); err != nil {
 			t.Fatal(err)
 		}
 		waitForMalformedRequestCondition(t, "bad_payload reply", func() bool {
 			return len(rig.commandsFor("youtrack.comment")) == n+1
 		})
-		after := rig.record("SRE-12")
-		if after.Data["scope"] != "SRE-12" || fmt.Sprint(after.Data["last_finished_ms"]) != fmt.Sprint(before.Data["last_finished_ms"]) ||
+		after := rig.record("OPS-12")
+		if after.Data["scope"] != "OPS-12" || fmt.Sprint(after.Data["last_finished_ms"]) != fmt.Sprint(before.Data["last_finished_ms"]) ||
 			fmt.Sprint(after.Data["run_deadline_ms"]) != fmt.Sprint(before.Data["run_deadline_ms"]) || fmt.Sprint(after.Data["reply_next"]) != fmt.Sprint(n+1) {
 			t.Fatalf("decline %d changed the gate: before %#v after %#v", n+1, before.Data, after.Data)
 		}

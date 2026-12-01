@@ -29,7 +29,7 @@ const (
 func oversizedLabels() map[string]any {
 	labels := map[string]any{
 		"alertname":   "CbRtOrderExecLatency",
-		"team":        "cbridge",
+		"team":        "example",
 		"description": strings.Repeat("d", descriptionLen),
 		"big":         strings.Repeat("x", oversizedValueLen),
 	}
@@ -172,34 +172,34 @@ func assertTruncatedRepeat(t *testing.T, r *rig, msgID string) map[string]any {
 func TestTKM_14_RepeatPayloadsAreBounded(t *testing.T) {
 	t.Run("Existing-ticket start stores a bounded current payload", func(t *testing.T) {
 		r := newTicketRig(t)
-		r.mustDeliver("aegis.link", oversizedRepeat("SRE-12"), "linking:812")
+		r.mustDeliver("aegis.link", oversizedRepeat("OPS-12"), "linking:812")
 		assertElidedSnapshot(t, "current", repeatPayload(t, r, "current"), oversizedLabels())
 		assertBoundedRecord(t, r)
 		unresolved(r, r.command("youtrack", "get_issue"))
 		assertElidedSnapshot(t, "comment.0", commentPayload(t, r, "comment.0"), oversizedLabels())
 		assertBoundedRecord(t, r)
 		r.result(r.command("proc", "aggregate"), "ok", map[string]any{"outcome": "delivered"}, nil)
-		assertTruncatedRepeat(t, r, "ticket-repeat:SRE-12:812")
+		assertTruncatedRepeat(t, r, "ticket-repeat:OPS-12:812")
 		assertBoundedRecord(t, r)
 	})
 	t.Run("Open repeat stores a bounded current and comment payload", func(t *testing.T) {
 		r := newTicketRig(t)
-		unresolved(r, openExisting(t, r, "SRE-12"))
-		r.mustDeliver("aegis.link", oversizedRepeat("SRE-12"), "linking:813")
+		unresolved(r, openExisting(t, r, "OPS-12"))
+		r.mustDeliver("aegis.link", oversizedRepeat("OPS-12"), "linking:813")
 		assertElidedSnapshot(t, "current", repeatPayload(t, r, "current"), oversizedLabels())
 		assertBoundedRecord(t, r)
 		unresolved(r, r.command("youtrack", "get_issue"))
 		assertElidedSnapshot(t, "comment.1", commentPayload(t, r, "comment.1"), oversizedLabels())
 		items := r.commands("proc", "aggregate")
-		if len(items) != 2 || items[1].Args["item_key"] != "repeat:SRE-12:813" {
+		if len(items) != 2 || items[1].Args["item_key"] != "repeat:OPS-12:813" {
 			t.Fatalf("aggregate items = %+v", items)
 		}
 		r.result(items[1], "ok", map[string]any{"outcome": "delivered"}, nil)
-		assertTruncatedRepeat(t, r, "ticket-repeat:SRE-12:813")
+		assertTruncatedRepeat(t, r, "ticket-repeat:OPS-12:813")
 		r.result(items[0], "ok", map[string]any{"outcome": "delivered"}, nil)
 		var first map[string]any
 		for _, pub := range r.publications("aegis.ticket.repeat") {
-			if pub.MsgID == "ticket-repeat:SRE-12:812" {
+			if pub.MsgID == "ticket-repeat:OPS-12:812" {
 				if err := json.Unmarshal(pub.Data, &first); err != nil {
 					t.Fatal(err)
 				}
@@ -212,8 +212,8 @@ func TestTKM_14_RepeatPayloadsAreBounded(t *testing.T) {
 	})
 	t.Run("Repeat held during a poll stores a bounded pending_repeat", func(t *testing.T) {
 		r := newTicketRig(t)
-		poll := openExisting(t, r, "SRE-12")
-		r.mustDeliver("aegis.link", oversizedRepeat("SRE-12"), "linking:813")
+		poll := openExisting(t, r, "OPS-12")
+		r.mustDeliver("aegis.link", oversizedRepeat("OPS-12"), "linking:813")
 		assertElidedSnapshot(t, "pending_repeat", repeatPayload(t, r, "pending_repeat"), oversizedLabels())
 		assertBoundedRecord(t, r)
 		unresolved(r, poll)
@@ -222,31 +222,31 @@ func TestTKM_14_RepeatPayloadsAreBounded(t *testing.T) {
 		polls := r.commands("youtrack", "get_issue")
 		unresolved(r, polls[len(polls)-1])
 		items := r.commands("proc", "aggregate")
-		if len(items) != 2 || items[1].Args["item_key"] != "repeat:SRE-12:813" {
+		if len(items) != 2 || items[1].Args["item_key"] != "repeat:OPS-12:813" {
 			t.Fatalf("aggregate items = %+v", items)
 		}
 		assertElidedSnapshot(t, "comment.1", commentPayload(t, r, "comment.1"), oversizedLabels())
 		r.result(items[1], "ok", map[string]any{"outcome": "delivered"}, nil)
-		assertTruncatedRepeat(t, r, "ticket-repeat:SRE-12:813")
+		assertTruncatedRepeat(t, r, "ticket-repeat:OPS-12:813")
 		assertBoundedRecord(t, r)
 	})
 	t.Run("Repeat before attach stores a bounded pending_repeat", func(t *testing.T) {
 		r := newTicketRig(t)
-		createAndAttach(t, r, "SRE-12", false)
+		createAndAttach(t, r, "OPS-12", false)
 		r.mustDeliver("aegis.link", oversizedRepeat(""), "linking:50")
 		assertElidedSnapshot(t, "pending_repeat", repeatPayload(t, r, "pending_repeat"), oversizedLabels())
 		assertBoundedRecord(t, r)
-		attachAnswer(r, "SRE-12")
+		attachAnswer(r, "OPS-12")
 		assertElidedSnapshot(t, "current", repeatPayload(t, r, "current"), oversizedLabels())
 		unresolved(r, r.command("youtrack", "get_issue"))
 		r.result(r.command("proc", "aggregate"), "ok", map[string]any{"outcome": "delivered"}, nil)
-		assertTruncatedRepeat(t, r, "ticket-repeat:SRE-12:50")
+		assertTruncatedRepeat(t, r, "ticket-repeat:OPS-12:50")
 		assertBoundedRecord(t, r)
 	})
 	t.Run("Repeat after a failure stores a bounded current payload", func(t *testing.T) {
 		r := newTicketRig(t)
 		r.result(startTicket(t, r), "failed", nil, &effectrt.Error{Class: "precondition", Code: "unknown_project"})
-		r.mustDeliver("aegis.link", oversizedRepeat("SRE-12"), "linking:60")
+		r.mustDeliver("aegis.link", oversizedRepeat("OPS-12"), "linking:60")
 		record := r.requireRunning(ticketRecordKey)
 		if record.State != "open" {
 			t.Fatalf("state = %s, want open", record.State)
@@ -256,9 +256,9 @@ func TestTKM_14_RepeatPayloadsAreBounded(t *testing.T) {
 	})
 	t.Run("Relinking repeat stores a bounded current payload", func(t *testing.T) {
 		r := newTicketRig(t)
-		openExisting(t, r, "SRE-12")
-		r.mustDeliver("aegis.link", oversizedRepeat("SRE-40"), "linking:813")
-		if got := r.requireRunning(ticketRecordKey).Data["ticket"]; got != "SRE-40" {
+		openExisting(t, r, "OPS-12")
+		r.mustDeliver("aegis.link", oversizedRepeat("OPS-40"), "linking:813")
+		if got := r.requireRunning(ticketRecordKey).Data["ticket"]; got != "OPS-40" {
 			t.Fatalf("relink ticket = %v", got)
 		}
 		assertElidedSnapshot(t, "current", repeatPayload(t, r, "current"), oversizedLabels())
@@ -266,15 +266,15 @@ func TestTKM_14_RepeatPayloadsAreBounded(t *testing.T) {
 	})
 	t.Run("Repeat beyond the comment parts is held bounded", func(t *testing.T) {
 		r := newTicketRig(t)
-		unresolved(r, openExisting(t, r, "SRE-12"))
+		unresolved(r, openExisting(t, r, "OPS-12"))
 		for seq := 813; seq <= 815; seq++ {
-			r.mustDeliver("aegis.link", oversizedRepeat("SRE-12"), fmt.Sprintf("linking:%d", seq))
+			r.mustDeliver("aegis.link", oversizedRepeat("OPS-12"), fmt.Sprintf("linking:%d", seq))
 			unresolved(r, r.command("youtrack", "get_issue"))
 		}
 		if got := len(r.commands("proc", "aggregate")); got != 4 {
 			t.Fatalf("aggregate items = %d, want 4", got)
 		}
-		r.mustDeliver("aegis.link", oversizedRepeat("SRE-12"), "linking:816")
+		r.mustDeliver("aegis.link", oversizedRepeat("OPS-12"), "linking:816")
 		unresolved(r, r.command("youtrack", "get_issue"))
 		pollTransition, pollOutcome := requireLastPollOutcome(t, r)
 		if pollTransition["state"] != "open" || pollTransition["reason"] != "comment_parts_full" ||
@@ -286,8 +286,8 @@ func TestTKM_14_RepeatPayloadsAreBounded(t *testing.T) {
 		}
 		record := r.requireRunning(ticketRecordKey)
 		held := record.Data["pending_repeat"].(map[string]any)
-		if held["seq"] != "816" || held["ticket"] != "SRE-12" || held["periodic"] != false || dataInt(held["count"]) != 1 {
-			t.Fatalf("held repeat = %+v, want seq 816 for SRE-12, non-periodic, count 1", held)
+		if held["seq"] != "816" || held["ticket"] != "OPS-12" || held["periodic"] != false || dataInt(held["count"]) != 1 {
+			t.Fatalf("held repeat = %+v, want seq 816 for OPS-12, non-periodic, count 1", held)
 		}
 		statePoll := record.Timers["state_poll"]
 		if statePoll == nil || statePoll.Status != "pending" || !statePoll.Due.Equal(r.now.Add(time.Hour)) {
@@ -305,8 +305,8 @@ func TestTKM_14_RepeatPayloadsAreBounded(t *testing.T) {
 	})
 	t.Run("Small repeat payload is kept whole", func(t *testing.T) {
 		r := newTicketRig(t)
-		unresolved(r, openExisting(t, r, "SRE-12"))
-		r.mustDeliver("aegis.link", repeatLink("SRE-12", ""), "linking:813")
+		unresolved(r, openExisting(t, r, "OPS-12"))
+		r.mustDeliver("aegis.link", repeatLink("OPS-12", ""), "linking:813")
 		source := linkEvent(testHash)
 		want := map[string]any{
 			"record": source["record"], "alert": int64(0), "alertname": source["alertname"],
@@ -322,7 +322,7 @@ func TestTKM_14_RepeatPayloadsAreBounded(t *testing.T) {
 	})
 	t.Run("Repeat over 1 KiB value alone reports truncation", func(t *testing.T) {
 		r := newTicketRig(t)
-		event := repeatLink("SRE-12", "")
+		event := repeatLink("OPS-12", "")
 		event["labels"] = map[string]any{"alertname": "CbRtOrderExecLatency", "description": strings.Repeat("d", descriptionLen)}
 		r.mustDeliver("aegis.link", event, "linking:812")
 		payload := repeatPayload(t, r, "current")
@@ -332,7 +332,7 @@ func TestTKM_14_RepeatPayloadsAreBounded(t *testing.T) {
 		}
 		unresolved(r, r.command("youtrack", "get_issue"))
 		r.result(r.command("proc", "aggregate"), "ok", map[string]any{"outcome": "delivered"}, nil)
-		tev5 := assertTruncatedRepeat(t, r, "ticket-repeat:SRE-12:812")
+		tev5 := assertTruncatedRepeat(t, r, "ticket-repeat:OPS-12:812")
 		if tev5["labels"].(map[string]any)["alertname"] != "CbRtOrderExecLatency" {
 			t.Fatalf("TEV-5 lost a small label: %+v", tev5["labels"])
 		}
@@ -340,10 +340,10 @@ func TestTKM_14_RepeatPayloadsAreBounded(t *testing.T) {
 	})
 	t.Run("Snoozed repeat built from a bounded payload reports truncation", func(t *testing.T) {
 		r := newTicketRig(t)
-		r.mustDeliver("aegis.link", oversizedRepeat("SRE-12"), "linking:812")
-		r.mustDeliver("aegis.ticket.snooze", map[string]any{"ticket": "SRE-12", "link": "link." + testHash, "episode": "4868", "until": time.Date(2026, 11, 23, 12, 0, 0, 0, time.UTC).UnixMilli(), "by": "ivanov"}, "snooze:bounded")
+		r.mustDeliver("aegis.link", oversizedRepeat("OPS-12"), "linking:812")
+		r.mustDeliver("aegis.ticket.snooze", map[string]any{"ticket": "OPS-12", "link": "link." + testHash, "episode": "4868", "until": time.Date(2026, 11, 23, 12, 0, 0, 0, time.UTC).UnixMilli(), "by": "ivanov"}, "snooze:bounded")
 		unresolved(r, r.command("youtrack", "get_issue"))
-		event := assertTruncatedRepeat(t, r, "ticket-repeat:SRE-12:812")
+		event := assertTruncatedRepeat(t, r, "ticket-repeat:OPS-12:812")
 		if event["snoozed"] != true || !noCommand(r, "proc", "aggregate") {
 			t.Fatalf("snoozed bounded repeat = %+v", event)
 		}
@@ -351,8 +351,8 @@ func TestTKM_14_RepeatPayloadsAreBounded(t *testing.T) {
 	})
 	t.Run("Repeat that cannot fit keeps no alert fields and posts no comment", func(t *testing.T) {
 		r := newTicketRig(t)
-		unresolved(r, openExisting(t, r, "SRE-12"))
-		event := repeatLink("SRE-12", "")
+		unresolved(r, openExisting(t, r, "OPS-12"))
+		event := repeatLink("OPS-12", "")
 		event["alertname"] = strings.Repeat("n", MaxEventBytes)
 		r.mustDeliver("aegis.link", event, "linking:813")
 		want := map[string]any{"record": "R", "alert": int64(0), "oversized": true}
@@ -372,8 +372,8 @@ func TestTKM_14_RepeatPayloadsAreBounded(t *testing.T) {
 	})
 	t.Run("Invalid repeat keeps no alert fields", func(t *testing.T) {
 		r := newTicketRig(t)
-		unresolved(r, openExisting(t, r, "SRE-12"))
-		event := repeatLink("SRE-12", "")
+		unresolved(r, openExisting(t, r, "OPS-12"))
+		event := repeatLink("OPS-12", "")
 		event["labels"] = map[string]any{"count": 3, "big": strings.Repeat("x", oversizedValueLen)}
 		r.mustDeliver("aegis.link", event, "linking:813")
 		want := map[string]any{"record": "R", "alert": int64(0), "invalid": true}
@@ -391,8 +391,8 @@ func TestTKM_14_RepeatPayloadsAreBounded(t *testing.T) {
 		event := linkEvent(testHash)
 		event["labels"] = oversizedLabels()
 		r.mustDeliver("aegis.link", event, "linking:4868")
-		r.result(r.command("youtrack", "create_issue"), "ok", map[string]any{"issue": "SRE-12", "reused": false}, nil)
-		attachAnswer(r, "SRE-12")
+		r.result(r.command("youtrack", "create_issue"), "ok", map[string]any{"issue": "OPS-12", "reused": false}, nil)
+		attachAnswer(r, "OPS-12")
 		r.fireTimer("state_poll")
 		record := r.requireRunning(ticketRecordKey)
 		current := record.Data["current"].(map[string]any)

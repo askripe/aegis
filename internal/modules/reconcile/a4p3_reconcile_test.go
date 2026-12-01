@@ -53,7 +53,7 @@ func requireNoSentNoDone(t *testing.T, rig *testRig, fixtures *testFixtures) {
 // TestF1093ReadFailureBeforeDoneScanEndListsNoSentNoDone checks RCN-4 and RCN-14: an incomplete
 // scan of done records does not establish a sent_no_done finding.
 func TestF1093ReadFailureBeforeDoneScanEndListsNoSentNoDone(t *testing.T) {
-	oldSent := map[string]any{"target": "youtrack", "op": "comment", "issue": "SRE-1",
+	oldSent := map[string]any{"target": "youtrack", "op": "comment", "issue": "OPS-1",
 		"sent_at": testBaseTime.Add(-2 * time.Hour).UnixMilli()}
 	for _, test := range []struct {
 		name   string
@@ -89,7 +89,7 @@ func TestF1093ReadFailureBeforeDoneScanEndListsNoSentNoDone(t *testing.T) {
 // TestF1094BudgetRefusedRetryNamesTheStop checks RCN-6 and RCN-10: budget rejection stops
 // collection with its phase and reason, distinct from an unrecovered read failure.
 func TestF1094BudgetRefusedRetryNamesTheStop(t *testing.T) {
-	oldSent := map[string]any{"target": "youtrack", "op": "comment", "issue": "SRE-1",
+	oldSent := map[string]any{"target": "youtrack", "op": "comment", "issue": "OPS-1",
 		"sent_at": testBaseTime.Add(-2 * time.Hour).UnixMilli()}
 
 	t.Run("expired done. page at the work budget", func(t *testing.T) {
@@ -179,11 +179,11 @@ func stripMembers(t *testing.T, rig *testRig, wantState string, members ...strin
 // with stopped null instead of a missing-key transition error; with no
 // done_scanned member it lists no sent_no_done.
 func TestF1120RecordWithoutStoppedFinishes(t *testing.T) {
-	oldSent := map[string]any{"target": "youtrack", "op": "comment", "issue": "SRE-1",
+	oldSent := map[string]any{"target": "youtrack", "op": "comment", "issue": "OPS-1",
 		"sent_at": testBaseTime.Add(-2 * time.Hour).UnixMilli()}
 	forceReply := func() map[string]any {
 		run := testRun("force")
-		run["reply_to"] = map[string]any{"source": "youtrack", "issue": "SRE-1", "comment_id": "8-9"}
+		run["reply_to"] = map[string]any{"source": "youtrack", "issue": "OPS-1", "comment_id": "8-9"}
 		return run
 	}
 	for _, test := range []struct {

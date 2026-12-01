@@ -196,10 +196,10 @@ func TestGRL4ArgsEnvelopeClosedOnEveryModule(t *testing.T) {
 		"ticket_comment_once": commentArgs,
 		"query_run_summarize": func() map[string]any { return queryArgs("metrics_range") },
 		"alerts_query": func() map[string]any {
-			return libraryArgs(map[string]any{"matchers": map[string]any{"team": "cbridge", "kubernetes_cluster_name": "gk8seu52"}, "datasource": "vm"})
+			return libraryArgs(map[string]any{"matchers": map[string]any{"team": "example", "kubernetes_cluster_name": "example-primary"}, "datasource": "vm"})
 		},
 		"snapshot_active_alerts": func() map[string]any {
-			return libraryArgs(map[string]any{"matchers": map[string]any{"team": "cbridge", "kubernetes_cluster_name": "gk8seu52"}, "datasource": "vm"})
+			return libraryArgs(map[string]any{"matchers": map[string]any{"team": "example", "kubernetes_cluster_name": "example-primary"}, "datasource": "vm"})
 		},
 		"context_alert": contextPanelArgs,
 		"compare_past_period": func() map[string]any {
@@ -376,8 +376,8 @@ func TestGRL4ModuleOutputsSatisfyContract(t *testing.T) {
 			failure      *effectrt.Error
 			want         string
 		}{
-			{"resolved", "ok", map[string]any{"outcome": "ok", "uid": "cbridge-v2-orders", "panels": []any{map[string]any{"id": 17, "title": "T"}}}, nil,
-				`{"outcome":"complete","items":[{"key":"panel","kind":"panel","outcome":"complete","text":"{\"panel_id\":17,\"title\":\"T\",\"uid\":\"cbridge-v2-orders\"}"}],"cost":{"renders":0,"calls":1}}`},
+			{"resolved", "ok", map[string]any{"outcome": "ok", "uid": "example-v2-orders", "panels": []any{map[string]any{"id": 17, "title": "T"}}}, nil,
+				`{"outcome":"complete","items":[{"key":"panel","kind":"panel","outcome":"complete","text":"{\"panel_id\":17,\"title\":\"T\",\"uid\":\"example-v2-orders\"}"}],"cost":{"renders":0,"calls":1}}`},
 			{"dashboard not found", "ok", map[string]any{"outcome": "not_found"}, nil,
 				`{"outcome":"failed","items":[{"key":"panel","kind":"panel","outcome":"failed","note":"dashboard_not_found"}],"cost":{"renders":0,"calls":1}}`},
 			{"dashboard failure", "failed", nil, &effectrt.Error{Class: "transient", Code: "http_502"},
@@ -418,7 +418,7 @@ func TestGRL4ModuleOutputsSatisfyContract(t *testing.T) {
 	})
 	t.Run("alerts_query and query_run_summarize outputs", func(t *testing.T) {
 		alerts := newModuleRig(t, "alerts_query")
-		alerts.start(t, libraryArgs(map[string]any{"matchers": map[string]any{"team": "cbridge", "kubernetes_cluster_name": "gk8seu52"}, "datasource": "vm"}))
+		alerts.start(t, libraryArgs(map[string]any{"matchers": map[string]any{"team": "example", "kubernetes_cluster_name": "example-primary"}, "datasource": "vm"}))
 		snapshot := requireOneCommand(t, alerts, "alerts.snapshot", "snapshot")
 		alerts.reply(t, snapshot, "failed", nil, &effectrt.Error{Class: "timeout", Code: "deadline"})
 		a3u1RequireJSON(t, "snapshot failure output", a3u1RequireContractOutput(t, alerts, "snapshot failure"),
@@ -503,15 +503,15 @@ func TestGRL9RenderAndAttachCallsOnRealModule(t *testing.T) {
 		r := newModuleRig(t, "panel_render_attach")
 		r.start(t, renderArgs())
 		call := requireOneCommand(t, r, "aggregate", "render")
-		// printf '%s' '{"panel_id":17,"size":"l","uid":"cbridge-v2-orders","vars":{"namespace":"prod"},"window":{"from_ms":1700000000000,"to_ms":1700000060000}}' | sha256sum | cut -c1-32
+		// printf '%s' '{"panel_id":17,"size":"l","uid":"example-v2-orders","vars":{"namespace":"prod"},"window":{"from_ms":1700000000000,"to_ms":1700000060000}}' | sha256sum | cut -c1-32
 		// printf '%s' 'instance:full|aegis-0123456789abcdef-p-flow.png' | sha256sum | cut -c1-32
-		const key = "render_coalesce:bc599846e63fa36667d67eee17370bd9"
+		const key = "render_coalesce:cd09248959f86d47cddf51b88b855d43"
 		if call.Subject != "aegis.cmd.proc.aggregate" || call.Command.Key != key {
 			t.Fatalf("render subject/key = %s / %q, want %q", call.Subject, call.Command.Key, key)
 		}
 		a3u1RequireJSON(t, "render aggregate args", call.Command.Args,
-			`{"family":"render_coalesce","key":"`+key+`","item_key":"SRE-12:e96ab96f65c91c999b93771804db098a","payload":{},`+
-				`"sink_args":{"uid":"cbridge-v2-orders","panel_id":17,"vars":{"namespace":"prod"},"window":{"from_ms":1700000000000,"to_ms":1700000060000},"size":"l"}}`)
+			`{"family":"render_coalesce","key":"`+key+`","item_key":"OPS-12:e96ab96f65c91c999b93771804db098a","payload":{},`+
+				`"sink_args":{"uid":"example-v2-orders","panel_id":17,"vars":{"namespace":"prod"},"window":{"from_ms":1700000000000,"to_ms":1700000060000},"size":"l"}}`)
 	})
 	t.Run("vars are hashed in sorted canonical order", func(t *testing.T) {
 		args := renderArgs()
@@ -519,8 +519,8 @@ func TestGRL9RenderAndAttachCallsOnRealModule(t *testing.T) {
 		r := newModuleRig(t, "panel_render_attach")
 		r.start(t, args)
 		call := requireOneCommand(t, r, "aggregate", "render")
-		// printf '%s' '{"panel_id":17,"size":"l","uid":"cbridge-v2-orders","vars":{"a":"first","z":"last"},"window":{"from_ms":1700000000000,"to_ms":1700000060000}}' | sha256sum | cut -c1-32
-		if call.Command.Key != "render_coalesce:d49e15cdbca0df30c981d0d18f63ded0" || call.Command.Args["key"] != call.Command.Key {
+		// printf '%s' '{"panel_id":17,"size":"l","uid":"example-v2-orders","vars":{"a":"first","z":"last"},"window":{"from_ms":1700000000000,"to_ms":1700000060000}}' | sha256sum | cut -c1-32
+		if call.Command.Key != "render_coalesce:65f494b83e743ce2eff1daba3b75bfb6" || call.Command.Args["key"] != call.Command.Key {
 			t.Fatalf("render key with vars {z,a} = %q / %#v", call.Command.Key, call.Command.Args["key"])
 		}
 	})
@@ -532,7 +532,7 @@ func TestGRL9RenderAndAttachCallsOnRealModule(t *testing.T) {
 		r.reply(t, render, "ok", map[string]any{"outcome": "ok", "external_id": blob}, nil)
 		attach := requireOneCommand(t, r, "youtrack.attach", "attach")
 		a3u1RequireJSON(t, "attach args", attach.Command.Args,
-			`{"issue":"SRE-12","name":"aegis-0123456789abcdef-p-flow.png","blob":{"bucket":"aegis_blobs","key":"render/x.png","sha256":"abc","content_type":"image/png"}}`)
+			`{"issue":"OPS-12","name":"aegis-0123456789abcdef-p-flow.png","blob":{"bucket":"aegis_blobs","key":"render/x.png","sha256":"abc","content_type":"image/png"}}`)
 	})
 	t.Run("render answer without blob issues no attach", func(t *testing.T) {
 		r := newModuleRig(t, "panel_render_attach")
@@ -548,37 +548,37 @@ func TestGRL9RenderAndAttachCallsOnRealModule(t *testing.T) {
 func TestGRL14CommentCallIdentityLiteral(t *testing.T) {
 	t.Run("marker-derived item key", func(t *testing.T) {
 		args := commentArgs()
-		args["params"] = map[string]any{"ticket": "SRE-12", "text": "summary", "marker": "Aegis-Enrichment-ID: v1:x:full"}
+		args["params"] = map[string]any{"ticket": "OPS-12", "text": "summary", "marker": "Aegis-Enrichment-ID: v1:x:full"}
 		r := newModuleRig(t, "ticket_comment_once")
 		r.start(t, args)
 		call := requireOneCommand(t, r, "aggregate", "comment")
-		if call.Command.Key != "yt_slices:SRE-12" {
+		if call.Command.Key != "yt_slices:OPS-12" {
 			t.Fatalf("comment envelope key = %q", call.Command.Key)
 		}
 		// printf '%s' 'Aegis-Enrichment-ID: v1:x:full' | sha256sum | cut -c1-32
 		a3u1RequireJSON(t, "comment aggregate args", call.Command.Args,
-			`{"family":"yt_slices","key":"yt_slices:SRE-12","item_key":"slice:SRE-12:54fd78ba1d7012fc72f33c0b32c3fd51",`+
-				`"payload":{"text":"summary","marker":"Aegis-Enrichment-ID: v1:x:full"},"sink_args":{"issue":"SRE-12"}}`)
+			`{"family":"yt_slices","key":"yt_slices:OPS-12","item_key":"slice:OPS-12:54fd78ba1d7012fc72f33c0b32c3fd51",`+
+				`"payload":{"text":"summary","marker":"Aegis-Enrichment-ID: v1:x:full"},"sink_args":{"issue":"OPS-12"}}`)
 	})
 	t.Run("shipped comment args item key", func(t *testing.T) {
 		r := newModuleRig(t, "ticket_comment_once")
 		r.start(t, commentArgs())
 		call := requireOneCommand(t, r, "aggregate", "comment")
 		// printf '%s' 'Aegis-Enrichment-ID: v1:0123456789abcdef:full' | sha256sum | cut -c1-32
-		if call.Command.Args["item_key"] != "slice:SRE-12:6db294f73abe80f11077fb11066689d2" {
+		if call.Command.Args["item_key"] != "slice:OPS-12:6db294f73abe80f11077fb11066689d2" {
 			t.Fatalf("item key = %#v", call.Command.Args["item_key"])
 		}
 	})
 	t.Run("text equal to the marker line is rejected", func(t *testing.T) {
 		args := commentArgs()
-		args["params"] = map[string]any{"ticket": "SRE-12", "text": "Aegis-Enrichment-ID: v1:x:full", "marker": "Aegis-Enrichment-ID: v1:x:full"}
+		args["params"] = map[string]any{"ticket": "OPS-12", "text": "Aegis-Enrichment-ID: v1:x:full", "marker": "Aegis-Enrichment-ID: v1:x:full"}
 		r := newModuleRig(t, "ticket_comment_once")
 		r.start(t, args)
 		a3u1RequireInvalidArgs(t, r, "marker as whole text")
 	})
 	t.Run("marker as a substring of a line is not a marker line", func(t *testing.T) {
 		args := commentArgs()
-		args["params"] = map[string]any{"ticket": "SRE-12", "text": "see Aegis-Enrichment-ID: v1:x:full above", "marker": "Aegis-Enrichment-ID: v1:x:full"}
+		args["params"] = map[string]any{"ticket": "OPS-12", "text": "see Aegis-Enrichment-ID: v1:x:full above", "marker": "Aegis-Enrichment-ID: v1:x:full"}
 		r := newModuleRig(t, "ticket_comment_once")
 		r.start(t, args)
 		requireOneCommand(t, r, "aggregate", "comment")
@@ -595,20 +595,20 @@ func TestGRL14CommentCallIdentityLiteral(t *testing.T) {
 func TestGRL12SnapshotCallRequiresTeamAndCluster(t *testing.T) {
 	t.Run("exact snapshot call at the window end", func(t *testing.T) {
 		r := newModuleRig(t, "alerts_query")
-		r.start(t, libraryArgs(map[string]any{"matchers": map[string]any{"team": "cbridge", "kubernetes_cluster_name": "gk8seu52"}, "datasource": "vm"}))
+		r.start(t, libraryArgs(map[string]any{"matchers": map[string]any{"team": "example", "kubernetes_cluster_name": "example-primary"}, "datasource": "vm"}))
 		call := requireOneCommand(t, r, "alerts.snapshot", "snapshot")
 		a3u1RequireJSON(t, "snapshot args", call.Command.Args,
-			`{"matchers":{"team":"cbridge","kubernetes_cluster_name":"gk8seu52"},"datasource":"vm","window":{"time_ms":1700000060000}}`)
+			`{"matchers":{"team":"example","kubernetes_cluster_name":"example-primary"},"datasource":"vm","window":{"time_ms":1700000060000}}`)
 	})
 	for _, tc := range []struct {
 		name     string
 		matchers map[string]any
 	}{
-		{"without cluster", map[string]any{"team": "cbridge"}},
-		{"without team", map[string]any{"kubernetes_cluster_name": "gk8seu52"}},
-		{"empty cluster", map[string]any{"team": "cbridge", "kubernetes_cluster_name": ""}},
-		{"empty team", map[string]any{"team": "", "kubernetes_cluster_name": "gk8seu52"}},
-		{"non-string matcher", map[string]any{"team": "cbridge", "kubernetes_cluster_name": "gk8seu52", "pod": int64(1)}},
+		{"without cluster", map[string]any{"team": "example"}},
+		{"without team", map[string]any{"kubernetes_cluster_name": "example-primary"}},
+		{"empty cluster", map[string]any{"team": "example", "kubernetes_cluster_name": ""}},
+		{"empty team", map[string]any{"team": "", "kubernetes_cluster_name": "example-primary"}},
+		{"non-string matcher", map[string]any{"team": "example", "kubernetes_cluster_name": "example-primary", "pod": int64(1)}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			r := newModuleRig(t, "alerts_query")

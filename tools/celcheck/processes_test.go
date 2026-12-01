@@ -115,7 +115,3 @@ func TestProcessLayerCheckerUsesRootTargetsWithoutCallsMetadata(t *testing.T) {
 		t.Fatalf("failure = %d, output = %q", failed, output)
 	}
 }
-
-// The ledger equality tests moved to the single repository copy of the
-// ITI-A-448 child list: internal/grafanalib (E-26 / F-140 removed this
-// checker's second frozen copy, which had drifted).

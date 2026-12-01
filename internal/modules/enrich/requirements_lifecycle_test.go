@@ -27,30 +27,30 @@ func cloneJSONValue(t *testing.T, value any) any {
 func TestENR12ClosedTickets(t *testing.T) {
 	t.Run("repeat after closure", func(t *testing.T) {
 		r := newEnrichRig(t, testSettings())
-		resolved := repeatEvent("SRE-5", "ticket-repeat:SRE-5:resolved", "2026-11-22T10:00:00Z")
+		resolved := repeatEvent("OPS-5", "ticket-repeat:OPS-5:resolved", "2026-11-22T10:00:00Z")
 		resolved["status"] = "resolved"
-		r.mustDeliver("aegis.ticket.repeat", "ticket-repeat:SRE-5:resolved", resolved, mustTime(t, "2026-11-22T10:00:00Z"))
-		r.mustDeliver("aegis.ticket.closed", "ticket-closed:SRE-5:42", ticketClosed("SRE-5", "2026-11-22T10:05:00Z"), mustTime(t, "2026-11-22T10:05:00Z"))
-		if record := r.requireRecord("SRE-5"); record.State != "closed" || record.Data["status"] != "closed" {
+		r.mustDeliver("aegis.ticket.repeat", "ticket-repeat:OPS-5:resolved", resolved, mustTime(t, "2026-11-22T10:00:00Z"))
+		r.mustDeliver("aegis.ticket.closed", "ticket-closed:OPS-5:42", ticketClosed("OPS-5", "2026-11-22T10:05:00Z"), mustTime(t, "2026-11-22T10:05:00Z"))
+		if record := r.requireRecord("OPS-5"); record.State != "closed" || record.Data["status"] != "closed" {
 			t.Fatalf("root did not close: %#v", record)
 		}
-		stale := repeatEvent("SRE-5", "ticket-repeat:SRE-5:stale", "2026-11-22T11:00:00Z")
-		r.mustDeliver("aegis.ticket.repeat", "ticket-repeat:SRE-5:stale", stale, mustTime(t, "2026-11-22T11:00:00Z"))
+		stale := repeatEvent("OPS-5", "ticket-repeat:OPS-5:stale", "2026-11-22T11:00:00Z")
+		r.mustDeliver("aegis.ticket.repeat", "ticket-repeat:OPS-5:stale", stale, mustTime(t, "2026-11-22T11:00:00Z"))
 		requireNoNewCommands(t, r)
 		requireLogReason(t, r, "event dropped", "terminal_process")
 	})
 
 	t.Run("closure while slice runs finish", func(t *testing.T) {
 		r := newEnrichRig(t, testSettings())
-		finishFullPlan(t, r, "SRE-37")
+		finishFullPlan(t, r, "OPS-37")
 		at := mustTime(t, "2026-11-22T10:30:00Z")
-		r.mustDeliver("aegis.ticket.repeat", "ticket-repeat:SRE-37:1", repeatAt(t, "SRE-37", "ticket-repeat:SRE-37:1", at), at)
+		r.mustDeliver("aegis.ticket.repeat", "ticket-repeat:OPS-37:1", repeatAt(t, "OPS-37", "ticket-repeat:OPS-37:1", at), at)
 		commands := r.takeCommands()
 		if len(commands) != 2 {
 			t.Fatalf("slice calls = %v", sortedCommandModules(commands))
 		}
-		r.mustDeliver("aegis.ticket.closed", "ticket-closed:SRE-37:42", ticketClosed("SRE-37", "2026-11-22T10:31:00Z"), mustTime(t, "2026-11-22T10:31:00Z"))
-		record := r.requireRecord("SRE-37")
+		r.mustDeliver("aegis.ticket.closed", "ticket-closed:OPS-37:42", ticketClosed("OPS-37", "2026-11-22T10:31:00Z"), mustTime(t, "2026-11-22T10:31:00Z"))
+		record := r.requireRecord("OPS-37")
 		if record.State != "closing" || record.Data["status"] != "closing" {
 			t.Fatalf("close finish state = %s", record.State)
 		}
@@ -65,7 +65,7 @@ func TestENR12ClosedTickets(t *testing.T) {
 			t.Fatalf("closing note = %v", sortedCommandModules(note))
 		}
 		r.completeCommands(note, mustTime(t, "2026-11-22T10:33:00Z"))
-		record = r.requireRecord("SRE-37")
+		record = r.requireRecord("OPS-37")
 		if record.State != "closed" || planFor(t, record, "slice-1")["outcome"] != "complete" {
 			t.Fatalf("closed completed slice = %#v", record.Data)
 		}
@@ -75,12 +75,12 @@ func TestENR12ClosedTickets(t *testing.T) {
 		settings := cloneSettings(t, testSettings())
 		settings["defaults"].(map[string]any)["repeat"].(map[string]any)["on_closed"] = "abandon"
 		r := newEnrichRig(t, settings)
-		finishFullPlan(t, r, "SRE-38")
+		finishFullPlan(t, r, "OPS-38")
 		at := mustTime(t, "2026-11-22T10:30:00Z")
-		r.mustDeliver("aegis.ticket.repeat", "ticket-repeat:SRE-38:1", repeatAt(t, "SRE-38", "ticket-repeat:SRE-38:1", at), at)
+		r.mustDeliver("aegis.ticket.repeat", "ticket-repeat:OPS-38:1", repeatAt(t, "OPS-38", "ticket-repeat:OPS-38:1", at), at)
 		commands := r.takeCommands()
-		r.mustDeliver("aegis.ticket.closed", "ticket-closed:SRE-38:42", ticketClosed("SRE-38", "2026-11-22T10:31:00Z"), mustTime(t, "2026-11-22T10:31:00Z"))
-		record := r.requireRecord("SRE-38")
+		r.mustDeliver("aegis.ticket.closed", "ticket-closed:OPS-38:42", ticketClosed("OPS-38", "2026-11-22T10:31:00Z"), mustTime(t, "2026-11-22T10:31:00Z"))
+		record := r.requireRecord("OPS-38")
 		if record.State != "closed" || planFor(t, record, "slice-1")["outcome"] != "abandoned_closed" {
 			t.Fatalf("abandoned record = %#v", record.Data)
 		}
@@ -97,15 +97,15 @@ func TestENR12ClosedTickets(t *testing.T) {
 		settings["defaults"].(map[string]any)["repeat"].(map[string]any)["max_slices"] = 0
 		settings["defaults"].(map[string]any)["repeat"].(map[string]any)["on_closed"] = "abandon"
 		r := newEnrichRig(t, settings)
-		finishFullPlan(t, r, "SRE-39")
+		finishFullPlan(t, r, "OPS-39")
 		at := mustTime(t, "2026-11-22T10:30:00Z")
-		r.mustDeliver("aegis.ticket.repeat", "ticket-repeat:SRE-39:cap", repeatAt(t, "SRE-39", "ticket-repeat:SRE-39:cap", at), at)
-		planFor(t, r.requireRecord("SRE-39"), "cap")
+		r.mustDeliver("aegis.ticket.repeat", "ticket-repeat:OPS-39:cap", repeatAt(t, "OPS-39", "ticket-repeat:OPS-39:cap", at), at)
+		planFor(t, r.requireRecord("OPS-39"), "cap")
 		if commands := r.takeCommands(); len(commands) != 1 || commandModule(commands[0]) != "ticket_note" {
 			t.Fatalf("cap setup calls = %v", sortedCommandModules(commands))
 		}
-		r.mustDeliver("aegis.ticket.closed", "ticket-closed:SRE-39:42", ticketClosed("SRE-39", "2026-11-22T10:31:00Z"), mustTime(t, "2026-11-22T10:31:00Z"))
-		record := r.requireRecord("SRE-39")
+		r.mustDeliver("aegis.ticket.closed", "ticket-closed:OPS-39:42", ticketClosed("OPS-39", "2026-11-22T10:31:00Z"), mustTime(t, "2026-11-22T10:31:00Z"))
+		record := r.requireRecord("OPS-39")
 		if record.State != "closed" || planFor(t, record, "cap")["outcome"] != "abandoned_closed" || record.Slots["note"].Status != "cancelled" {
 			t.Fatalf("cap closure = %#v slots=%#v", record.Data, record.Slots)
 		}
@@ -116,7 +116,7 @@ func TestENR12ClosedTickets(t *testing.T) {
 func TestENR13ImmutablePlanInRootRecord(t *testing.T) {
 	t.Run("settings changed mid-run", func(t *testing.T) {
 		r := newEnrichRig(t, testSettings())
-		commands := startFullPlan(t, r, "SRE-40")
+		commands := startFullPlan(t, r, "OPS-40")
 		settings := cloneSettings(t, testSettings())
 		family := settings["families"].(map[string]any)["f"].(map[string]any)
 		family["items"].([]any)[0].(map[string]any)["panel"].(map[string]any)["title"] = "New title"
@@ -139,19 +139,19 @@ func TestENR13ImmutablePlanInRootRecord(t *testing.T) {
 
 	t.Run("plan is never rewritten", func(t *testing.T) {
 		r := newEnrichRig(t, testSettings())
-		finishFullPlan(t, r, "SRE-41")
+		finishFullPlan(t, r, "OPS-41")
 		at := mustTime(t, "2026-11-22T10:30:00Z")
-		r.mustDeliver("aegis.ticket.repeat", "ticket-repeat:SRE-41:1", repeatAt(t, "SRE-41", "ticket-repeat:SRE-41:1", at), at)
-		before := cloneJSONValue(t, planFor(t, r.requireRecord("SRE-41"), "slice-1"))
-		resolved := repeatAt(t, "SRE-41", "ticket-repeat:SRE-41:r", at.Add(time.Minute))
+		r.mustDeliver("aegis.ticket.repeat", "ticket-repeat:OPS-41:1", repeatAt(t, "OPS-41", "ticket-repeat:OPS-41:1", at), at)
+		before := cloneJSONValue(t, planFor(t, r.requireRecord("OPS-41"), "slice-1"))
+		resolved := repeatAt(t, "OPS-41", "ticket-repeat:OPS-41:r", at.Add(time.Minute))
 		resolved["status"] = "resolved"
-		r.mustDeliver("aegis.ticket.repeat", "ticket-repeat:SRE-41:r", resolved, at.Add(time.Minute))
-		after := cloneJSONValue(t, planFor(t, r.requireRecord("SRE-41"), "slice-1"))
+		r.mustDeliver("aegis.ticket.repeat", "ticket-repeat:OPS-41:r", resolved, at.Add(time.Minute))
+		after := cloneJSONValue(t, planFor(t, r.requireRecord("OPS-41"), "slice-1"))
 		if !reflect.DeepEqual(before, after) {
 			t.Fatalf("signal rewrote plan:\nbefore=%#v\nafter=%#v", before, after)
 		}
-		r.completePlan("SRE-41", at.Add(2*time.Minute))
-		completed := planFor(t, r.requireRecord("SRE-41"), "slice-1")
+		r.completePlan("OPS-41", at.Add(2*time.Minute))
+		completed := planFor(t, r.requireRecord("OPS-41"), "slice-1")
 		old := before.(map[string]any)
 		for key, value := range old {
 			if key == "outcome" {
@@ -168,12 +168,12 @@ func TestENR14FrozenWindow(t *testing.T) {
 	t.Run("redelivered call uses same window", func(t *testing.T) {
 		r := newEnrichRig(t, testSettings())
 		r.publisher.failNext = 1
-		event := createdEvent("SRE-42")
-		if err := r.deliver("aegis.ticket", "ticket-created:SRE-42", event, mustTime(t, "2026-11-22T10:00:00Z")); err == nil {
+		event := createdEvent("OPS-42")
+		if err := r.deliver("aegis.ticket", "ticket-created:OPS-42", event, mustTime(t, "2026-11-22T10:00:00Z")); err == nil {
 			t.Fatal("expected injected publication failure")
 		}
-		r.mustDeliver("aegis.ticket", "ticket-created:SRE-42", event, mustTime(t, "2026-11-22T10:05:00Z"))
-		plan := planFor(t, r.requireRecord("SRE-42"), "full")
+		r.mustDeliver("aegis.ticket", "ticket-created:OPS-42", event, mustTime(t, "2026-11-22T10:05:00Z"))
+		plan := planFor(t, r.requireRecord("OPS-42"), "full")
 		commands := r.takeCommands()
 		if len(commands) != 5 {
 			t.Fatalf("republished calls = %v", sortedCommandModules(commands))
@@ -201,10 +201,10 @@ func TestENR14FrozenWindow(t *testing.T) {
 				settings := cloneSettings(t, testSettings())
 				settings["defaults"].(map[string]any)["window"].(map[string]any)["max"] = tc.maxWindow
 				r := newEnrichRig(t, settings)
-				event := createdEvent("SRE-43")
+				event := createdEvent("OPS-43")
 				event["created_at"] = tc.created
-				r.mustApplyStart("aegis.ticket", "ticket-created:SRE-43", "SRE-43", event, mustTime(t, tc.created))
-				plan := planFor(t, r.requireRecord("SRE-43"), "full")
+				r.mustApplyStart("aegis.ticket", "ticket-created:OPS-43", "OPS-43", event, mustTime(t, tc.created))
+				plan := planFor(t, r.requireRecord("OPS-43"), "full")
 				if number64(plan["from_ms"]) != mustTime(t, tc.wantFrom).UnixMilli() || number64(plan["to_ms"]) != mustTime(t, tc.wantTo).UnixMilli() {
 					t.Fatalf("window = %v..%v", time.UnixMilli(number64(plan["from_ms"])), time.UnixMilli(number64(plan["to_ms"])))
 				}
@@ -217,11 +217,11 @@ func TestENR15AttachmentNames(t *testing.T) {
 	t.Run("same name across rearmed call", func(t *testing.T) {
 		r := newEnrichRig(t, testSettings())
 		r.publisher.failNext = 1
-		if err := r.deliver("aegis.ticket", "ticket-created:SRE-44", createdEvent("SRE-44"), mustTime(t, "2026-11-22T10:00:00Z")); err == nil {
+		if err := r.deliver("aegis.ticket", "ticket-created:OPS-44", createdEvent("OPS-44"), mustTime(t, "2026-11-22T10:00:00Z")); err == nil {
 			t.Fatal("expected publication failure")
 		}
-		r.mustDeliver("aegis.ticket", "ticket-created:SRE-44", createdEvent("SRE-44"), mustTime(t, "2026-11-22T10:05:00Z"))
-		record := r.requireRecord("SRE-44")
+		r.mustDeliver("aegis.ticket", "ticket-created:OPS-44", createdEvent("OPS-44"), mustTime(t, "2026-11-22T10:05:00Z"))
+		record := r.requireRecord("OPS-44")
 		plan := planFor(t, record, "full")
 		items := plan["items"].([]any)
 		item := items[0].(map[string]any)
@@ -245,8 +245,8 @@ func TestENR15AttachmentNames(t *testing.T) {
 		items = append(items, map[string]any{"id": "cmp-1h", "compare": map[string]any{"offset": "1h", "items": []any{"p-flow"}}})
 		family["items"] = items
 		r := newEnrichRig(t, settings)
-		commands := startFullPlan(t, r, "SRE-45")
-		record := r.requireRecord("SRE-45")
+		commands := startFullPlan(t, r, "OPS-45")
+		record := r.requireRecord("OPS-45")
 		names := []string{}
 		for _, command := range commands {
 			if commandModule(command) != "compare_past_period" {
@@ -289,11 +289,11 @@ func TestENR15AttachmentNames(t *testing.T) {
 			map[string]any{"id": "p-two", "panel": map[string]any{"dashboard": "orders", "title": "Two"}},
 		}
 		r := newEnrichRig(t, settings)
-		commands := startFullPlan(t, r, "SRE-46")
+		commands := startFullPlan(t, r, "OPS-46")
 		if len(commands) != 1 || commandModule(commands[0]) != "context_alert" {
 			t.Fatalf("budget calls = %v", sortedCommandModules(commands))
 		}
-		record := r.requireRecord("SRE-46")
+		record := r.requireRecord("OPS-46")
 		if number64(record.Data["renders"]) != 1 {
 			t.Fatalf("render count = %v", record.Data["renders"])
 		}
@@ -307,7 +307,7 @@ func TestENR15AttachmentNames(t *testing.T) {
 		}
 		// F-973: the reservation is replaced by the renders the module reports.
 		r.mustRespond(commands[0], "ok", completeOutput(commands[0]), nil, mustTime(t, "2026-11-22T10:01:00Z"))
-		if got := number64(r.requireRecord("SRE-46").Data["renders"]); got != 1 {
+		if got := number64(r.requireRecord("OPS-46").Data["renders"]); got != 1 {
 			t.Fatalf("render count after the issued render = %d, want 1", got)
 		}
 	})
@@ -321,21 +321,21 @@ func TestENR15AttachmentNames(t *testing.T) {
 		family["items"] = []any{map[string]any{"id": "p-one", "panel": map[string]any{"dashboard": "orders", "title": "One"}}}
 		family["repeat"].(map[string]any)["items"] = family["items"]
 		r := newEnrichRig(t, settings)
-		commands := startFullPlan(t, r, "SRE-F973")
-		if len(commands) != 1 || number64(r.requireRecord("SRE-F973").Data["renders"]) != 1 {
-			t.Fatalf("reservation: calls %v renders %v", sortedCommandModules(commands), r.requireRecord("SRE-F973").Data["renders"])
+		commands := startFullPlan(t, r, "OPS-F973")
+		if len(commands) != 1 || number64(r.requireRecord("OPS-F973").Data["renders"]) != 1 {
+			t.Fatalf("reservation: calls %v renders %v", sortedCommandModules(commands), r.requireRecord("OPS-F973").Data["renders"])
 		}
 		failed := map[string]any{"outcome": "failed", "items": []any{map[string]any{"key": "panel", "kind": "panel", "outcome": "failed", "note": "panel_not_found"}},
 			"cost": map[string]any{"renders": 0, "calls": 1}}
 		r.mustRespond(commands[0], "ok", failed, nil, mustTime(t, "2026-11-22T10:01:00Z"))
-		record := r.requireRecord("SRE-F973")
+		record := r.requireRecord("OPS-F973")
 		if got := number64(record.Data["renders"]); got != 0 {
 			t.Fatalf("render count after a failed resolve = %d, want 0", got)
 		}
 		requireNoNewCommands(t, r)
 		at := mustTime(t, "2026-11-22T11:00:00Z")
-		r.mustDeliver("aegis.ticket.repeat", "ticket-repeat:SRE-F973:1", repeatAt(t, "SRE-F973", "ticket-repeat:SRE-F973:1", at), at)
-		record = r.requireRecord("SRE-F973")
+		r.mustDeliver("aegis.ticket.repeat", "ticket-repeat:OPS-F973:1", repeatAt(t, "OPS-F973", "ticket-repeat:OPS-F973:1", at), at)
+		record = r.requireRecord("OPS-F973")
 		requireDecision(t, record, "started", "")
 		slice := r.takeCommands()
 		if len(slice) != 1 || commandModule(slice[0]) != "context_alert" {
@@ -349,12 +349,12 @@ func TestENR15AttachmentNames(t *testing.T) {
 	// its slot (EFR-18).
 	t.Run("slot cancelled by the waiting skip keeps its reservation", func(t *testing.T) {
 		r := newEnrichRig(t, twoItemSettings(t))
-		commands := startFullPlan(t, r, "SRE-F1099W")
-		if got := number64(r.requireRecord("SRE-F1099W").Data["renders"]); got != 1 {
+		commands := startFullPlan(t, r, "OPS-F1099W")
+		if got := number64(r.requireRecord("OPS-F1099W").Data["renders"]); got != 1 {
 			t.Fatalf("reservation = %d, want 1", got)
 		}
 		r.sendWaiting(commandBySlot(commands, "item.0"), mustTime(t, "2026-11-22T10:09:00Z"), mustTime(t, "2026-11-22T10:00:00Z"), 1)
-		record := r.requireRecord("SRE-F1099W")
+		record := r.requireRecord("OPS-F1099W")
 		if record.Slots["item.0"].Status != "cancelled" {
 			t.Fatalf("render slot = %#v", record.Slots["item.0"])
 		}
@@ -363,7 +363,7 @@ func TestENR15AttachmentNames(t *testing.T) {
 		}
 		query := commandBySlot(commands, "item.1")
 		r.mustRespond(query, "ok", completeOutput(query), nil, mustTime(t, "2026-11-22T10:01:00Z"))
-		if got := number64(r.requireRecord("SRE-F1099W").Data["renders"]); got != 1 {
+		if got := number64(r.requireRecord("OPS-F1099W").Data["renders"]); got != 1 {
 			t.Fatalf("render count after the query result = %d, want 1", got)
 		}
 		note := r.takeCommands()
@@ -371,7 +371,7 @@ func TestENR15AttachmentNames(t *testing.T) {
 			t.Fatalf("note calls = %v", sortedCommandModules(note))
 		}
 		r.completeCommands(note, mustTime(t, "2026-11-22T10:02:00Z"))
-		record = r.requireRecord("SRE-F1099W")
+		record = r.requireRecord("OPS-F1099W")
 		if planFor(t, record, "full")["outcome"] == nil {
 			t.Fatalf("plan not finished: %#v", record.Data)
 		}
@@ -385,12 +385,12 @@ func TestENR15AttachmentNames(t *testing.T) {
 		settings := twoItemSettings(t)
 		settings["defaults"].(map[string]any)["repeat"].(map[string]any)["on_closed"] = "abandon"
 		r := newEnrichRig(t, settings)
-		commands := startFullPlan(t, r, "SRE-F1099C")
-		if got := number64(r.requireRecord("SRE-F1099C").Data["renders"]); got != 1 {
+		commands := startFullPlan(t, r, "OPS-F1099C")
+		if got := number64(r.requireRecord("OPS-F1099C").Data["renders"]); got != 1 {
 			t.Fatalf("reservation = %d, want 1", got)
 		}
-		r.mustDeliver("aegis.ticket.closed", "ticket-closed:SRE-F1099C:42", ticketClosed("SRE-F1099C", "2026-11-22T10:01:00Z"), mustTime(t, "2026-11-22T10:01:00Z"))
-		record := r.requireRecord("SRE-F1099C")
+		r.mustDeliver("aegis.ticket.closed", "ticket-closed:OPS-F1099C:42", ticketClosed("OPS-F1099C", "2026-11-22T10:01:00Z"), mustTime(t, "2026-11-22T10:01:00Z"))
+		record := r.requireRecord("OPS-F1099C")
 		if record.State != "closed" || planFor(t, record, "full")["outcome"] != "abandoned_closed" {
 			t.Fatalf("closed record = %#v", record.Data)
 		}
@@ -406,7 +406,7 @@ func TestENR15AttachmentNames(t *testing.T) {
 	})
 	t.Run("existing attachment counts as success", func(t *testing.T) {
 		r := newEnrichRig(t, twoItemSettings(t))
-		commands := startFullPlan(t, r, "SRE-49")
+		commands := startFullPlan(t, r, "OPS-49")
 		for _, command := range commands {
 			output := completeOutput(command)
 			if command.Caller.Slot == "item.0" {
@@ -419,7 +419,7 @@ func TestENR15AttachmentNames(t *testing.T) {
 			t.Fatalf("existing attachment note = %v", sortedCommandModules(note))
 		}
 		r.completeCommands(note, mustTime(t, "2026-11-22T10:02:00Z"))
-		if planFor(t, r.requireRecord("SRE-49"), "full")["outcome"] != "complete" {
+		if planFor(t, r.requireRecord("OPS-49"), "full")["outcome"] != "complete" {
 			t.Fatal("existing attachment was not accepted as success")
 		}
 		requireNoNewCommands(t, r)
@@ -430,7 +430,7 @@ func TestENR15AttachmentNames(t *testing.T) {
 func TestENR16CommentMarkerAndEscaping(t *testing.T) {
 	t.Run("forged marker in log line", func(t *testing.T) {
 		r := newEnrichRig(t, testSettings())
-		commands := startFullPlan(t, r, "SRE-47")
+		commands := startFullPlan(t, r, "OPS-47")
 		for _, command := range commands {
 			output := completeOutput(command)
 			if commandModule(command) == "context_alert" {
@@ -461,7 +461,7 @@ func TestENR16CommentMarkerAndEscaping(t *testing.T) {
 		if !found {
 			t.Fatal("forged query line is absent from note")
 		}
-		instance := r.requireRecord("SRE-47").Data["instance"]
+		instance := r.requireRecord("OPS-47").Data["instance"]
 		if params["marker"] != fmt.Sprintf("Aegis-Enrichment-ID: v1:%s:full", instance) {
 			t.Fatalf("logical marker = %v", params["marker"])
 		}
@@ -471,13 +471,13 @@ func TestENR16CommentMarkerAndEscaping(t *testing.T) {
 		r := newEnrichRig(t, testSettings())
 		family := r.settings["families"].(map[string]any)["f"].(map[string]any)
 		family["items"] = []any{map[string]any{"id": "l-svc", "link": map[string]any{"dashboard": "orders"}}}
-		r.mustDeliver("aegis.ticket", "ticket-created:SRE-48", createdEvent("SRE-48"), mustTime(t, "2026-11-22T10:00:00Z"))
+		r.mustDeliver("aegis.ticket", "ticket-created:OPS-48", createdEvent("OPS-48"), mustTime(t, "2026-11-22T10:00:00Z"))
 		note := r.takeCommands()
 		if len(note) != 1 {
 			t.Fatalf("text note calls = %v", sortedCommandModules(note))
 		}
 		r.mustRespond(note[0], "ok", map[string]any{"outcome": "complete", "reused": true, "items": []any{map[string]any{"key": "note", "kind": "comment", "outcome": "complete", "reused": true}}, "cost": map[string]any{"renders": 0, "calls": 1}}, nil, mustTime(t, "2026-11-22T10:01:00Z"))
-		if planFor(t, r.requireRecord("SRE-48"), "full")["outcome"] != "complete" {
+		if planFor(t, r.requireRecord("OPS-48"), "full")["outcome"] != "complete" {
 			t.Fatal("existing comment did not complete plan")
 		}
 		requireNoNewCommands(t, r)

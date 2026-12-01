@@ -10,7 +10,7 @@ metadata:
 data:
   aegis.yaml: |
     nats:
-      url: nats://nats.nats-aegis.svc:4222
+      url: nats://nats.example:4222
       user: core
       stream: AEGIS
     http:
@@ -40,7 +40,7 @@ data:
       service_name: aegis
       traces:
         exporter: none
-        endpoint: otel-collector.observability.svc:4317
+        endpoint: otel.example:4317
         protocol: grpc
         sample_ratio: 1.0
 ---
@@ -98,7 +98,7 @@ spec:
             - name: NATS_PASSWORD
               valueFrom:
                 secretKeyRef:
-                  name: aegis-core-core-env
+                  name: aegis-example-auth
                   key: NATS_PASSWORD
           ports:
             - name: hook
@@ -170,7 +170,7 @@ spec:
                 path: aegis.yaml
         - name: auth
           secret:
-            secretName: aegis-core-core-env
+            secretName: aegis-example-auth
             defaultMode: 0440
             items:
               - key: ALERTMANAGER_HOOK_TOKEN

@@ -301,7 +301,7 @@ func (r *resumeRig) record(processType, key string) effectrt.Record {
 // end: the module is halted after compensation reopened the link of a ticket
 // that YouTrack has since resolved; the operator resumes the module; the
 // published request reaches the shipped reconcile_gate and reconcile
-// processes; the run reports SRE-12 as state_mismatch and publishes its
+// processes; the run reports OPS-12 as state_mismatch and publishes its
 // synthetic resolution.
 func TestEFR29ResumeReconciles(t *testing.T) {
 	const linkHash = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
@@ -309,17 +309,17 @@ func TestEFR29ResumeReconciles(t *testing.T) {
 	rig := newResumeRig(t)
 	opened := rig.now.Add(-2 * time.Hour)
 	resolved := int64(1795483200000) // 2026-11-24T01:20:00Z, before the run
-	// The closure group operation compensated and reopened the link; SRE-12 is
+	// The closure group operation compensated and reopened the link; OPS-12 is
 	// resolved in YouTrack while the link still carries it open.
 	rig.buckets["data"]["link."+linkHash] = map[string]any{
-		"state": "open", "episode": "42", "ticket": "SRE-12",
+		"state": "open", "episode": "42", "ticket": "OPS-12",
 		"start_at": opened.UTC().Format(time.RFC3339Nano),
-		"data":     map[string]any{"episode": "42", "ticket": "SRE-12"},
+		"data":     map[string]any{"episode": "42", "ticket": "OPS-12"},
 	}
 	rig.search = []any{map[string]any{
-		"issue": "SRE-12", "resolved": resolved, "state": "Fixed", "marker": nil, "own": true,
+		"issue": "OPS-12", "resolved": resolved, "state": "Fixed", "marker": nil, "own": true,
 	}}
-	rig.issues["SRE-12"] = map[string]any{
+	rig.issues["OPS-12"] = map[string]any{
 		"outcome": "found", "resolved": resolved, "state": "Fixed", "marker": nil, "reporter_own": true,
 	}
 	// The halt: three consecutive closure group failures stopped the type.
@@ -384,7 +384,7 @@ func TestEFR29ResumeReconciles(t *testing.T) {
 		t.Fatalf("gate still tracks a running reconciliation: %#v", gate.Data)
 	}
 
-	// It reported SRE-12 as state_mismatch.
+	// It reported OPS-12 as state_mismatch.
 	reports := rig.publicationsFor("aegis.reconcile.report")
 	if len(reports) != 1 {
 		t.Fatalf("reconciliation published %d reports, want one", len(reports))
@@ -409,12 +409,12 @@ func TestEFR29ResumeReconciles(t *testing.T) {
 	if mismatch == nil {
 		t.Fatalf("no state_mismatch finding in %#v", report.Findings)
 	}
-	if mismatch["issue"] != "SRE-12" || mismatch["link"] != "link."+linkHash ||
+	if mismatch["issue"] != "OPS-12" || mismatch["link"] != "link."+linkHash ||
 		mismatch["link_state"] != "open" || mismatch["mismatch"] != "open" {
 		t.Fatalf("state_mismatch finding = %#v", mismatch)
 	}
 
-	// And it published the synthetic resolution for SRE-12. The landed D-31
+	// And it published the synthetic resolution for OPS-12. The landed D-31
 	// shape carries the origin as the envelope body members body.source/by
 	// ("reconcile" / "resume:closure"); the ING-3 envelope stays closed.
 	resolutions := rig.publicationsFor("aegis.in.youtrack.state")
@@ -447,7 +447,7 @@ func TestEFR29ResumeReconciles(t *testing.T) {
 	if envelope.Origin != "" || envelope.By != "" {
 		t.Fatalf("synthetic resolution carries envelope origin/by outside ING-3: %+v", envelope)
 	}
-	if envelope.Body["issue"] != "SRE-12" || envelope.Body["resolved"] != true {
+	if envelope.Body["issue"] != "OPS-12" || envelope.Body["resolved"] != true {
 		t.Fatalf("synthetic resolution body = %#v", envelope.Body)
 	}
 	if envelope.Body["source"] != "reconcile" || envelope.Body["by"] != "resume:closure" {

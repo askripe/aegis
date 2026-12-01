@@ -67,7 +67,7 @@ steps:
         value: 'size(bytes(link.episode)) < 8 ? "00000000".substring(size(bytes(link.episode))) + link.episode : link.episode'
       - name: new_ticket
         do: create_ticket
-        project: SRE
+        project: OPS
         summary: '"test AEGIS-" + ep8 + " " + rec.alert.labels.alertname'
         description: 'rec.body.externalURL + "\n\n" + rec.alert.status + "  " + rec.alert.labels.alertname + "  since " + rec.alert.startsAt'
         in_progress_resolve: '"in progress before the resolve: " + cause'

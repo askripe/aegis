@@ -306,10 +306,10 @@ func TestWFEFC15StartupRegistrationGate(t *testing.T) {
 		var template primitive.Template
 		var ok bool
 		waitCondition(t, 10*time.Second, func() bool {
-			template, ok = templates.Lookup("enrich.cb-rt-order-exec-latency.q-latency")
+			template, ok = templates.Lookup("enrich.example-rt-order-exec-latency.q-latency")
 			return ok
 		}, "metrics registry did not accept the enrich templates")
-		if !strings.HasPrefix(template.Text, "cbridge:rt_order_execution_duration_ms:mean5m") {
+		if !strings.HasPrefix(template.Text, "example:rt_order_execution_duration_ms:mean5m") {
 			t.Fatalf("template lookup: %v %#v", ok, template)
 		}
 		// The consumer starts only after the accepted report arrives.

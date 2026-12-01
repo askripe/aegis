@@ -222,7 +222,7 @@ func TestSecretReferencesAreScopedPerRole(t *testing.T) {
 			}
 			password := envByName(t, env, "NATS_PASSWORD")
 			secretRef := mustMap(t, password, "valueFrom", "secretKeyRef")
-			if got := mustString(t, secretRef, "name"); got != "aegis-core-core-env" {
+			if got := mustString(t, secretRef, "name"); got != "aegis-example-auth" {
 				t.Errorf("Secret name = %q", got)
 			}
 			if got := mustString(t, secretRef, "key"); got != "NATS_PASSWORD" {
@@ -249,7 +249,7 @@ func TestSecretReferencesAreScopedPerRole(t *testing.T) {
 
 			authVolume := volumeByName(t, volumes, "auth")
 			secret := mustMap(t, authVolume, "secret")
-			if got := mustString(t, secret, "secretName"); got != "aegis-core-core-env" {
+			if got := mustString(t, secret, "secretName"); got != "aegis-example-auth" {
 				t.Errorf("auth Secret = %q", got)
 			}
 			if got := mustInt(t, secret, "defaultMode"); got != 0440 {

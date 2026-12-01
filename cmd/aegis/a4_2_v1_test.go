@@ -294,19 +294,19 @@ func TestF1070EffectorStopFinishesInFlightAttempt(t *testing.T) {
 		switch {
 		case r.URL.Path == "/api/users/me":
 			_, _ = io.WriteString(w, `{"login":"aegis-bot"}`)
-		case r.URL.Path == "/api/admin/projects/SRE/customFields":
+		case r.URL.Path == "/api/admin/projects/OPS/customFields":
 			_, _ = io.WriteString(w, `[{"field":{"name":"Aegis ID"}}]`)
-		case r.URL.Path == "/api/issues/SRE-1":
+		case r.URL.Path == "/api/issues/OPS-1":
 			firstCalls.Add(1)
 			select {
 			case upstreamStarted <- struct{}{}:
 			default:
 			}
 			<-release
-			_, _ = io.WriteString(w, `{"id":"1-1","idReadable":"SRE-1","summary":"s","created":1700000000000,"resolved":null,"reporter":{"login":"aegis-bot"},"project":{"shortName":"SRE"},"customFields":[],"links":[]}`)
-		case r.URL.Path == "/api/issues/SRE-2":
+			_, _ = io.WriteString(w, `{"id":"1-1","idReadable":"OPS-1","summary":"s","created":1700000000000,"resolved":null,"reporter":{"login":"aegis-bot"},"project":{"shortName":"OPS"},"customFields":[],"links":[]}`)
+		case r.URL.Path == "/api/issues/OPS-2":
 			secondCalls.Add(1)
-			_, _ = io.WriteString(w, `{"id":"1-2","idReadable":"SRE-2","summary":"s","created":1700000000000,"resolved":null,"reporter":{"login":"aegis-bot"},"project":{"shortName":"SRE"},"customFields":[],"links":[]}`)
+			_, _ = io.WriteString(w, `{"id":"1-2","idReadable":"OPS-2","summary":"s","created":1700000000000,"resolved":null,"reporter":{"login":"aegis-bot"},"project":{"shortName":"OPS"},"customFields":[],"links":[]}`)
 		default:
 			w.WriteHeader(http.StatusNotFound)
 		}
@@ -314,7 +314,7 @@ func TestF1070EffectorStopFinishesInFlightAttempt(t *testing.T) {
 	defer upstream.Close()
 	server := testnats.Start(t)
 	cfg := roleTestConfig(t, server.URL(), t.TempDir())
-	cfg.Effector = &config.EffectorConfig{Target: "youtrack", Operations: map[string]config.OperationConfig{}, YouTrack: &config.YouTrackConfig{BaseURL: upstream.URL, Token: ytToken, Projects: []string{"SRE"}, CreateGrace: 10 * time.Second, RepeatMax: 1}}
+	cfg.Effector = &config.EffectorConfig{Target: "youtrack", Operations: map[string]config.OperationConfig{}, YouTrack: &config.YouTrackConfig{BaseURL: upstream.URL, Token: ytToken, Projects: []string{"OPS"}, CreateGrace: 10 * time.Second, RepeatMax: 1}}
 	checkConn, err := openV2Host(context.Background(), cfg, false, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
@@ -359,7 +359,7 @@ func TestF1070EffectorStopFinishesInFlightAttempt(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	publish("f1070-first", "SRE-1")
+	publish("f1070-first", "OPS-1")
 	select {
 	case <-upstreamStarted:
 	case <-time.After(15 * time.Second):
@@ -367,7 +367,7 @@ func TestF1070EffectorStopFinishesInFlightAttempt(t *testing.T) {
 	}
 
 	cancel(core.Stop{Signal: "SIGTERM"})
-	publish("f1070-second", "SRE-2")
+	publish("f1070-second", "OPS-2")
 	time.Sleep(300 * time.Millisecond)
 	close(release)
 	if err := <-result; err != nil {
@@ -382,7 +382,7 @@ func TestF1070EffectorStopFinishesInFlightAttempt(t *testing.T) {
 	case <-time.After(10 * time.Second):
 		t.Fatalf("the in-flight attempt published no result; output=%s", output.String())
 	}
-	if answer.CmdID != "f1070-first" || answer.Status != effector.StatusOK || answer.Output["issue"] != "SRE-1" {
+	if answer.CmdID != "f1070-first" || answer.Status != effector.StatusOK || answer.Output["issue"] != "OPS-1" {
 		t.Fatalf("result = %+v, want the completed first attempt", answer)
 	}
 	var consumer struct {
@@ -421,7 +421,7 @@ func TestF1077EffectorFirstPullTimeoutFailsStart(t *testing.T) {
 	defer upstream.Close()
 	server := testnats.Start(t)
 	cfg := roleTestConfig(t, server.URL(), t.TempDir())
-	cfg.Effector = &config.EffectorConfig{Target: "youtrack", Operations: map[string]config.OperationConfig{}, YouTrack: &config.YouTrackConfig{BaseURL: upstream.URL, Token: ytToken, Projects: []string{"SRE"}, CreateGrace: 10 * time.Second, RepeatMax: 1}}
+	cfg.Effector = &config.EffectorConfig{Target: "youtrack", Operations: map[string]config.OperationConfig{}, YouTrack: &config.YouTrackConfig{BaseURL: upstream.URL, Token: ytToken, Projects: []string{"OPS"}, CreateGrace: 10 * time.Second, RepeatMax: 1}}
 	service, closers, err := buildV2Effector(context.Background(), cfg, config.EffectorRole("youtrack"), "yt-f1077", slog.New(slog.DiscardHandler), zzObservability(t), nil)
 	if err != nil {
 		t.Fatal(err)

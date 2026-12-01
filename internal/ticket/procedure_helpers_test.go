@@ -21,7 +21,7 @@ const (
 	// indexPrefix is the key prefix of the ticket index.
 	indexPrefix = "ticket."
 	// project is the YouTrack project short name.
-	project = "SRE"
+	project = "OPS"
 )
 
 var (

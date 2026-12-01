@@ -179,7 +179,7 @@ func textCases() []textCase {
 	tk("create: alert without alertname", prepTicket, ca(`{"status":"firing","labels":{},"startsAt":"s"}`), "alert has no string alertname")
 	tk("create: alert without startsAt", prepTicket, ca(`{"status":"firing","labels":{"alertname":"Disk"}}`), "alert has no string startsAt")
 	tk("create: body without externalURL", prepTicket, record(recordWith(`{"alerts":[{"status":"firing","labels":{"alertname":"Disk"},"startsAt":"s"}]}`)), "record body has no string externalURL")
-	tk("create: index write fails", prepTicket, func(e *env) { e.data.err["create ticket.SRE-1"] = errBoom }, "create ticket.SRE-1: boom")
+	tk("create: index write fails", prepTicket, func(e *env) { e.data.err["create ticket.OPS-1"] = errBoom }, "create ticket.OPS-1: boom")
 	tk("create: link write fails", prepTicket, func(e *env) { e.data.err["put "+linkKey] = errBoom }, "put "+linkKey+": boom")
 	tk("comment: alert without status", prepTicketT1, ca(`{"labels":{"alertname":"Disk"},"startsAt":"s"}`), "alert has no string status")
 	tk("comment: alert without labels", prepTicketT1, ca(`{"status":"firing","startsAt":"s"}`), "alert has no labels")
@@ -192,7 +192,7 @@ func textCases() []textCase {
 	// literal wording of the client ("ticket: %s %s: HTTP %d"), not from an
 	// injected error.
 	for _, y := range []struct{ name, path, text string }{
-		{"resolve fails", "/api/admin/projects/SRE?fields=id", "ticket: GET /api/admin/projects/SRE?fields=id: HTTP 500"},
+		{"resolve fails", "/api/admin/projects/OPS?fields=id", "ticket: GET /api/admin/projects/OPS?fields=id: HTTP 500"},
 		{"create fails", "/api/issues?fields=idReadable", "ticket: POST /api/issues?fields=idReadable: HTTP 500"},
 		{"poll fails", "/api/issues/T1?fields=resolved", "ticket: GET /api/issues/T1?fields=resolved: HTTP 500"},
 		{"comment fails", "/api/issues/T1/comments", "ticket: POST /api/issues/T1/comments: HTTP 500"},
@@ -285,8 +285,8 @@ func TestProcedureErrorTexts(t *testing.T) {
 // ticket procedure and 500 on failPath.
 func realYouTrack(e *env, failPath string) {
 	yt := testyt.Start(e.t)
-	yt.Set("/api/admin/projects/SRE?fields=id", testyt.Answer{Body: `{"id":"0-7"}`})
-	yt.Set("/api/issues?fields=idReadable", testyt.Answer{Body: `{"idReadable":"SRE-1"}`})
+	yt.Set("/api/admin/projects/OPS?fields=id", testyt.Answer{Body: `{"id":"0-7"}`})
+	yt.Set("/api/issues?fields=idReadable", testyt.Answer{Body: `{"idReadable":"OPS-1"}`})
 	yt.Set("/api/issues/T1?fields=resolved", testyt.Answer{Body: `{"resolved":null}`})
 	yt.Set(failPath, testyt.Answer{Status: 500})
 	e.rn = New(e.set, Deps{Records: e.records, Data: e.data, Bus: e.bus,

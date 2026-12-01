@@ -614,8 +614,8 @@ const (
 	recA = "01ARZ3NDEKTSV4RRFFQ69G5FAV"
 	recB = "01ARZ3NDEKTSV4RRFFQ69G5FAW"
 	// T1 and T2 are the fixed readable issue ids; PID the fixed project id.
-	T1  = "SRE-101"
-	T2  = "SRE-102"
+	T1  = "OPS-101"
+	T2  = "OPS-102"
 	PID = "0-1-2"
 	// externalURL and startsAt are fixed field values of the record and the
 	// alert.

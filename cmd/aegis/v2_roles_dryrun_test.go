@@ -22,7 +22,7 @@ func TestDryrunReplyMessageUsesShadowSubjectMapper(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	original := []byte(`{"v":1,"kind":"command","reply_to":"aegis.res.ticket","args":{"project":"SRE"}}`)
+	original := []byte(`{"v":1,"kind":"command","reply_to":"aegis.res.ticket","args":{"project":"OPS"}}`)
 	adapted := dryrunReplyMessage(dryrunReplyTestMessage{data: original})
 
 	var got, want map[string]json.RawMessage
@@ -43,9 +43,9 @@ func TestDryrunReplyMessageLeavesOtherRepliesUntouched(t *testing.T) {
 		name string
 		data string
 	}{
-		{name: "non_aegis_result", data: `{"reply_to":"example.res.ticket","args":{"project":"SRE"}}`},
-		{name: "already_shadow", data: `{"reply_to":"aegis.shadow.res.ticket","args":{"project":"SRE"}}`},
-		{name: "missing_reply", data: `{"args":{"project":"SRE"}}`},
+		{name: "non_aegis_result", data: `{"reply_to":"example.res.ticket","args":{"project":"OPS"}}`},
+		{name: "already_shadow", data: `{"reply_to":"aegis.shadow.res.ticket","args":{"project":"OPS"}}`},
+		{name: "missing_reply", data: `{"args":{"project":"OPS"}}`},
 		{name: "malformed_json", data: `{`},
 	} {
 		t.Run(test.name, func(t *testing.T) {

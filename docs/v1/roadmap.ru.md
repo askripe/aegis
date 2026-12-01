@@ -97,9 +97,9 @@ Roadmap не фиксирует конкретные URL, credentials, legacy-sy
 
 Roadmap не утверждает конкретные annotations, dashboard tags, panel limits или новый step syntax.
 
-## Прототипы `procedures/later/`
+## Статус прототипов
 
-Файлы в [`procedures/later/`](../../procedures/later/) и [`procedures/templates/runbook-procedure.later.yaml`](../../procedures/templates/runbook-procedure.later.yaml) можно использовать как материал при подготовке будущих proposals. Они не входят в загружаемый комплект `procedures/now/`, не являются спецификацией и не подтверждают, что описанные в них steps, CEL functions или integrations будут реализованы.
+Будущие integrations описаны как идеи. Историческая установка v1 использует действующие процедуры своего выпуска.
 
 ## Что намеренно не определено
 

@@ -21,7 +21,7 @@ func TestEvalWhenSettingsPredicate(t *testing.T) {
 	}{
 		{name: "literal true", predicate: "true", want: true},
 		{name: "literal false", predicate: "false", want: false},
-		{name: "record member", predicate: `data.ticket == "SRE-12"`, want: true},
+		{name: "record member", predicate: `data.ticket == "OPS-12"`, want: true},
 		{name: "time root", predicate: `now > timestamp("2026-11-22T09:00:00Z")`, want: true},
 		{name: "time root false", predicate: `now < timestamp("2026-11-22T09:00:00Z")`, want: false},
 		{name: "not a bool", predicate: `1`, wantErr: "bool"},
@@ -36,7 +36,7 @@ func TestEvalWhenSettingsPredicate(t *testing.T) {
 			}
 			value, err := program.Eval(Vars{
 				"settings": mustNative(t, map[string]any{"poll": map[string]any{"when": tc.predicate}}),
-				"data":     mustNative(t, map[string]any{"ticket": "SRE-12"}),
+				"data":     mustNative(t, map[string]any{"ticket": "OPS-12"}),
 				"event":    mustNative(t, map[string]any{"at": at}),
 			})
 			if tc.wantErr != "" {

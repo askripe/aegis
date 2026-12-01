@@ -104,7 +104,7 @@ class Handler(BaseHTTPRequestHandler):
         self.record(body)
         if self.apply_fault():
             return
-        if self.path == "/api/admin/projects/SRE?fields=id":
+        if self.path == "/api/admin/projects/OPS?fields=id":
             self.send_json(200, {"id": PROJECT_ID})
             return
         parts = urlsplit(self.path)
@@ -143,7 +143,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(400, {"error": "invalid issue"})
                 return
             with STATE.lock:
-                issue_id = "SRE-" + str(STATE.next_issue)
+                issue_id = "OPS-" + str(STATE.next_issue)
                 STATE.next_issue += 1
                 STATE.issues[issue_id] = {
                     "summary": body["summary"],

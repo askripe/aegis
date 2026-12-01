@@ -21,7 +21,7 @@ func gateRunFromRequest(t *testing.T, msgID string) (*testRig, map[string]any, s
 	gate := newTestRig(t, "reconcile_gate", nil, nil)
 	request := map[string]any{"scope": "all", "mode": "force", "by": "cli",
 		"close_state": "Done", "relink_state": "Duplicate", "relink_link_type": "duplicates",
-		"reply_to": map[string]any{"source": "youtrack", "issue": "SRE-1", "comment_id": "8-9"}}
+		"reply_to": map[string]any{"source": "youtrack", "issue": "OPS-1", "comment_id": "8-9"}}
 	if err := gate.start("aegis.reconcile.request", msgID, request); err != nil {
 		t.Fatal(err)
 	}

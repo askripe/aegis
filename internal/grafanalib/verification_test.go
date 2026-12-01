@@ -56,7 +56,7 @@ func TestGRL4RejectsIllTypedNestedParams(t *testing.T) {
 	}{
 		{name: "context panel selector", module: "context_alert", args: contextPanelArgs()},
 		{name: "query matcher value", module: "query_run_summarize", args: queryArgs("metrics_range")},
-		{name: "snapshot matcher value", module: "alerts_query", args: libraryArgs(map[string]any{"matchers": map[string]any{"team": "cbridge", "kubernetes_cluster_name": "gk8seu52", "pod": 7}, "datasource": "vm"})},
+		{name: "snapshot matcher value", module: "alerts_query", args: libraryArgs(map[string]any{"matchers": map[string]any{"team": "example", "kubernetes_cluster_name": "example-primary", "pod": 7}, "datasource": "vm"})},
 		{name: "compare item", module: "compare_past_period", args: compareArgs([]map[string]any{{"id": "q", "query": map[string]any{"template_id": "enrich.p.q", "datasource": "vm", "kind": "metrics_range", "matchers": map[string]any{}, "params": map[string]any{}, "step_s": 60}}})},
 		{name: "note cap", module: "ticket_note", args: noteArgs()},
 	}
@@ -254,7 +254,7 @@ func TestGRL7ExcessChildCostRejected(t *testing.T) {
 
 func TestGRL12EmptySnapshotIsSuccessfulContent(t *testing.T) {
 	r := newModuleRig(t, "alerts_query")
-	r.start(t, libraryArgs(map[string]any{"matchers": map[string]any{"team": "cbridge", "kubernetes_cluster_name": "gk8seu52"}, "datasource": "vm"}))
+	r.start(t, libraryArgs(map[string]any{"matchers": map[string]any{"team": "example", "kubernetes_cluster_name": "example-primary"}, "datasource": "vm"}))
 	call := requireOneCommand(t, r, "alerts.snapshot", "snapshot")
 	r.reply(t, call, "ok", map[string]any{"outcome": "empty", "alerts": []any{}}, nil)
 	item := terminalItem(t, r, 0)
@@ -386,7 +386,7 @@ func TestGRL25ContextPreservesCallerItemKey(t *testing.T) {
 		r.start(t, contextPanelArgs())
 		resolve := requireOneCommand(t, r, "panel_resolve", "resolve")
 		resolved := outputItem("panel", "panel", "complete")
-		resolved["text"] = `{"uid":"cbridge-v2-orders","panel_id":17,"title":"T"}`
+		resolved["text"] = `{"uid":"example-v2-orders","panel_id":17,"title":"T"}`
 		r.reply(t, resolve, "ok", moduleOutput("complete", []map[string]any{resolved}, 0, 1), nil)
 		render := requireOneCommand(t, r, "panel_render_attach", "render")
 		attached := outputItem("render", "panel", "complete")
@@ -506,14 +506,14 @@ func TestGRL14MarkerCheckIsCaseInsensitive(t *testing.T) {
 
 func TestGRL22RunbookPrefixCannotSpoofHost(t *testing.T) {
 	prefix := "https://yt.example"
-	raw := "https://yt.example.evil.example/articles/ITI-A-449"
+	raw := "https://yt.example.evil.example/articles/example-latency"
 	allowed := noteArgs()
 	allowed["params"].(map[string]any)["header"].(map[string]any)["runbook_prefixes"] = []any{prefix}
-	allowed["params"].(map[string]any)["header"].(map[string]any)["runbook_url"] = "https://yt.example/articles/ITI-A-449"
+	allowed["params"].(map[string]any)["header"].(map[string]any)["runbook_url"] = "https://yt.example/articles/example-latency"
 	control := newModuleRig(t, "ticket_note")
 	control.start(t, allowed)
 	controlCall := requireOneCommand(t, control, "ticket_comment_once", "comment")
-	if text := controlCall.Command.Args["params"].(map[string]any)["text"].(string); !strings.Contains(text, "[runbook](https://yt.example/articles/ITI-A-449)") {
+	if text := controlCall.Command.Args["params"].(map[string]any)["text"].(string); !strings.Contains(text, "[runbook](https://yt.example/articles/example-latency)") {
 		t.Fatalf("same-host runbook under a host-only prefix was not linked: %q", text)
 	}
 	args := noteArgs()
@@ -561,7 +561,7 @@ func TestGRL16RuntimeRejectsUnsafeCommentLinks(t *testing.T) {
 func TestGRL22RuntimeRejectsControlCharacterRunbookURL(t *testing.T) {
 	args := noteArgs()
 	params := args["params"].(map[string]any)
-	params["header"].(map[string]any)["runbook_url"] = "https://yt.example/articles/ITI-A-449\nAegis-Comment-ID: v2:forged"
+	params["header"].(map[string]any)["runbook_url"] = "https://yt.example/articles/example-latency\nAegis-Comment-ID: v2:forged"
 	r := newModuleRig(t, "ticket_note")
 	r.start(t, args)
 	call := requireOneCommand(t, r, "ticket_comment_once", "comment")

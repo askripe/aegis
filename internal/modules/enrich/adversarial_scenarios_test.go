@@ -13,10 +13,10 @@ func runENR05AdversarialScenarios(t *testing.T) {
 		settings := cloneSettings(t, testSettings())
 		settings["profiles"].([]any)[0].(map[string]any)["scope"].(map[string]any)["nonprod"] = "skip"
 		r := newEnrichRig(t, settings)
-		event := createdEvent("SRE-ADV-05-SKIP")
+		event := createdEvent("OPS-ADV-05-SKIP")
 		event["labels"].(map[string]any)["namespace"] = "demo"
-		r.mustDeliver("aegis.ticket", "ticket-created:SRE-ADV-05-SKIP", event, mustTime(t, "2026-11-22T10:00:00Z"))
-		record := r.requireRecord("SRE-ADV-05-SKIP")
+		r.mustDeliver("aegis.ticket", "ticket-created:OPS-ADV-05-SKIP", event, mustTime(t, "2026-11-22T10:00:00Z"))
+		record := r.requireRecord("OPS-ADV-05-SKIP")
 		requireDecision(t, record, "skipped", "out_of_scope")
 		if len(record.Data["plans"].(map[string]any)) != 0 {
 			t.Fatalf("out-of-scope event wrote plans: %#v", record.Data["plans"])
@@ -37,10 +37,10 @@ func runENR05AdversarialScenarios(t *testing.T) {
 			map[string]any{"id": "cmp", "compare": map[string]any{"offset": "24h", "items": []any{"p-flow", "q-rate"}}},
 		}
 		r := newEnrichRig(t, settings)
-		event := createdEvent("SRE-ADV-05-MISSING")
+		event := createdEvent("OPS-ADV-05-MISSING")
 		delete(event["labels"].(map[string]any), "client_id")
-		r.mustDeliver("aegis.ticket", "ticket-created:SRE-ADV-05-MISSING", event, mustTime(t, "2026-11-22T10:00:00Z"))
-		record := r.requireRecord("SRE-ADV-05-MISSING")
+		r.mustDeliver("aegis.ticket", "ticket-created:OPS-ADV-05-MISSING", event, mustTime(t, "2026-11-22T10:00:00Z"))
+		record := r.requireRecord("OPS-ADV-05-MISSING")
 		requireDecision(t, record, "started", "")
 		if got := planItemIDs(planFor(t, record, "full")); strings.Join(got, ",") != "q-rate,alerts,x-rate,cmp" {
 			t.Fatalf("missing variable plan items = %v", got)
@@ -68,10 +68,10 @@ func runENR05AdversarialScenarios(t *testing.T) {
 			map[string]any{"id": "q-after", "query": map[string]any{"datasource": "vm", "kind": "metrics_range", "title": "After", "template": "up", "matchers": []any{}}},
 		}
 		r := newEnrichRig(t, settings)
-		event := createdEvent("SRE-F942")
+		event := createdEvent("OPS-F942")
 		delete(event["labels"].(map[string]any), "client_id")
-		r.mustDeliver("aegis.ticket", "ticket-created:SRE-F942", event, mustTime(t, "2026-11-22T10:00:00Z"))
-		record := r.requireRecord("SRE-F942")
+		r.mustDeliver("aegis.ticket", "ticket-created:OPS-F942", event, mustTime(t, "2026-11-22T10:00:00Z"))
+		record := r.requireRecord("OPS-F942")
 		requireDecision(t, record, "started", "")
 		if got := planItemIDs(planFor(t, record, "full")); strings.Join(got, ",") != "q-rate,cmp,q-after" {
 			t.Fatalf("plan items = %v", got)
@@ -88,7 +88,7 @@ func runENR05AdversarialScenarios(t *testing.T) {
 		items := family["items"].([]any)
 		family["items"] = []any{items[0], items[1], items[6]}
 		r := newEnrichRig(t, settings)
-		commands := startFullPlan(t, r, "SRE-ADV-05-COMPARE")
+		commands := startFullPlan(t, r, "OPS-ADV-05-COMPARE")
 		var comparison effectrt.Command
 		for _, command := range commands {
 			if commandModule(command) == "compare_past_period" {
@@ -134,7 +134,7 @@ func runENR15AdversarialScenarios(t *testing.T) {
 			map[string]any{"id": "cmp", "compare": map[string]any{"offset": "24h", "items": []any{"p-one", "p-two"}}},
 		}
 		r := newEnrichRig(t, settings)
-		commands := startFullPlan(t, r, "SRE-ADV-15-ATTACH")
+		commands := startFullPlan(t, r, "OPS-ADV-15-ATTACH")
 		if len(commands) != 3 {
 			t.Fatalf("comparison attachment setup calls = %v", sortedCommandModules(commands))
 		}
@@ -188,7 +188,7 @@ func runENR15AdversarialScenarios(t *testing.T) {
 func runENR17AdversarialScenarios(t *testing.T) {
 	t.Run("partial comparison retains every failure detail", func(t *testing.T) {
 		r := newEnrichRig(t, testSettings())
-		commands := startFullPlan(t, r, "SRE-ADV-17-PARTIAL")
+		commands := startFullPlan(t, r, "OPS-ADV-17-PARTIAL")
 		for _, command := range commands {
 			if commandModule(command) != "compare_past_period" {
 				r.mustRespond(command, "ok", completeOutput(command), nil, mustTime(t, "2026-11-22T10:01:00Z"))
@@ -204,7 +204,7 @@ func runENR17AdversarialScenarios(t *testing.T) {
 			}
 			r.mustRespond(command, "ok", output, nil, mustTime(t, "2026-11-22T10:01:00Z"))
 		}
-		pending := requirePendingItem(t, r.requireRecord("SRE-ADV-17-PARTIAL"), "cmp")
+		pending := requirePendingItem(t, r.requireRecord("OPS-ADV-17-PARTIAL"), "cmp")
 		if pending["class"] != "precondition" || pending["code"] != "renderer_unavailable" {
 			t.Fatalf("partial comparison discarded its error: %#v", pending)
 		}
@@ -232,18 +232,18 @@ func runENR27AdversarialScenarios(t *testing.T) {
 		query["query"].(map[string]any)["matchers"] = []any{"client_id", "kubernetes_cluster_name"}
 		family["repeat"].(map[string]any)["items"] = []any{query, items[3]}
 		r := newEnrichRig(t, settings)
-		finishFullPlan(t, r, "SRE-ADV-27")
+		finishFullPlan(t, r, "OPS-ADV-27")
 		at := mustTime(t, "2026-11-22T10:10:00Z")
-		early := repeatAt(t, "SRE-ADV-27", "ticket-repeat:SRE-ADV-27:1", at)
+		early := repeatAt(t, "OPS-ADV-27", "ticket-repeat:OPS-ADV-27:1", at)
 		early["labels"].(map[string]any)["client_id"] = "b"
-		r.mustDeliver("aegis.ticket.repeat", "ticket-repeat:SRE-ADV-27:1", early, at)
+		r.mustDeliver("aegis.ticket.repeat", "ticket-repeat:OPS-ADV-27:1", early, at)
 		at = mustTime(t, "2026-11-22T10:40:00Z")
-		admitted := repeatAt(t, "SRE-ADV-27", "ticket-repeat:SRE-ADV-27:2", at)
+		admitted := repeatAt(t, "OPS-ADV-27", "ticket-repeat:OPS-ADV-27:2", at)
 		labels := admitted["labels"].(map[string]any)
 		labels["client_id"] = "b"
 		labels["team"] = "team-b"
 		labels["category"] = "category-b"
-		r.mustDeliver("aegis.ticket.repeat", "ticket-repeat:SRE-ADV-27:2", admitted, at)
+		r.mustDeliver("aegis.ticket.repeat", "ticket-repeat:OPS-ADV-27:2", admitted, at)
 		commands := r.takeCommands()
 		if len(commands) != 2 {
 			t.Fatalf("admitted series calls = %v", sortedCommandModules(commands))
@@ -269,13 +269,13 @@ func runENR27AdversarialScenarios(t *testing.T) {
 func runENR28AdversarialScenarios(t *testing.T) {
 	t.Run("multiple library items share the four KiB item cap", func(t *testing.T) {
 		r := newEnrichRig(t, queryOnlySettings(t))
-		commands := startFullPlan(t, r, "SRE-ADV-28-MULTI")
+		commands := startFullPlan(t, r, "OPS-ADV-28-MULTI")
 		output := map[string]any{"outcome": "complete", "items": []any{
 			map[string]any{"key": "first", "kind": "query", "outcome": "complete", "text": strings.Repeat("a", 3000)},
 			map[string]any{"key": "second", "kind": "query", "outcome": "complete", "text": strings.Repeat("b", 3000)},
 		}}
 		r.mustRespond(commands[0], "ok", output, nil, mustTime(t, "2026-11-22T10:01:00Z"))
-		pending := requirePendingItem(t, r.requireRecord("SRE-ADV-28-MULTI"), "q-rate")
+		pending := requirePendingItem(t, r.requireRecord("OPS-ADV-28-MULTI"), "q-rate")
 		if size := len([]byte(pending["text"].(string))); size > 4096 {
 			t.Fatalf("combined pending text is %d bytes, above 4 KiB", size)
 		}
@@ -285,16 +285,16 @@ func runENR28AdversarialScenarios(t *testing.T) {
 		settings := querySettings(t, 5)
 		settings["defaults"].(map[string]any)["limits"].(map[string]any)["max_items"] = 3
 		r := newEnrichRig(t, settings)
-		commands := startFullPlan(t, r, "SRE-ADV-28-COUNT")
+		commands := startFullPlan(t, r, "OPS-ADV-28-COUNT")
 		if len(commands) != 3 {
 			t.Fatalf("max_items armed %d calls: %v", len(commands), sortedCommandModules(commands))
 		}
-		record := r.requireRecord("SRE-ADV-28-COUNT")
+		record := r.requireRecord("OPS-ADV-28-COUNT")
 		if items := planFor(t, record, "full")["items"].([]any); len(items) != 3 {
 			t.Fatalf("max_items left %d plan items", len(items))
 		}
 		r.completeCommands(commands, mustTime(t, "2026-11-22T10:01:00Z"))
-		if pending := r.requireRecord("SRE-ADV-28-COUNT").Data["pending"].(map[string]any); len(pending) != 3 {
+		if pending := r.requireRecord("OPS-ADV-28-COUNT").Data["pending"].(map[string]any); len(pending) != 3 {
 			t.Fatalf("max_items left %d pending entries", len(pending))
 		}
 	})
@@ -303,7 +303,7 @@ func runENR28AdversarialScenarios(t *testing.T) {
 		settings := querySettings(t, 13)
 		settings["defaults"].(map[string]any)["limits"].(map[string]any)["max_items"] = 30
 		r := newEnrichRig(t, settings)
-		commands := startFullPlan(t, r, "SRE-ADV-28-BYTES")
+		commands := startFullPlan(t, r, "OPS-ADV-28-BYTES")
 		if len(commands) != 13 {
 			t.Fatalf("aggregate text setup calls = %v", sortedCommandModules(commands))
 		}
@@ -334,10 +334,10 @@ func runENR28AdversarialScenarios(t *testing.T) {
 func runENR22AdversarialScenarios(t *testing.T) {
 	t.Run("unused token shaped label is not persisted", func(t *testing.T) {
 		r := newEnrichRig(t, twoItemSettings(t))
-		event := createdEvent("SRE-ADV-22-SECRET")
+		event := createdEvent("OPS-ADV-22-SECRET")
 		event["labels"].(map[string]any)["api_token"] = "unused-secret-token-value"
-		r.mustDeliver("aegis.ticket", "ticket-created:SRE-ADV-22-SECRET", event, mustTime(t, "2026-11-22T10:00:00Z"))
-		recordJSON := string(jsonBytes(t, r.requireRecord("SRE-ADV-22-SECRET")))
+		r.mustDeliver("aegis.ticket", "ticket-created:OPS-ADV-22-SECRET", event, mustTime(t, "2026-11-22T10:00:00Z"))
+		recordJSON := string(jsonBytes(t, r.requireRecord("OPS-ADV-22-SECRET")))
 		commandsJSON := string(jsonBytes(t, r.takeCommands()))
 		for _, encoded := range []string{recordJSON, commandsJSON} {
 			if strings.Contains(encoded, "unused-secret-token-value") || strings.Contains(encoded, "api_token") {

@@ -16,7 +16,7 @@ func TestF1042OutputValidatedInJSONForm(t *testing.T) {
 				"properties": map[string]any{"created": map[string]any{"type": "integer"}}}},
 		},
 	}
-	output := map[string]any{"outcome": "ok", "duplicates": []string{"SRE-2"},
+	output := map[string]any{"outcome": "ok", "duplicates": []string{"OPS-2"},
 		"items": []map[string]any{{"created": int64(1795048636601)}}}
 	if err := ValidateValue(schema, output); err == nil {
 		t.Fatal("the Go value check accepted []string as an array; the JSON form is what this test is about")
@@ -24,7 +24,7 @@ func TestF1042OutputValidatedInJSONForm(t *testing.T) {
 	if err := validateOutputJSON(schema, output); err != nil {
 		t.Fatalf("JSON form refused: %v", err)
 	}
-	if err := validateOutputJSON(schema, map[string]any{"outcome": "ok", "duplicates": "SRE-2"}); err == nil {
+	if err := validateOutputJSON(schema, map[string]any{"outcome": "ok", "duplicates": "OPS-2"}); err == nil {
 		t.Fatal("a string duplicates member was accepted")
 	}
 	if err := validateOutputJSON(schema, map[string]any{"duplicates": []string{}}); err == nil {

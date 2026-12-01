@@ -9,7 +9,7 @@ import (
 // TestING10SyntheticHookCarriesPublishingInstance covers the runtime stamping
 // of the ingress member of synthetic hooks (ING-10, RV-19).
 func TestING10SyntheticHookCarriesPublishingInstance(t *testing.T) {
-	hook := []byte(`{"v":1,"kind":"hook","source":"youtrack","type":"state","dedup_key":"yts:abc","ingress":"","principal":"aegis","body":{"issue":"SRE-12","resolved":true,"changed_at":1795430400123}}`)
+	hook := []byte(`{"v":1,"kind":"hook","source":"youtrack","type":"state","dedup_key":"yts:abc","ingress":"","principal":"aegis","body":{"issue":"OPS-12","resolved":true,"changed_at":1795430400123}}`)
 	t.Run("hook on aegis.in is stamped and keeps exact numbers", func(t *testing.T) {
 		out, err := stampHookIngress("aegis.in.youtrack.state", hook, "host-7")
 		if err != nil {

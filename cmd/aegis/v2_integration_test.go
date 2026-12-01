@@ -273,10 +273,10 @@ func TestV2ProvisionAndInventory(t *testing.T) {
 	if info.Config.Durable != "proc-writer" || info.Config.MaxAckPending != 32 || len(info.Config.FilterSubjects) != 5 {
 		t.Fatalf("provisioned consumer = %+v", info.Config)
 	}
-	if _, err := checkConn.Data().Create(context.Background(), "ticket.CBR-9", []byte(`{"link":"link.missing"}`)); err != nil {
+	if _, err := checkConn.Data().Create(context.Background(), "ticket.DEMO-9", []byte(`{"link":"link.missing"}`)); err != nil {
 		t.Fatal(err)
 	}
-	before, err := checkConn.Data().Get(context.Background(), "ticket.CBR-9")
+	before, err := checkConn.Data().Get(context.Background(), "ticket.DEMO-9")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -288,10 +288,10 @@ func TestV2ProvisionAndInventory(t *testing.T) {
 	if err := json.Unmarshal(output.Bytes(), &report); err != nil {
 		t.Fatal(err)
 	}
-	if len(report.IndexWithoutLink) != 1 || report.IndexWithoutLink[0] != "CBR-9" {
+	if len(report.IndexWithoutLink) != 1 || report.IndexWithoutLink[0] != "DEMO-9" {
 		t.Fatalf("inventory report = %+v", report)
 	}
-	after, err := checkConn.Data().Get(context.Background(), "ticket.CBR-9")
+	after, err := checkConn.Data().Get(context.Background(), "ticket.DEMO-9")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -325,7 +325,7 @@ func TestV2LiveDryrunRole(t *testing.T) {
 	command := effector.Command{
 		V: 1, Kind: "command", CmdID: "dryrun-command", EffectKey: "effect-dryrun", Corr: "pid.create.1",
 		Target: "youtrack", Op: "create_issue", Caller: effector.Caller{Type: "ticket", PID: "pid", Slot: "create", Gen: 1},
-		ReplyTo: "aegis.res.ticket", Args: map[string]any{"project": "SRE"},
+		ReplyTo: "aegis.res.ticket", Args: map[string]any{"project": "OPS"},
 		IssuedAt: now, NotAfter: now.Add(time.Hour), Retry: effector.Retry{MaxAttempts: 1, Backoff: time.Millisecond, BackoffMax: time.Millisecond},
 	}
 	encoded, err := effector.EncodeCommand(command)
@@ -364,15 +364,15 @@ func TestV2LiveYouTrackEffector(t *testing.T) {
 		switch {
 		case r.URL.Path == "/api/users/me":
 			_, _ = io.WriteString(w, `{"login":"aegis-bot"}`)
-		case r.URL.Path == "/api/admin/projects/SRE/customFields":
+		case r.URL.Path == "/api/admin/projects/OPS/customFields":
 			_, _ = io.WriteString(w, `[{"field":{"name":"Aegis ID"}}]`)
-		case r.URL.Path == "/api/admin/projects/SRE":
+		case r.URL.Path == "/api/admin/projects/OPS":
 			_, _ = io.WriteString(w, `{"id":"project-1"}`)
 		case r.URL.Path == "/api/issues" && r.Method == http.MethodGet:
 			_, _ = io.WriteString(w, `[]`)
 		case r.URL.Path == "/api/issues" && r.Method == http.MethodPost:
 			created.Add(1)
-			_, _ = io.WriteString(w, `{"id":"1","idReadable":"SRE-1"}`)
+			_, _ = io.WriteString(w, `{"id":"1","idReadable":"OPS-1"}`)
 		default:
 			w.WriteHeader(http.StatusNotFound)
 		}
@@ -380,7 +380,7 @@ func TestV2LiveYouTrackEffector(t *testing.T) {
 	defer upstream.Close()
 	server := testnats.Start(t)
 	cfg := roleTestConfig(t, server.URL(), t.TempDir())
-	cfg.Effector = &config.EffectorConfig{Target: "youtrack", Operations: map[string]config.OperationConfig{}, YouTrack: &config.YouTrackConfig{BaseURL: upstream.URL, Token: ytToken, Projects: []string{"SRE"}, CreateGrace: 10 * time.Second, RepeatMax: 1}}
+	cfg.Effector = &config.EffectorConfig{Target: "youtrack", Operations: map[string]config.OperationConfig{}, YouTrack: &config.YouTrackConfig{BaseURL: upstream.URL, Token: ytToken, Projects: []string{"OPS"}, CreateGrace: 10 * time.Second, RepeatMax: 1}}
 	checkConn, err := openV2Host(context.Background(), cfg, false, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
@@ -404,7 +404,7 @@ func TestV2LiveYouTrackEffector(t *testing.T) {
 		V: 1, Kind: "command", CmdID: "live-create", EffectKey: "effect-live", Corr: "pid.create.1",
 		Target: "youtrack", Op: "create_issue", Caller: effector.Caller{Type: "ticket", PID: "pid", Slot: "create", Gen: 1},
 		ReplyTo: "aegis.res.ticket", Args: map[string]any{
-			"project": "SRE", "summary": "test", "description": "test", "marker": "aegis2i0000000000000000000000000000000000000000000000000000000000000001e42",
+			"project": "OPS", "summary": "test", "description": "test", "marker": "aegis2i0000000000000000000000000000000000000000000000000000000000000001e42",
 		},
 		IssuedAt: now, NotAfter: now.Add(time.Hour), Retry: effector.Retry{MaxAttempts: 2, Backoff: time.Millisecond, BackoffMax: time.Millisecond},
 	}
@@ -421,7 +421,7 @@ func TestV2LiveYouTrackEffector(t *testing.T) {
 		if err := json.Unmarshal(data, &answer); err != nil {
 			t.Fatal(err)
 		}
-		if answer.Status != effector.StatusOK || answer.Output["issue"] != "SRE-1" {
+		if answer.Status != effector.StatusOK || answer.Output["issue"] != "OPS-1" {
 			t.Fatalf("create result = %+v", answer)
 		}
 	case <-time.After(10 * time.Second):
@@ -491,15 +491,15 @@ func TestV2LiveCombinedRoles(t *testing.T) {
 		switch {
 		case r.URL.Path == "/api/users/me":
 			_, _ = io.WriteString(w, `{"login":"aegis-bot"}`)
-		case r.URL.Path == "/api/admin/projects/SRE/customFields":
+		case r.URL.Path == "/api/admin/projects/OPS/customFields":
 			_, _ = io.WriteString(w, `[{"field":{"name":"Aegis ID"}}]`)
-		case r.URL.Path == "/api/admin/projects/SRE":
+		case r.URL.Path == "/api/admin/projects/OPS":
 			_, _ = io.WriteString(w, `{"id":"project-1"}`)
 		case r.URL.Path == "/api/issues" && r.Method == http.MethodGet:
 			_, _ = io.WriteString(w, `[]`)
 		case r.URL.Path == "/api/issues" && r.Method == http.MethodPost:
 			created.Add(1)
-			_, _ = io.WriteString(w, `{"id":"1","idReadable":"SRE-1"}`)
+			_, _ = io.WriteString(w, `{"id":"1","idReadable":"OPS-1"}`)
 		default:
 			w.WriteHeader(http.StatusNotFound)
 		}
@@ -523,7 +523,7 @@ states:
   done:
     terminal: true
 transitions:
-  start: '{"state":"creating","data":{},"calls":[{"slot":"create","target":"youtrack.create_issue","args":{"project":"SRE","summary":"combined","description":"combined","marker":"__MARKER__"},"timeout":duration("1m")}]}'
+  start: '{"state":"creating","data":{},"calls":[{"slot":"create","target":"youtrack.create_issue","args":{"project":"OPS","summary":"combined","description":"combined","marker":"__MARKER__"},"timeout":duration("1m")}]}'
   result: 'slot == "create" && result.status == "ok" ? {"state":"done","data":{},"result":{"outcome":"accepted"}} : {"state":"done","data":{},"result":{"outcome":"failed"}}'
 `
 	definition = strings.Replace(definition, "__MARKER__", "aegis2i"+strings.Repeat("0", 64)+"e42", 1)
@@ -531,7 +531,7 @@ transitions:
 		t.Fatal(err)
 	}
 	cfg := roleTestConfig(t, server.URL(), dir)
-	cfg.Effector = &config.EffectorConfig{Target: "youtrack", Operations: map[string]config.OperationConfig{}, YouTrack: &config.YouTrackConfig{BaseURL: upstream.URL, Token: ytToken, Projects: []string{"SRE"}, CreateGrace: 10 * time.Second, RepeatMax: 1}}
+	cfg.Effector = &config.EffectorConfig{Target: "youtrack", Operations: map[string]config.OperationConfig{}, YouTrack: &config.YouTrackConfig{BaseURL: upstream.URL, Token: ytToken, Projects: []string{"OPS"}, CreateGrace: 10 * time.Second, RepeatMax: 1}}
 	checkConn, err := openV2Host(context.Background(), cfg, false, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
@@ -581,7 +581,7 @@ transitions:
 		if err := json.Unmarshal(message.Data(), &answer); err != nil {
 			t.Fatal(err)
 		}
-		if answer.Status != effector.StatusOK || answer.Output["issue"] != "SRE-1" {
+		if answer.Status != effector.StatusOK || answer.Output["issue"] != "OPS-1" {
 			t.Fatalf("combined result = %+v", answer)
 		}
 		if got := bus.TraceFromMessage(message).TraceID(); got != traceID {

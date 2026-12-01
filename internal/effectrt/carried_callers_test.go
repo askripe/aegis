@@ -161,8 +161,8 @@ func TestEFR16CarriedCallersDepth(t *testing.T) {
 
 	t.Run("Callers outside a keyed module is a transition error", func(t *testing.T) {
 		r := newRig(t, rootYAML(`  start: '{"state":"working","calls":[{"slot":"q","target":"grafana.render_panel","args":{},"timeout":"1m","callers":[{"cmd_id":"C1","depth":1}]}]}'`))
-		startEvent(t, r.engine, "SRE-12", "m1", nil)
-		if record := currentRecord(t, r, "SRE-12"); record.Class != "transition_error" {
+		startEvent(t, r.engine, "OPS-12", "m1", nil)
+		if record := currentRecord(t, r, "OPS-12"); record.Class != "transition_error" {
 			t.Fatalf("root process accepted callers: status %s class %s", record.Status, record.Class)
 		}
 		if len(r.publisher.bySubject("aegis.cmd.grafana.render_panel")) != 0 {

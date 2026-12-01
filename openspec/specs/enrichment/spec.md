@@ -10,8 +10,6 @@ Requirement id ENR-10 is withdrawn and SHALL NOT be reused.
 
 ### Requirement: ENR-1 — Separate enrichment process
 
-Change (against add-alert-enrichment ENR-1): `enrich` is loaded by a module host (HST-1) and is independent of the `link`, `ticket` and `closure` modules instead of the YT-*/RV-* ordered procedures; the durable consumer is the shared consumer of EFR-2.
-
 Enrichment SHALL run as its own root type `enrich` with its own consumer, loaded by a module host (HST-1). The
 `link`, `ticket` and `closure` modules (LNM, TKM, CLM) SHALL NOT depend on whether `enrich` is loaded, enabled, healthy
 or able to reach Grafana or YouTrack.
@@ -28,8 +26,6 @@ or able to reach Grafana or YouTrack.
 - **AND** tickets SHALL still be created, commented and closed
 
 ### Requirement: ENR-2 — Trigger events and their fields
-
-Change (against add-alert-enrichment ENR-2): adds the `aegis.enrich.refresh` signal and the optional `snoozed` member of repeat events; names the emitters of the three events (`link`, `ticket`).
 
 The `enrich` process SHALL use exactly three ticket events, each identified by its message id (`event.id`), with
 unchanged subjects and message ids:
@@ -51,23 +47,23 @@ without any call, SHALL leave the plans, counters and anchor unchanged and SHALL
 reason `bad_event`.
 
 #### Scenario: valid created event
-- **GIVEN** no `enrich` record exists for ticket `SRE-1`
-- **WHEN** `aegis.ticket` with message id `ticket-created:SRE-1` and all fields arrives
-- **THEN** a root record for `SRE-1` SHALL be created with `data.instance` = `hex16("enr:v1:ticket-created:SRE-1")`
+- **GIVEN** no `enrich` record exists for ticket `OPS-1`
+- **WHEN** `aegis.ticket` with message id `ticket-created:OPS-1` and all fields arrives
+- **THEN** a root record for `OPS-1` SHALL be created with `data.instance` = `hex16("enr:v1:ticket-created:OPS-1")`
 
 #### Scenario: malformed event
-- **GIVEN** no `enrich` record exists for ticket `SRE-2`
-- **WHEN** an `aegis.ticket` event for `SRE-2` lacks `starts_at`
+- **GIVEN** no `enrich` record exists for ticket `OPS-2`
+- **WHEN** an `aegis.ticket` event for `OPS-2` lacks `starts_at`
 - **THEN** the transition SHALL issue no call and SHALL record decision `rejected` with reason `bad_event`
 
 #### Scenario: no labels_truncated field
-- **GIVEN** no `enrich` record exists for ticket `SRE-8`
+- **GIVEN** no `enrich` record exists for ticket `OPS-8`
 - **WHEN** a complete `aegis.ticket` event without the field `labels_truncated` arrives
 - **THEN** it SHALL be handled as `labels_truncated: false` and SHALL NOT be rejected
 
 #### Scenario: Refresh by command
-- **GIVEN** an open `enrich` root for SRE-12 with 2 slices
-- **WHEN** `aegis.enrich.refresh {SRE-12, by:"ivanov"}` arrives
+- **GIVEN** an open `enrich` root for OPS-12 with 2 slices
+- **WHEN** `aegis.enrich.refresh {OPS-12, by:"ivanov"}` arrives
 - **THEN** it SHALL be handled as a repeat candidate under ENR-7 and ENR-8 with anchor `event.at`
 
 #### Scenario: Refresh without root
@@ -84,8 +80,6 @@ reason `bad_event`.
 - **THEN** it SHALL be handled as `snoozed: false`
 
 ### Requirement: ENR-3 — Repeat candidates
-
-Change (against add-alert-enrichment ENR-3): adds the `snoozed` rule; the rest is unchanged.
 
 A repeat event with `status` `firing` and `snoozed` not `true` SHALL be a repeat candidate. A repeat event with
 `snoozed` `true` SHALL NOT be a repeat candidate: it SHALL record decision `skipped` with reason `snoozed` and SHALL NOT
@@ -107,30 +101,30 @@ reason `legacy` without a call and without changing `slices` or `last_anchor_ms`
 - **THEN** no plan SHALL be written and decision `skipped` `snoozed` SHALL be recorded
 
 #### Scenario: Repeat overtakes the created event
-- **GIVEN** no `enrich` record exists for ticket `SRE-3`
-- **WHEN** a firing, unsnoozed `aegis.ticket.repeat` for `SRE-3` arrives and then `aegis.ticket` for `SRE-3`
+- **GIVEN** no `enrich` record exists for ticket `OPS-3`
+- **WHEN** a firing, unsnoozed `aegis.ticket.repeat` for `OPS-3` arrives and then `aegis.ticket` for `OPS-3`
 - **THEN** the repeat SHALL start the root and run plan `full` and the created event SHALL issue no call
 
 #### Scenario: resolved notification on an open link
-- **GIVEN** an `enrich` record for `SRE-4` in state `open` with `suppressed` = 2
+- **GIVEN** an `enrich` record for `OPS-4` in state `open` with `suppressed` = 2
 - **WHEN** a repeat event with `status` `resolved` arrives
 - **THEN** no plan SHALL be written and `suppressed` SHALL remain 2
 
 #### Scenario: resolved repeat first, then created
-- **GIVEN** no `enrich` record exists for ticket `SRE-9`
-- **WHEN** a repeat with `status` `resolved` arrives and then `aegis.ticket` for `SRE-9`
+- **GIVEN** no `enrich` record exists for ticket `OPS-9`
+- **WHEN** a repeat with `status` `resolved` arrives and then `aegis.ticket` for `OPS-9`
 - **THEN** the repeat SHALL create the root without a plan
 - **AND** the created event SHALL write plan `full`
 
 #### Scenario: firing repeat for a ticket that existed before enrichment
-- **GIVEN** no `enrich` record exists for ticket `SRE-11` and `repeat.first_firing_max_age` is 1h
-- **WHEN** a firing `aegis.ticket.repeat` for `SRE-11` arrives whose `created_at` is 3 h after its `starts_at`
+- **GIVEN** no `enrich` record exists for ticket `OPS-11` and `repeat.first_firing_max_age` is 1h
+- **WHEN** a firing `aegis.ticket.repeat` for `OPS-11` arrives whose `created_at` is 3 h after its `starts_at`
 - **THEN** the repeat SHALL create the root without a plan, issue no call and record decision `skipped` with reason `legacy`
-- **AND** a later firing repeat for `SRE-11` SHALL be skipped with reason `legacy` and SHALL write no slice
+- **AND** a later firing repeat for `OPS-11` SHALL be skipped with reason `legacy` and SHALL write no slice
 
 #### Scenario: firing repeat restarts an expired root
-- **GIVEN** the `enrich` root for ticket `SRE-13` ended `expired` and `repeat.first_firing_max_age` is 1h
-- **WHEN** a firing `aegis.ticket.repeat` for `SRE-13` arrives with `event.restarted` `true` whose `created_at` is 6 d after its `starts_at`
+- **GIVEN** the `enrich` root for ticket `OPS-13` ended `expired` and `repeat.first_firing_max_age` is 1h
+- **WHEN** a firing `aegis.ticket.repeat` for `OPS-13` arrives with `event.restarted` `true` whose `created_at` is 6 d after its `starts_at`
 - **THEN** the repeat SHALL start a new root handled by the first-firing policy and SHALL NOT record reason `legacy`
 
 ### Requirement: ENR-4 — Profile selection
@@ -152,13 +146,13 @@ With `render.mode: disabled`, panel items and the panel parts of compare items S
 Dashboard variables SHALL NOT include a cluster, because the dashboards filter by `namespace` only; a panel image of an in-scope event MAY show series of every cluster that shares the namespace.
 
 #### Scenario: demo alert
-- **GIVEN** a profile scoped to `gk8seu52`/`prod` with `nonprod: queries_only`
-- **WHEN** an alert from `gk8seu51`/`demo` creates a ticket
+- **GIVEN** a profile scoped to `example-primary`/`prod` with `nonprod: queries_only`
+- **WHEN** an alert from `example-secondary`/`demo` creates a ticket
 - **THEN** only query, active-alerts and link items SHALL be produced, with no panel image
 
 #### Scenario: demo first firing, then prod repeat on the same ticket
-- **GIVEN** a ticket whose plan `full` has variant `queries_only` because its first firing came from `gk8seu51`/`demo`
-- **WHEN** an admitted firing repeat for the same ticket comes from `gk8seu52`/`prod`
+- **GIVEN** a ticket whose plan `full` has variant `queries_only` because its first firing came from `example-secondary`/`demo`
+- **WHEN** an admitted firing repeat for the same ticket comes from `example-primary`/`prod`
 - **THEN** the slice SHALL use the stored profile with variant `full` and its `repeat.items`, including panel renders
 
 #### Scenario: pilot 1 text-and-links mode
@@ -171,8 +165,8 @@ Dashboard variables SHALL NOT include a cluster, because the dashboards filter b
 For the first event of a root that passes ENR-4 and ENR-5 and the pilot gate (GRL-21), the transition SHALL write plan `full` and, in the same transition, SHALL call for each plan item that needs a call the high-level module named by the item kind (GRL-1), one slot per item. Items that need no call (`explore`, `link`) SHALL be computed by pure helpers. When every item slot has left `armed`, the transition SHALL call the high-level module `ticket_note` (GRL-28) once, in slot `note`, with the plan's item results and marker sequence `full`, unless ENR-17 forbids a comment. The root SHALL NOT call `ticket_comment_once` or any other low-level module directly.
 
 #### Scenario: pilot first firing
-- **GIVEN** `render.mode: enabled` and the pilot profile `cb-rt-order-exec-latency` with one panel item, two query items, one active-alerts item and one compare item (plus explore and link items)
-- **WHEN** `cBridgeRouterOrderExecutionLatencyMajor` creates ticket SRE-1
+- **GIVEN** `render.mode: enabled` and the pilot profile `example-rt-order-exec-latency` with one panel item, two query items, one active-alerts item and one compare item (plus explore and link items)
+- **WHEN** `ExampleRouterOrderExecutionLatencyMajor` creates ticket OPS-1
 - **THEN** one transition SHALL write plan `full` and arm five item slots calling `context_alert` (three), `snapshot_active_alerts` (one) and `compare_past_period` (one)
 - **AND** after the five results the root SHALL call `ticket_note` once, and one comment whose last line is `Aegis-Enrichment-ID: v1:<instance>:full` SHALL result
 
@@ -225,8 +219,8 @@ An alert resolve SHALL NOT end the root. The root SHALL end only on `aegis.ticke
 The `enrich` definition SHALL declare no `close_on` (EFR-21); the root SHALL end itself. `aegis.ticket.closed` is an ordinary signal: on it the root SHALL admit no new plan. If no plan is in flight, that transition SHALL reach the state `closed`, declared `terminal`. If a plan is in flight, the transition SHALL move to `closing`; the root SHALL finish its outstanding item slots and its `ticket_note` call, and the transition that sets the plan's `outcome` SHALL reach `closed`. With `repeat.on_closed: abandon` the closing transition SHALL instead cancel the armed slots (EFR-18), set plan outcome `abandoned_closed` and reach `closed` at once. This applies to the cap plan as to any other plan. A lost result cannot keep a plan open, because every slot has a mandatory deadline (EFR-10) and the plan then ends `partial_timeout` (ENR-19). The idle timer of EFR-21 SHALL end the root as the backstop for a root that never receives another event (ENR-25). Events for the ticket after the terminal state are dropped by the runtime (EFR-6, EFR-21).
 
 #### Scenario: repeat after closure
-- **GIVEN** the root for `SRE-5` reached its terminal state after `aegis.ticket.closed`
-- **WHEN** a stale repeat event for `SRE-5` arrives
+- **GIVEN** the root for `OPS-5` reached its terminal state after `aegis.ticket.closed`
+- **WHEN** a stale repeat event for `OPS-5` arrives
 - **THEN** it SHALL make no call and SHALL be dropped by the runtime with reason `terminal_process`
 
 #### Scenario: closure while a slice runs
@@ -283,8 +277,6 @@ Every enrichment comment SHALL end with exactly the line `Aegis-Enrichment-ID: v
 - **THEN** that line SHALL appear prefixed with U+200B and the comment's only marker SHALL be its last line
 
 ### Requirement: ENR-17 — Degrade to text
-
-Change (against add-alert-enrichment ENR-17): adds the waiting-signal reactions (skip beyond `render_wait_max` on render slots, defer otherwise).
 
 An item SHALL become a text item — the item title, a dashboard or Explore link with the frozen window and variables,
 and the error class and code — when its library result has `outcome` `failed`, its slot result has a status other than
@@ -395,12 +387,12 @@ The settings file `settings/enrichment.yaml` SHALL be loaded and validated once 
 The `enrich` process type SHALL be an open-lifetime root (EFR-21) with `idle_timeout` 6 d (the EFR-21 default) and no `close_on`. It SHALL end by its own terminal transition after `aegis.ticket.closed` (ENR-12), or, as the backstop, when the runtime's idle timer fires: the timer is re-armed by every committed start or signal transition, whether or not slots are armed, and its firing ends the root with terminal status `expired` without a transition (EFR-21). A repeat after the root expired SHALL start a new root for the ticket with a new `instance`; its `slices`, anchor and `cap_posted` start from zero and it SHALL be handled by the first-firing policy. A record that vanished by the bucket TTL is recreated with `event.restarted` `false` (EFR-21); for enrichment it SHALL count as never started, so ENR-3 applies: a repeat for a re-fired alert (whose `starts_at` is fresh) gets the first-firing policy, and only an alert firing continuously for longer than `repeat.first_firing_max_age` is `legacy`.
 
 #### Scenario: repeat after expiry
-- **GIVEN** the root for `SRE-6` expired after 6 d without a start or signal event, with `slices` = 5
-- **WHEN** a firing repeat for `SRE-6` arrives
+- **GIVEN** the root for `OPS-6` expired after 6 d without a start or signal event, with `slices` = 5
+- **WHEN** a firing repeat for `OPS-6` arrives
 - **THEN** a new root SHALL start, write plan `full` and post a comment with the new instance in its marker
 
 #### Scenario: idle timer re-armed by repeats
-- **GIVEN** the root for `SRE-10` received its created event on day 0 and a firing repeat on day 5
+- **GIVEN** the root for `OPS-10` received its created event on day 0 and a firing repeat on day 5
 - **WHEN** day 7 passes with no further event
 - **THEN** the root SHALL still exist on day 10 and SHALL expire on day 11 if no event arrives
 
@@ -421,7 +413,7 @@ The process SHALL call only the high-level library modules `context_alert`, `com
 Because one ticket collects firings of every series of its alertname, each plan SHALL take its label values (variables, matchers, snapshot filters) from its own triggering event, while `slices`, `suppressed`, the anchor and the cap SHALL be per ticket, not per series.
 
 #### Scenario: two clients repeat on one ticket
-- **GIVEN** plan `full` of ticket `SRE-7` came from a firing with `client_id=a`, anchored at 10:00, `min_interval: 30m`
+- **GIVEN** plan `full` of ticket `OPS-7` came from a firing with `client_id=a`, anchored at 10:00, `min_interval: 30m`
 - **WHEN** a firing repeat with `client_id=b` arrives at 10:10 and one with `client_id=b` at 10:40
 - **THEN** the first SHALL be skipped with reason `min_interval`
 - **AND** the second SHALL write plan `slice-1` whose items use `client_id=b`, with `suppressed_before` = 1 reported in its comment

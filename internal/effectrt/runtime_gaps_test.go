@@ -15,11 +15,11 @@ import (
 func TestRuntimeEventSequenceAndSlotProjection(t *testing.T) {
 	r := newRig(t, rootYAML(`  start: '{"state":"working","data":{"seq":event.seq},"calls":[{"slot":"q","target":"grafana.render_panel","args":{},"timeout":"1m"}]}'
   result: '{"state":"working","data":{"seq":data.seq,"status":slots.q.status,"gen":slots.q.gen,"cmd":slots.q.cmd_id}}'`))
-	startEvent(t, r.engine, "SRE-12", "sequence", nil)
+	startEvent(t, r.engine, "OPS-12", "sequence", nil)
 	if err := respondToCommand(t, r.engine, latestCommand(t, r), "ok", 2); err != nil {
 		t.Fatal(err)
 	}
-	record := currentRecord(t, r, "SRE-12")
+	record := currentRecord(t, r, "OPS-12")
 	if number(record.Data["seq"]) != 1 || number(record.Data["gen"]) != 1 || record.Data["status"] != "completed" || record.Data["cmd"] == "" {
 		t.Fatalf("event sequence or slot projection is wrong: %#v", record.Data)
 	}
@@ -32,11 +32,11 @@ func TestRuntimeZeroSlotsStaysZero(t *testing.T) {
 	if r.def.MaxSlots != 0 {
 		t.Fatalf("max_slots zero became %d", r.def.MaxSlots)
 	}
-	startEvent(t, r.engine, "SRE-12", "zero", nil)
-	if err := signalEvent(r.engine, "aegis.ticket", "SRE-12", "call", 2); err != nil {
+	startEvent(t, r.engine, "OPS-12", "zero", nil)
+	if err := signalEvent(r.engine, "aegis.ticket", "OPS-12", "call", 2); err != nil {
 		t.Fatal(err)
 	}
-	if record := currentRecord(t, r, "SRE-12"); record.Class != "transition_error" || len(r.publisher.bySubject("aegis.cmd.grafana.render_panel")) != 0 {
+	if record := currentRecord(t, r, "OPS-12"); record.Class != "transition_error" || len(r.publisher.bySubject("aegis.cmd.grafana.render_panel")) != 0 {
 		t.Fatalf("zero-slot process accepted a call: %#v", record)
 	}
 }
@@ -76,7 +76,7 @@ func TestRuntimeV1LinkHydrationIsLazyAndComplete(t *testing.T) {
 	text = strings.ReplaceAll(text, "key: 'data.ticket'", `key: '"H"'`)
 	text = strings.Replace(text, "states:\n", "states:\n  open: {}\n", 1)
 	r := newRig(t, text)
-	original := []byte(`{"state":"open","ticket":"SRE-12","episode":"42"}`)
+	original := []byte(`{"state":"open","ticket":"OPS-12","episode":"42"}`)
 	revision, err := r.data.Create(context.Background(), "link.H", original)
 	if err != nil {
 		t.Fatal(err)
@@ -86,7 +86,7 @@ func TestRuntimeV1LinkHydrationIsLazyAndComplete(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if record.Revision() != revision || record.Data["link"] != "link.H" || number(record.Data["opened_seq"]) != 42 || number(record.Data["last_seq"]) != 42 || number(record.Data["members"]) != 0 || record.Data["ticket"] != "SRE-12" || record.Data["episode"] != "42" {
+	if record.Revision() != revision || record.Data["link"] != "link.H" || number(record.Data["opened_seq"]) != 42 || number(record.Data["last_seq"]) != 42 || number(record.Data["members"]) != 0 || record.Data["ticket"] != "OPS-12" || record.Data["episode"] != "42" {
 		t.Fatalf("v1 hydration = %#v", record)
 	}
 	entry, _ := r.data.Get(context.Background(), "link.H")
@@ -97,13 +97,13 @@ func TestRuntimeV1LinkHydrationIsLazyAndComplete(t *testing.T) {
 		t.Fatal(err)
 	}
 	record = currentRecord(t, r, "H")
-	if record.State != "open" || record.Data["ticket"] != "SRE-12" || record.Data["episode"] != "42" || number(record.Data["last_seq"]) != 43 || number(record.Data["members"]) != 1 {
+	if record.State != "open" || record.Data["ticket"] != "OPS-12" || record.Data["episode"] != "42" || number(record.Data["last_seq"]) != 43 || number(record.Data["members"]) != 1 {
 		t.Fatalf("hydrated transition lost v1 identity: %#v", record)
 	}
 	entry, _ = r.data.Get(context.Background(), "link.H")
 	var mirrored map[string]any
 	_ = json.Unmarshal(entry.Value, &mirrored)
-	if mirrored["state"] != "open" || mirrored["episode"] != "42" || mirrored["ticket"] != "SRE-12" {
+	if mirrored["state"] != "open" || mirrored["episode"] != "42" || mirrored["ticket"] != "OPS-12" {
 		t.Fatalf("v1 mirrors changed: %#v", mirrored)
 	}
 	if entries, _ := r.proc.List(context.Background(), "proc.link."); len(entries) != 0 {
@@ -114,14 +114,14 @@ func TestRuntimeV1LinkHydrationIsLazyAndComplete(t *testing.T) {
 func TestRuntimeCancelTimersIsReplaySafe(t *testing.T) {
 	r := newRig(t, rootYAML(`  start: '{"state":"working","calls":[{"slot":"q","target":"grafana.render_panel","args":{},"timeout":"1m"}],"timers":[{"name":"run_watch","after":"1h"}]}'
   signal: '{"state":"working","cancel_timers":["run_watch"]}'`))
-	startEvent(t, r.engine, "SRE-12", "start", nil)
-	record := currentRecord(t, r, "SRE-12")
+	startEvent(t, r.engine, "OPS-12", "start", nil)
+	record := currentRecord(t, r, "OPS-12")
 	watch := record.Timers["run_watch"]
 	slotTimer := record.Slots["q"].TimerID
-	if err := signalEvent(r.engine, "aegis.ticket", "SRE-12", "finish", 2); err != nil {
+	if err := signalEvent(r.engine, "aegis.ticket", "OPS-12", "finish", 2); err != nil {
 		t.Fatal(err)
 	}
-	record = currentRecord(t, r, "SRE-12")
+	record = currentRecord(t, r, "OPS-12")
 	if record.Timers["run_watch"].Status != "cancelled" || record.Slots["q"].Status != "armed" {
 		t.Fatalf("cancel_timers changed the wrong work: %#v", record)
 	}
@@ -130,11 +130,11 @@ func TestRuntimeCancelTimersIsReplaySafe(t *testing.T) {
 		t.Fatalf("timer cancellations = %v", cancels)
 	}
 	before := record.Revision()
-	if err := signalEvent(r.engine, "aegis.ticket", "SRE-12", "finish", 2); err != nil {
+	if err := signalEvent(r.engine, "aegis.ticket", "OPS-12", "finish", 2); err != nil {
 		t.Fatal(err)
 	}
 	_, cancels = r.scheduler.snapshot()
-	if len(cancels) != 1 || currentRecord(t, r, "SRE-12").Revision() != before {
+	if len(cancels) != 1 || currentRecord(t, r, "OPS-12").Revision() != before {
 		t.Fatalf("redelivery repeated cancellation or transition: %v", cancels)
 	}
 	if err := r.engine.Handle(context.Background(), timerDelivery(t, r, *watch)); err != nil {
@@ -260,11 +260,11 @@ transitions:
 	location, _ := links.engine.locationFor("H", ProcessID("link", "H"))
 	link := links.engine.newRecord(Event{PID: ProcessID("link", "H"), Key: "H", At: links.clock.Now()}, location)
 	link.State = "open"
-	link.Data = map[string]any{"link": "link.H", "episode": "42", "ticket": "SRE-40", "opened_seq": int64(42), "last_seq": int64(42), "members": int64(1)}
+	link.Data = map[string]any{"link": "link.H", "episode": "42", "ticket": "OPS-40", "opened_seq": int64(42), "last_seq": int64(42), "members": int64(1)}
 	if err := links.engine.saveRecord(context.Background(), link); err != nil {
 		t.Fatal(err)
 	}
-	startEvent(t, r.engine, "SRE-40", "production-close", nil)
+	startEvent(t, r.engine, "OPS-40", "production-close", nil)
 	closePublication := r.publisher.bySubject("aegis.sig.link")[0]
 	request := decodePublication[map[string]any](t, closePublication)
 	if request["op"] == "" || request["signal"] != "close" {
@@ -285,7 +285,7 @@ transitions:
 		t.Fatalf("group did not commit after the real link answer: %#v", commits)
 	}
 	commit := decodePublication[map[string]any](t, commits[1])
-	for key, want := range map[string]any{"key": "H", "signal": "commit", "from": "closure", "reply_key": "SRE-40", "op": request["op"]} {
+	for key, want := range map[string]any{"key": "H", "signal": "commit", "from": "closure", "reply_key": "OPS-40", "op": request["op"]} {
 		if commit[key] != want {
 			t.Fatalf("commit %s = %#v, want %#v; payload %#v", key, commit[key], want, commit)
 		}
@@ -301,7 +301,7 @@ transitions:
 func TestRuntimeGroupFinalWriteResolutionAndTimerContext(t *testing.T) {
 	t.Run("final write resolution reaches CEL", func(t *testing.T) {
 		h := newGroupHarness(t, "close", []string{"K"}, []string{writeSetState})
-		op := startGroupOperation(t, h, "SRE-40", "resolution")
+		op := startGroupOperation(t, h, "OPS-40", "resolution")
 		answerGroup(t, h, op, "K", "closed", "", 1)
 		command := latestCommand(t, h.r)
 		result := Result{V: 1, Kind: "result", CmdID: command.CmdID, Corr: command.Corr, Target: command.Target, Op: command.Op,
@@ -320,10 +320,10 @@ func TestRuntimeGroupFinalWriteResolutionAndTimerContext(t *testing.T) {
 		h := newGroupHarness(t, "close", []string{"K"}, nil)
 		h.r = newRig(t, text)
 		h.r.publisher.hook = h.observe
-		h.ticket = "SRE-40"
+		h.ticket = "OPS-40"
 		h.op = "grp:" + ProcessID("closure", h.ticket) + ":timer-context"
 		headers := map[string]string{"traceparent": "00-0123456789abcdef0123456789abcdef-0123456789abcdef-01", "tracestate": "vendor=value"}
-		if err := h.r.engine.Handle(context.Background(), Delivery{Subject: "aegis.ticket", Data: mustJSONDirect(map[string]any{"ticket": h.ticket, "new_ticket": "SRE-40"}), MsgID: "timer-context", Seq: 1, Headers: headers}); err != nil {
+		if err := h.r.engine.Handle(context.Background(), Delivery{Subject: "aegis.ticket", Data: mustJSONDirect(map[string]any{"ticket": h.ticket, "new_ticket": "OPS-40"}), MsgID: "timer-context", Seq: 1, Headers: headers}); err != nil {
 			t.Fatal(err)
 		}
 		fireGroupWait(t, h, h.op)
@@ -368,22 +368,22 @@ func TestRuntimeDomainOutcomeLevelsAndFields(t *testing.T) {
 		startEvent(t, r.engine, "H:42", "create", nil)
 		command := latestCommand(t, r)
 		result := Result{V: 1, Kind: "result", CmdID: command.CmdID, Corr: command.Corr, Caller: command.Caller,
-			Status: "ok", Output: map[string]any{"issue": "SRE-12", "reused": true, "body": "secret-response"}, FinishedAt: formatTime(r.clock.Now())}
+			Status: "ok", Output: map[string]any{"issue": "OPS-12", "reused": true, "body": "secret-response"}, FinishedAt: formatTime(r.clock.Now())}
 		if err := r.engine.Handle(context.Background(), Delivery{Subject: "aegis.res.ticket", Data: mustJSONDirect(result), MsgID: "created", Seq: 2}); err != nil {
 			t.Fatal(err)
 		}
 		entry := find(r, "ticket created")
-		if entry["level"] != "INFO" || entry["link"] != "link.H" || entry["episode"] != "42" || entry["ticket"] != "SRE-12" || entry["created"] != false || entry["reused"] != true || strings.Contains(r.logger.String(), "secret-response") {
+		if entry["level"] != "INFO" || entry["link"] != "link.H" || entry["episode"] != "42" || entry["ticket"] != "OPS-12" || entry["created"] != false || entry["reused"] != true || strings.Contains(r.logger.String(), "secret-response") {
 			t.Fatalf("ticket outcome = %#v; logs %s", entry, r.logger.String())
 		}
 	})
 	t.Run("closure warning fields are sanitized", func(t *testing.T) {
-		text := strings.Replace(rootYAML(`  start: '{"state":"closing","data":{"ticket":"SRE-40","source":"workflow","link":"link.H","episode":"42"},"outcome":"closure failed","note":"no_answer"}'`), "name: enrich", "name: closure", 1)
+		text := strings.Replace(rootYAML(`  start: '{"state":"closing","data":{"ticket":"OPS-40","source":"workflow","link":"link.H","episode":"42"},"outcome":"closure failed","note":"no_answer"}'`), "name: enrich", "name: closure", 1)
 		text = strings.Replace(text, "states:\n", "states:\n  closing: {}\n", 1)
 		r := newRig(t, text)
-		startEvent(t, r.engine, "SRE-40", "failed", nil)
+		startEvent(t, r.engine, "OPS-40", "failed", nil)
 		entry := find(r, "closure failed")
-		if entry["level"] != "WARN" || entry["ticket"] != "SRE-40" || entry["source"] != "workflow" || entry["link"] != "link.H" || entry["reason"] != "no_answer" {
+		if entry["level"] != "WARN" || entry["ticket"] != "OPS-40" || entry["source"] != "workflow" || entry["link"] != "link.H" || entry["reason"] != "no_answer" {
 			t.Fatalf("closure outcome = %#v", entry)
 		}
 	})

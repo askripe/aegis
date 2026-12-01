@@ -1,6 +1,6 @@
 services:
   nats:
-    image: ${NATS_IMAGE:?set NATS_IMAGE to an approved immutable image reference}
+    image: ${NATS_IMAGE:?set NATS_IMAGE to a fixed image reference}
     command: ["-c", "/etc/nats/nats.conf"]
     env_file:
       - secrets.env
@@ -14,7 +14,7 @@ services:
       retries: 20
 
   youtrack:
-    image: ${PYTHON_IMAGE:?set PYTHON_IMAGE to an approved immutable image reference}
+    image: ${PYTHON_IMAGE:?set PYTHON_IMAGE to a fixed image reference}
     command: ["python", "/opt/aegis-verification/youtrack-double.py"]
     env_file:
       - secrets.env
@@ -29,7 +29,7 @@ services:
       retries: 20
 
   aegis:
-    image: aegis-local:v0.5.1
+    image: aegis-example:v1
     platform: linux/amd64
     command: ["-config", "/etc/aegis/aegis.yaml"]
     env_file:
@@ -46,7 +46,7 @@ services:
         condition: service_healthy
 
   natsbox:
-    image: ${NATSBOX_IMAGE:?set NATSBOX_IMAGE to an approved immutable image reference}
+    image: ${NATSBOX_IMAGE:?set NATSBOX_IMAGE to a fixed image reference}
     profiles: ["tools"]
     env_file:
       - secrets.env

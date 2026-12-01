@@ -44,7 +44,7 @@ func (r *dataErrorReader) Read(p []byte) (int, error) {
 }
 
 func instantSeries(name string) map[string]any {
-	return map[string]any{"metric": map[string]string{"__name__": name, "alertname": name, "team": "cbridge", "kubernetes_cluster_name": "prod"}, "value": []any{1700000000, "1"}}
+	return map[string]any{"metric": map[string]string{"__name__": name, "alertname": name, "team": "example", "kubernetes_cluster_name": "prod"}, "value": []any{1700000000, "1"}}
 }
 
 func TestPRIM_10_MetricsAndLogsQueries(t *testing.T) {
@@ -181,7 +181,7 @@ func TestPRIM_10_MetricsAndLogsQueries(t *testing.T) {
 }
 
 func TestPRIM_11_ActiveAlertsSnapshot(t *testing.T) {
-	required := map[string]string{"team": "cbridge", "kubernetes_cluster_name": "prod"}
+	required := map[string]string{"team": "example", "kubernetes_cluster_name": "prod"}
 
 	t.Run("Missing team", func(t *testing.T) {
 		queries := &QueryService{}
@@ -194,7 +194,7 @@ func TestPRIM_11_ActiveAlertsSnapshot(t *testing.T) {
 		server := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { requests.Add(1) }))
 		defer server.Close()
 		queries := registeredQueries(t, server, "metrics")
-		_, failure := queries.Alerts(context.Background(), AlertsArgs{Matchers: map[string]string{"team": "cbridge", "category": "router"}, Datasource: "metrics", Window: AlertsWindow{TimeMS: int64Pointer(1)}})
+		_, failure := queries.Alerts(context.Background(), AlertsArgs{Matchers: map[string]string{"team": "example", "category": "router"}, Datasource: "metrics", Window: AlertsWindow{TimeMS: int64Pointer(1)}})
 		requireFailure(t, failure, ClassInvalid, CodeMissingMatcher)
 		if requests.Load() != 0 {
 			t.Fatal("missing cluster matcher sent a request")
@@ -230,7 +230,7 @@ func TestPRIM_11_ActiveAlertsSnapshot(t *testing.T) {
 					writeJSON(t, w, map[string]any{"status": "success", "data": map[string]any{"result": []any{}}})
 					return
 				}
-				if !strings.Contains(query, `team="cbridge"`) || !strings.Contains(query, `kubernetes_cluster_name="prod"`) {
+				if !strings.Contains(query, `team="example"`) || !strings.Contains(query, `kubernetes_cluster_name="prod"`) {
 					t.Errorf("for-state query lost mandatory matchers: %q", query)
 				}
 				series["value"] = []any{1700000000, "1699999900.125"}

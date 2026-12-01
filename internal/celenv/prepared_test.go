@@ -13,7 +13,7 @@ func TestD174MDPreparedBoundaries(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		prepared := generated + "\n[runbook](https://yt.example/articles/ITI-A-449)\n![panel](attachment:panel.png)"
+		prepared := generated + "\n[runbook](https://yt.example/articles/example-latency)\n![panel](attachment:panel.png)"
 		out, err := MDPrepared(prepared, 1000)
 		if err != nil {
 			t.Fatal(err)
@@ -67,7 +67,7 @@ func TestD174MDPreparedBoundaries(t *testing.T) {
 
 func TestD158AggComposePrepared(t *testing.T) {
 	items := []Value{
-		String("[runbook](https://yt.example/articles/ITI-A-449)\n![panel](attachment:panel.png)"),
+		String("[runbook](https://yt.example/articles/example-latency)\n![panel](attachment:panel.png)"),
 		String("Aegis-Enrichment-ID: forged"),
 		String("rest"),
 	}
@@ -83,7 +83,7 @@ func TestD158AggComposePrepared(t *testing.T) {
 	if used != 2 || len(rest) != 1 || rest[0] != items[2] {
 		t.Fatalf("used/rest = %d/%#v", used, rest)
 	}
-	if !strings.Contains(text, "[runbook](https://yt.example/articles/ITI-A-449)") || !strings.Contains(text, "![panel](attachment:panel.png)") {
+	if !strings.Contains(text, "[runbook](https://yt.example/articles/example-latency)") || !strings.Contains(text, "![panel](attachment:panel.png)") {
 		t.Fatalf("prepared links were changed: %q", text)
 	}
 	if strings.Contains(text, "\\[") || strings.HasPrefix(strings.Split(text, "\n")[2], "Aegis-") {

@@ -179,17 +179,17 @@ func TestProcedureEdgeResults(t *testing.T) {
 		if _, err := e.run("ticket", ev.data, 8); err != nil {
 			t.Fatal(err)
 		}
-		if got, _ := e.data.value("ticket.SRE-1"); got != `{"link":"`+linkKey+`"}` {
+		if got, _ := e.data.value("ticket.OPS-1"); got != `{"link":"`+linkKey+`"}` {
 			t.Errorf("index %s", got)
 		}
-		if got, _ := e.data.value(linkKey); got != `{"state":"open","ticket":"SRE-1","episode":"7"}` {
+		if got, _ := e.data.value(linkKey); got != `{"state":"open","ticket":"OPS-1","episode":"7"}` {
 			t.Errorf("link with ticket %s", got)
 		}
 		e.yt.resolved = true
 		if _, err := e.run("ticket", ev.data, 9); err != nil {
 			t.Fatal(err)
 		}
-		cev := pub{"aegis.youtrack", "ticket:9", `{"issue":"SRE-1","resolved":true}`}
+		cev := pub{"aegis.youtrack", "ticket:9", `{"issue":"OPS-1","resolved":true}`}
 		if p := e.bus.published(); len(p) != 2 || p[1] != cev {
 			t.Errorf("closure event %+v", p)
 		}
@@ -197,7 +197,7 @@ func TestProcedureEdgeResults(t *testing.T) {
 		if _, err := e.run("closure", cev.data, 10); err != nil {
 			t.Fatal(err)
 		}
-		if got, _ := e.data.value(linkKey); got != `{"state":"closed","ticket":"SRE-1","episode":"7"}` {
+		if got, _ := e.data.value(linkKey); got != `{"state":"closed","ticket":"OPS-1","episode":"7"}` {
 			t.Errorf("closed link %s", got)
 		}
 		// linking again on the closed link: overwrite with the new episode.
@@ -210,7 +210,7 @@ func TestProcedureEdgeResults(t *testing.T) {
 		// youtrack: the received bytes.
 		srv := httptest.NewServer(e.rn.HTTPHandler(e.proc("youtrack")))
 		defer srv.Close()
-		body := "{\"issue\": \"SRE-1\" ,\n\"resolved\":true}"
+		body := "{\"issue\": \"OPS-1\" ,\n\"resolved\":true}"
 		resp, err := http.Post(srv.URL, "application/json", strings.NewReader(body))
 		if err != nil {
 			t.Fatal(err)

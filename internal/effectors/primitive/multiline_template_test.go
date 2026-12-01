@@ -35,10 +35,10 @@ func TestPRIM_24_MultilineTemplate(t *testing.T) {
 		t.Fatalf("block scalar did not keep the lines: %q", doc.Template)
 	}
 	registry := NewTemplateRegistry(map[string]string{"vm": "victoria-metrics"})
-	if err := registry.Register(Template{ID: "enrich.cbridge-prod.container-memory", Kind: "metrics", Datasource: "vm", Text: doc.Template}); err != nil {
+	if err := registry.Register(Template{ID: "enrich.example-prod.container-memory", Kind: "metrics", Datasource: "vm", Text: doc.Template}); err != nil {
 		t.Fatalf("multi-line template must register: %v", err)
 	}
-	query, failure := registry.Build("enrich.cbridge-prod.container-memory", "metrics.query_range", "vm", map[string]string{"namespace": "prod"}, nil)
+	query, failure := registry.Build("enrich.example-prod.container-memory", "metrics.query_range", "vm", map[string]string{"namespace": "prod"}, nil)
 	if failure != nil {
 		t.Fatalf("multi-line template must build: %+v", failure)
 	}

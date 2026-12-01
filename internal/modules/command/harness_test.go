@@ -404,7 +404,7 @@ func (h *commandHarness) oldComment(t *testing.T, id string, created time.Time, 
 		"dedup_key": "ytc:" + id, "received_at": h.clock.Format(time.RFC3339Nano),
 		"ingress": "test-ingress", "principal": "youtrack-workflow",
 		"body": map[string]any{
-			"issue": "SRE-12", "comment_id": id, "author_login": "ivanov",
+			"issue": "OPS-12", "comment_id": id, "author_login": "ivanov",
 			"text": text, "created_ms": created.UnixMilli(),
 		},
 	})

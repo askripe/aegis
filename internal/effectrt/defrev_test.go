@@ -11,17 +11,17 @@ func TestHST4RecordDefinitionRevisions(t *testing.T) {
 	r := newRig(t, rootYAML(`  start: '{"state":"working","data":{"n":1}}'
   signal: '{"state":"working","data":{"n":2}}'`))
 	r.def.DefinitionRev = "revision-one"
-	startEvent(t, r.engine, "SRE-12", "start-revision-one", nil)
-	first := currentRecord(t, r, "SRE-12")
+	startEvent(t, r.engine, "OPS-12", "start-revision-one", nil)
+	first := currentRecord(t, r, "OPS-12")
 	if first.DefRev.Committed != "revision-one" || first.DefRev.Created != "revision-one" {
 		t.Fatalf("creating revisions = def_rev %+v", first.DefRev)
 	}
 
 	r.def.DefinitionRev = "revision-two"
-	if err := signalEvent(r.engine, "aegis.ticket", "SRE-12", "signal-revision-two", 2); err != nil {
+	if err := signalEvent(r.engine, "aegis.ticket", "OPS-12", "signal-revision-two", 2); err != nil {
 		t.Fatal(err)
 	}
-	second := currentRecord(t, r, "SRE-12")
+	second := currentRecord(t, r, "OPS-12")
 	if second.DefRev.Committed != "revision-two" || second.DefRev.Created != "revision-one" {
 		t.Fatalf("rolling revisions = def_rev %+v", second.DefRev)
 	}

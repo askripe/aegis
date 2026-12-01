@@ -92,14 +92,14 @@ func runtimeOwnerDefinition(t *testing.T, steps []string) *effectrt.Definition {
 	stepValues := make([]map[string]any, len(steps))
 	for i, hash := range steps {
 		stepValues[i] = map[string]any{"key": hash, "signal": map[string]any{
-			"signal": "close", "from": "closure", "ticket": "SRE-40", "episode": "42",
+			"signal": "close", "from": "closure", "ticket": "OPS-40", "episode": "42",
 		}}
 	}
 	encodedSteps, err := json.Marshal(stepValues)
 	if err != nil {
 		t.Fatal(err)
 	}
-	start := `{"state":"running","data":{},"group":{"op":"grp:" + sha256("closure\n" + event.data.key).substring(0, 32) + ":" + event.id,"kind":"close","ticket":"SRE-40","steps":` + string(encodedSteps) + `,"step_wait":"1m"}}`
+	start := `{"state":"running","data":{},"group":{"op":"grp:" + sha256("closure\n" + event.data.key).substring(0, 32) + ":" + event.id,"kind":"close","ticket":"OPS-40","steps":` + string(encodedSteps) + `,"step_wait":"1m"}}`
 	yaml := `kind: process
 name: closure
 initial: idle
@@ -218,7 +218,7 @@ func TestRuntimeGroup91A(t *testing.T) {
 	t.Run("serial close and commit through effectrt", func(t *testing.T) {
 		flow := newRuntimeGroupFlow(t, []string{"H", "K"})
 		for _, hash := range []string{"H", "K"} {
-			flow.rig.seedLink(t, hash, "open", "42", "SRE-40", 42, 1)
+			flow.rig.seedLink(t, hash, "open", "42", "OPS-40", 42, 1)
 		}
 		if err := flow.start("commit-run"); err != nil {
 			t.Fatal(err)
@@ -228,7 +228,7 @@ func TestRuntimeGroup91A(t *testing.T) {
 		}
 		closed := requireSubjects(t, flow.publisher.base, "aegis.ticket.closed", 2)
 		for _, event := range closed {
-			if event.data["ticket"] != "SRE-40" || event.data["episode"] != "42" {
+			if event.data["ticket"] != "OPS-40" || event.data["episode"] != "42" {
 				t.Fatalf("wrong committed event: %+v", event)
 			}
 		}
@@ -247,14 +247,14 @@ func TestRuntimeGroup91A(t *testing.T) {
 
 	t.Run("stale close is skipped and only done link commits", func(t *testing.T) {
 		flow := newRuntimeGroupFlow(t, []string{"H", "K"})
-		flow.rig.seedLink(t, "H", "open", "42", "SRE-40", 42, 1)
-		flow.rig.seedLink(t, "K", "open", "42", "SRE-12", 42, 1)
+		flow.rig.seedLink(t, "H", "open", "42", "OPS-40", 42, 1)
+		flow.rig.seedLink(t, "K", "open", "42", "OPS-12", 42, 1)
 		if err := flow.start("stale-skip"); err != nil {
 			t.Fatal(err)
 		}
 		requireRecordState(t, flow.rig.data, "link.H", "closed", "42")
 		peer := requireRecordState(t, flow.rig.data, "link.K", "open", "42")
-		if peer["ticket"] != "SRE-12" {
+		if peer["ticket"] != "OPS-12" {
 			t.Fatalf("stale link changed ticket: %+v", peer)
 		}
 		closed := requireSubjects(t, flow.publisher.base, "aegis.ticket.closed", 1)
@@ -281,7 +281,7 @@ func TestRuntimeGroup91A(t *testing.T) {
 
 	t.Run("every closed step skips without commit or closed event", func(t *testing.T) {
 		flow := newRuntimeGroupFlow(t, []string{"K"})
-		flow.rig.seedLink(t, "K", "closed", "42", "SRE-40", 42, 1)
+		flow.rig.seedLink(t, "K", "closed", "42", "OPS-40", 42, 1)
 		if err := flow.start("closed-skip"); err != nil {
 			t.Fatal(err)
 		}
@@ -305,7 +305,7 @@ func TestRuntimeGroup91A(t *testing.T) {
 	t.Run("reverse compensation halt and resume", func(t *testing.T) {
 		flow := newRuntimeGroupFlow(t, []string{"H", "K", "M"})
 		for _, hash := range []string{"H", "K"} {
-			flow.rig.seedLink(t, hash, "open", "42", "SRE-40", 42, 1)
+			flow.rig.seedLink(t, hash, "open", "42", "OPS-40", 42, 1)
 		}
 		for run := 1; run <= 3; run++ {
 			if err := flow.start("compensate-" + strconv.Itoa(run)); err != nil {

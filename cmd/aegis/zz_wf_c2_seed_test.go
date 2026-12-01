@@ -67,9 +67,9 @@ func TestWFC2_SeedShadowCommand(t *testing.T) {
 	defer shadowConn.Close()
 
 	seedValues := map[string]string{
-		"link.h":            `{"state":"open","ticket":"CBR-12","episode":"4711"}`,
+		"link.h":            `{"state":"open","ticket":"DEMO-12","episode":"4711"}`,
 		"member.h.4711.R.0": `{"link":"link.h","episode":"4711","record":"R","alert":0}`,
-		"ticket.CBR-12":     `{"link":"link.h"}`,
+		"ticket.DEMO-12":     `{"link":"link.h"}`,
 	}
 	productionData := productionConn.Data()
 	for key, value := range seedValues {

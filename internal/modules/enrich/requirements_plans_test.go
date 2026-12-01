@@ -11,9 +11,9 @@ import (
 func TestENR06FirstFiringGetsFullContext(t *testing.T) {
 	t.Run("pilot first firing", func(t *testing.T) {
 		r := newEnrichRig(t, testSettings())
-		r.mustDeliver("aegis.ticket", "ticket-created:SRE-1", createdEvent("SRE-1"), mustTime(t, "2026-11-22T10:00:00Z"))
-		record := r.requireRecord("SRE-1")
-		if record.Data["instance"] != celenv.Hex16("enr:v1:ticket-created:SRE-1") {
+		r.mustDeliver("aegis.ticket", "ticket-created:OPS-1", createdEvent("OPS-1"), mustTime(t, "2026-11-22T10:00:00Z"))
+		record := r.requireRecord("OPS-1")
+		if record.Data["instance"] != celenv.Hex16("enr:v1:ticket-created:OPS-1") {
 			t.Fatalf("instance = %v", record.Data["instance"])
 		}
 		plan := planFor(t, record, "full")
@@ -43,7 +43,7 @@ func TestENR06FirstFiringGetsFullContext(t *testing.T) {
 		r.completeCommands(commands, mustTime(t, "2026-11-22T10:01:00Z"))
 		noteCommands := r.takeCommands()
 		if len(noteCommands) != 1 || commandModule(noteCommands[0]) != "ticket_note" {
-			t.Fatalf("fan-in calls = %v; result=%#v slots=%#v status=%s state=%s logs=%s", sortedCommandModules(noteCommands), r.requireRecord("SRE-1").Result, r.requireRecord("SRE-1").Slots, r.requireRecord("SRE-1").Status, r.requireRecord("SRE-1").State, r.logs.String())
+			t.Fatalf("fan-in calls = %v; result=%#v slots=%#v status=%s state=%s logs=%s", sortedCommandModules(noteCommands), r.requireRecord("OPS-1").Result, r.requireRecord("OPS-1").Slots, r.requireRecord("OPS-1").Status, r.requireRecord("OPS-1").State, r.logs.String())
 		}
 		note := noteCommands[0]
 		params := note.Args["params"].(map[string]any)
@@ -55,7 +55,7 @@ func TestENR06FirstFiringGetsFullContext(t *testing.T) {
 			t.Fatalf("plan key = %v", note.Args["plan_key"])
 		}
 		r.mustRespond(note, "ok", completeOutput(note), nil, mustTime(t, "2026-11-22T10:02:00Z"))
-		record = r.requireRecord("SRE-1")
+		record = r.requireRecord("OPS-1")
 		requireDecision(t, record, "done", "")
 		requireLogReason(t, r, "process transition", "done")
 		if planFor(t, record, "full")["outcome"] != "complete" || len(record.Data["pending"].(map[string]any)) != 0 {

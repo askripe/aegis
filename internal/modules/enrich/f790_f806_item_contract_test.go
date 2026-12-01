@@ -14,7 +14,7 @@ import (
 func TestF790F795PreparedTextAndFailureLinks(t *testing.T) {
 	t.Run("literal prepared text attachment and no-data note survive ticket composition", func(t *testing.T) {
 		r := newEnrichRig(t, twoItemSettings(t))
-		commands := startFullPlan(t, r, "SRE-F790-TEXT")
+		commands := startFullPlan(t, r, "OPS-F790-TEXT")
 		const prepared = `rate\(x\) 1\_000 &amp; more`
 		for _, command := range commands {
 			if command.Caller.Slot == "item.0" {
@@ -53,7 +53,7 @@ func TestF790F795PreparedTextAndFailureLinks(t *testing.T) {
 
 	t.Run("failed query has only its dedicated error and frozen Explore link", func(t *testing.T) {
 		r := newEnrichRig(t, twoItemSettings(t))
-		commands := startFullPlan(t, r, "SRE-F795-QUERY")
+		commands := startFullPlan(t, r, "OPS-F795-QUERY")
 		for _, command := range commands {
 			if command.Caller.Slot == "item.0" {
 				r.mustRespond(command, "ok", completeOutput(command), nil, mustTime(t, "2026-11-22T10:01:00Z"))
@@ -74,7 +74,7 @@ func TestF790F795PreparedTextAndFailureLinks(t *testing.T) {
 		if item["title"] != "Rate" || item["text"] != "" || item["note"] != "" || failure["class"] != "transient" || failure["code"] != "http_503" {
 			t.Fatalf("failed query item = %#v", item)
 		}
-		planItem := findPlanItem(t, planItems(t, r.requireRecord("SRE-F795-QUERY"), "full"), "q-rate")
+		planItem := findPlanItem(t, planItems(t, r.requireRecord("OPS-F795-QUERY"), "full"), "q-rate")
 		parsed, err := url.Parse(item["link"].(string))
 		if err != nil {
 			t.Fatalf("query Explore link: %v", err)
@@ -104,7 +104,7 @@ func TestF797ActiveAlertDashboardLink(t *testing.T) {
 				family["items"] = []any{items[1], items[3]}
 			}
 			family["repeat"].(map[string]any)["items"] = family["items"]
-			ticket := fmt.Sprintf("SRE-F797-%t", withDashboard)
+			ticket := fmt.Sprintf("OPS-F797-%t", withDashboard)
 			r := newEnrichRig(t, settings)
 			commands := startFullPlan(t, r, ticket)
 			for _, command := range commands {
@@ -147,8 +147,8 @@ func TestF804OnlyTrueRenderSlotsCancel(t *testing.T) {
 	family["items"] = []any{items[1], compare}
 	family["repeat"].(map[string]any)["items"] = family["items"]
 	r := newEnrichRig(t, settings)
-	commands := startFullPlan(t, r, "SRE-F804-QUERY")
-	record := r.requireRecord("SRE-F804-QUERY")
+	commands := startFullPlan(t, r, "OPS-F804-QUERY")
+	record := r.requireRecord("OPS-F804-QUERY")
 	item := findPlanItem(t, planItems(t, record, "full"), "cmp")
 	if item["render_slot"] != false {
 		t.Fatalf("query-only comparison render_slot = %#v", item["render_slot"])
@@ -156,15 +156,15 @@ func TestF804OnlyTrueRenderSlotsCancel(t *testing.T) {
 	command := commandBySlot(commands, item["slot"].(string))
 	before := cloneJSONValue(t, record.Data)
 	r.sendWaiting(command, mustTime(t, "2026-11-22T10:09:00Z"), mustTime(t, "2026-11-22T10:00:00Z"), 1)
-	record = r.requireRecord("SRE-F804-QUERY")
+	record = r.requireRecord("OPS-F804-QUERY")
 	if record.Slots[item["slot"].(string)].Status != "armed" || !jsonEquivalent(t, before, record.Data) {
 		t.Fatalf("nine-minute query-only comparison wait changed the process: %#v", record)
 	}
 	requireNoNewCommands(t, r)
 
 	mixed := newEnrichRig(t, testSettings())
-	startFullPlan(t, mixed, "SRE-F804-RENDER")
-	item = findPlanItem(t, planItems(t, mixed.requireRecord("SRE-F804-RENDER"), "full"), "cmp")
+	startFullPlan(t, mixed, "OPS-F804-RENDER")
+	item = findPlanItem(t, planItems(t, mixed.requireRecord("OPS-F804-RENDER"), "full"), "cmp")
 	if item["render_slot"] != true {
 		t.Fatalf("panel-bearing comparison render_slot = %#v", item["render_slot"])
 	}
@@ -174,10 +174,10 @@ func TestF801F803RefreshPrecedesSourceIndexing(t *testing.T) {
 	t.Run("legacy refresh wins", func(t *testing.T) {
 		r := newEnrichRig(t, testSettings())
 		at := mustTime(t, "2026-11-22T13:00:00Z")
-		r.mustDeliver("aegis.ticket.repeat", "ticket-repeat:SRE-F801", repeatAt(t, "SRE-F801", "ticket-repeat:SRE-F801", at), at)
-		requireDecision(t, r.requireRecord("SRE-F801"), "skipped", "legacy")
-		r.mustDeliver("aegis.enrich.refresh", "sig:refresh:SRE-F801", map[string]any{"ticket": "SRE-F801", "by": "ivanov"}, at.Add(time.Hour))
-		record := r.requireRecord("SRE-F801")
+		r.mustDeliver("aegis.ticket.repeat", "ticket-repeat:OPS-F801", repeatAt(t, "OPS-F801", "ticket-repeat:OPS-F801", at), at)
+		requireDecision(t, r.requireRecord("OPS-F801"), "skipped", "legacy")
+		r.mustDeliver("aegis.enrich.refresh", "sig:refresh:OPS-F801", map[string]any{"ticket": "OPS-F801", "by": "ivanov"}, at.Add(time.Hour))
+		record := r.requireRecord("OPS-F801")
 		requireDecision(t, record, "skipped", "legacy")
 		if len(record.Data["plans"].(map[string]any)) != 0 {
 			t.Fatalf("legacy refresh wrote plans: %#v", record.Data["plans"])
@@ -187,12 +187,12 @@ func TestF801F803RefreshPrecedesSourceIndexing(t *testing.T) {
 
 	t.Run("planless valid refresh skips no_plan", func(t *testing.T) {
 		r := newEnrichRig(t, testSettings())
-		r.seedRecord("SRE-F803", "open", "running", map[string]any{
+		r.seedRecord("OPS-F803", "open", "running", map[string]any{
 			"plans": map[string]any{}, "settings_revision": "R4", "profile": "",
 		}, nil)
 		at := mustTime(t, "2026-11-22T10:30:00Z")
-		r.mustDeliver("aegis.enrich.refresh", "sig:refresh:SRE-F803", map[string]any{"ticket": "SRE-F803", "by": "ivanov"}, at)
-		record := r.requireRecord("SRE-F803")
+		r.mustDeliver("aegis.enrich.refresh", "sig:refresh:OPS-F803", map[string]any{"ticket": "OPS-F803", "by": "ivanov"}, at)
+		record := r.requireRecord("OPS-F803")
 		requireDecision(t, record, "skipped", "no_plan")
 		requireLogReason(t, r, "process transition", "no_plan")
 		if len(record.Data["plans"].(map[string]any)) != 0 {
@@ -206,15 +206,15 @@ func TestF801F803RefreshPrecedesSourceIndexing(t *testing.T) {
 		settings["pilot"] = map[string]any{"profiles": []any{"other"}}
 		r := newEnrichRig(t, settings)
 		at := mustTime(t, "2026-11-22T10:00:00Z")
-		r.mustApplyStart("aegis.ticket", "ticket-created:SRE-F802", "SRE-F802", testCreated("SRE-F802"), at)
-		record := r.requireRecord("SRE-F802")
+		r.mustApplyStart("aegis.ticket", "ticket-created:OPS-F802", "OPS-F802", testCreated("OPS-F802"), at)
+		record := r.requireRecord("OPS-F802")
 		requireDecision(t, record, "skipped", "not_in_pilot")
 		if record.Data["profile"] != "pilot" {
 			t.Fatalf("not_in_pilot root profile = %#v, want pilot", record.Data["profile"])
 		}
 		requireNoNewCommands(t, r)
-		r.mustDeliver("aegis.enrich.refresh", "sig:refresh:SRE-F802", map[string]any{"ticket": "SRE-F802", "by": "ivanov"}, at.Add(time.Hour))
-		record = r.requireRecord("SRE-F802")
+		r.mustDeliver("aegis.enrich.refresh", "sig:refresh:OPS-F802", map[string]any{"ticket": "OPS-F802", "by": "ivanov"}, at.Add(time.Hour))
+		record = r.requireRecord("OPS-F802")
 		requireDecision(t, record, "skipped", "no_plan")
 		if record.Data["profile"] != "pilot" || len(record.Data["plans"].(map[string]any)) != 0 {
 			t.Fatalf("refresh changed profile or plans: %#v", record.Data)
@@ -226,9 +226,9 @@ func TestF801F803RefreshPrecedesSourceIndexing(t *testing.T) {
 func TestF806ShippedNoDashboardCapHasNoLink(t *testing.T) {
 	settings, _ := loadShippedEngineSettings(t)
 	pilot := settings["pilot"].(map[string]any)
-	pilot["profiles"] = append(pilot["profiles"].([]any), "cb-cp-server")
+	pilot["profiles"] = append(pilot["profiles"].([]any), "example-cp-server")
 	r := newEnrichRig(t, settings)
-	const ticket = "SRE-F806-CAP"
+	const ticket = "OPS-F806-CAP"
 	at := mustTime(t, "2026-11-22T10:00:00Z")
 	r.mustApplyStart("aegis.ticket", "ticket-created:"+ticket, ticket, shippedEvent(ticket, "CpServerConfigOffline", nil), at)
 	finishFullPlan(t, r, ticket)

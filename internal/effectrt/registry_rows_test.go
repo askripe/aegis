@@ -23,7 +23,7 @@ func TestREG9RunTimeUnavailableRows(t *testing.T) {
 		r := newRig(t, rootYAML(`  start: '{"state":"working","calls":[{"slot":"legacy","target":"grafana.render_panel","args":{},"timeout":"1m","on_unavailable":"fail"}]}'
   result: '{"state":"working","data":{"code":result.error.code}}'`))
 		r.engine.resolver = unavailable
-		startEvent(t, r.engine, "SRE-12", "m1", nil)
+		startEvent(t, r.engine, "OPS-12", "m1", nil)
 		if len(r.publisher.bySubject("aegis.cmd.grafana.render_panel")) != 0 {
 			t.Fatal("unavailable-fail command published")
 		}
@@ -35,7 +35,7 @@ func TestREG9RunTimeUnavailableRows(t *testing.T) {
 		if result.Attempts != 0 || result.Error.Class != "precondition" || result.Error.Code != "target_unavailable" {
 			t.Fatalf("synthetic result %#v", result)
 		}
-		slot := currentRecord(t, r, "SRE-12").Slots["legacy"]
+		slot := currentRecord(t, r, "OPS-12").Slots["legacy"]
 		if slot.Gen != 1 || slot.Deadline.IsZero() || slot.TimerID == "" {
 			t.Fatalf("rejected slot lost generation/deadline: %#v", slot)
 		}
@@ -43,7 +43,7 @@ func TestREG9RunTimeUnavailableRows(t *testing.T) {
 		if err := r.engine.Handle(context.Background(), Delivery{Subject: "aegis.res.enrich", Data: results[0].Data, MsgID: results[0].MsgID, Seq: 2}); err != nil {
 			t.Fatal(err)
 		}
-		record := currentRecord(t, r, "SRE-12")
+		record := currentRecord(t, r, "OPS-12")
 		if record.Status != "running" || record.Data["code"] != "target_unavailable" || record.Slots["legacy"].Status != "failed" {
 			t.Fatalf("type did not continue after the synthetic failure: %#v", record)
 		}
@@ -51,7 +51,7 @@ func TestREG9RunTimeUnavailableRows(t *testing.T) {
 	t.Run("on_unavailable queue publishes the command", func(t *testing.T) {
 		r := newRig(t, rootYAML(`  start: '{"state":"working","calls":[{"slot":"legacy","target":"grafana.render_panel","args":{},"timeout":"1m","on_unavailable":"queue"}]}'`))
 		r.engine.resolver = unavailable
-		startEvent(t, r.engine, "SRE-12", "m1", nil)
+		startEvent(t, r.engine, "OPS-12", "m1", nil)
 		commands := r.publisher.bySubject("aegis.cmd.grafana.render_panel")
 		if len(commands) != 1 {
 			t.Fatalf("queued command not published: %#v", r.publisher.snapshot())
@@ -59,7 +59,7 @@ func TestREG9RunTimeUnavailableRows(t *testing.T) {
 		if len(r.publisher.bySubject("aegis.res.enrich")) != 0 {
 			t.Fatal("queued call produced a synthetic result")
 		}
-		if slot := currentRecord(t, r, "SRE-12").Slots["legacy"]; slot.Status != "armed" || slot.Gen != 1 {
+		if slot := currentRecord(t, r, "OPS-12").Slots["legacy"]; slot.Status != "armed" || slot.Gen != 1 {
 			t.Fatalf("queued slot %#v", slot)
 		}
 	})
@@ -98,7 +98,7 @@ func TestREG14RawRegistryBucketRefusedAtRunTime(t *testing.T) {
 	}
 	t.Run("raw registry bucket name", func(t *testing.T) {
 		r := newStoreRig(`{"bucket_alias":"aegis_registry","key":"eff.youtrack.a"}`)
-		startEvent(t, r.engine, "SRE-12", "m1", nil)
+		startEvent(t, r.engine, "OPS-12", "m1", nil)
 		if len(r.publisher.bySubject("aegis.cmd.store.get")) != 0 {
 			t.Fatal("refused store.get command was published")
 		}
@@ -113,14 +113,14 @@ func TestREG14RawRegistryBucketRefusedAtRunTime(t *testing.T) {
 		if err := r.engine.Handle(context.Background(), Delivery{Subject: "aegis.res.enrich", Data: results[0].Data, MsgID: results[0].MsgID, Seq: 2}); err != nil {
 			t.Fatal(err)
 		}
-		record := currentRecord(t, r, "SRE-12")
+		record := currentRecord(t, r, "OPS-12")
 		if record.Status != "running" || record.Data["code"] != "args_schema" {
 			t.Fatalf("type did not continue after the refusal: %#v", record)
 		}
 	})
 	t.Run("declared alias still publishes the command", func(t *testing.T) {
 		r := newStoreRig(`{"bucket_alias":"data","key":"link.abc"}`)
-		startEvent(t, r.engine, "SRE-12", "m1", nil)
+		startEvent(t, r.engine, "OPS-12", "m1", nil)
 		if len(r.publisher.bySubject("aegis.cmd.store.get")) != 1 {
 			t.Fatalf("store.get command not published: %#v", r.publisher.snapshot())
 		}

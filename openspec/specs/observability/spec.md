@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Defines how aegis makes its own behaviour observable: OpenTelemetry spans in all three process kinds (ingress, hosts, effectors), one trace per hook path with W3C trace context (`traceparent`/`tracestate`) carried in NATS message headers on every bus message, and Prometheus metrics for the four golden signals (latency, traffic, errors, saturation) per process kind, module and effector, with bounded label cardinality and a visible storm backlog objective of 5 minutes. Metrics of the NATS server itself are out of scope and belong to the NATS platform component (SRE-1258).
+Defines how aegis makes its own behaviour observable: OpenTelemetry spans in all three process kinds (ingress, hosts, effectors), one trace per hook path with W3C trace context (`traceparent`/`tracestate`) carried in NATS message headers on every bus message, and Prometheus metrics for the four golden signals (latency, traffic, errors, saturation) per process kind, module and effector, with bounded label cardinality and a visible storm backlog objective of 5 minutes. Metrics of the NATS server itself are out of scope and belong to the NATS platform component.
 
 ## Requirements
 
@@ -207,9 +207,9 @@ The acceptable storm backlog latency of 5 minutes (decision 14) SHALL be observa
 
 ### Requirement: OBS-15 — NATS server metrics are out of scope
 
-This change SHALL NOT export, scrape or alert on metrics of the NATS server (server, JetStream, stream storage, cluster and route metrics); they come with the NATS platform component (SRE-1258). Aegis SHALL export only what aegis processes observe themselves, including the consumer info they read for their own consumers (`OBS-12`).
+This change SHALL NOT export, scrape or alert on metrics of the NATS server (server, JetStream, stream storage, cluster and route metrics); they come with the NATS platform component. Aegis SHALL export only what aegis processes observe themselves, including the consumer info they read for their own consumers (`OBS-12`).
 
 #### Scenario: Stream disk use
 
 - **WHEN** an operator looks for the disk use of stream `AEGIS`
-- **THEN** it SHALL be found in the NATS platform metrics of SRE-1258, not in an `aegis_*` series
+- **THEN** it SHALL be found in the NATS platform metrics, not in an `aegis_*` series

@@ -115,7 +115,7 @@ func TestIF12AbandonExhaustedDelivery(t *testing.T) {
 			return errors.New("process failed")
 		})
 		trace := validTestTrace(12)
-		published := publishV2(t, c, bus.Publication{Subject: spec.Subject, MsgID: "abandon:process", Data: []byte(`{"ticket":"CBR-12"}`), Trace: trace})
+		published := publishV2(t, c, bus.Publication{Subject: spec.Subject, MsgID: "abandon:process", Data: []byte(`{"ticket":"DEMO-12"}`), Trace: trace})
 		eventuallyWithin(t, "process dead letter and terminal settlement", func() bool {
 			return calls.Load() == 2 && streamInfo(t, c.js, "AEGIS").State.Msgs == 2 && consumerInfo(t, c.js, spec.Name).NumAckPending == 0
 		})
@@ -136,7 +136,7 @@ func TestIF12AbandonExhaustedDelivery(t *testing.T) {
 		if got, want := dlq.Header.Get(jetstreamMsgID), fmt.Sprintf("dlq:seq:%d", published.Sequence); got != want {
 			t.Fatalf("process DLQ message id = %q, want %q", got, want)
 		}
-		const wantEnvelope = `{"event":{"ticket":"CBR-12"},"reason":"exhausted","subject":"aegis.process"}`
+		const wantEnvelope = `{"event":{"ticket":"DEMO-12"},"reason":"exhausted","subject":"aegis.process"}`
 		if got := string(dlq.Data); got != wantEnvelope {
 			t.Fatalf("process DLQ envelope = %s, want %s", got, wantEnvelope)
 		}

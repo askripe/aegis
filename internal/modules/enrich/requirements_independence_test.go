@@ -75,7 +75,7 @@ func runTicketLifecycle(t *testing.T) ticketLifecycleResult {
 	}
 	result := effectrt.Result{V: 1, Kind: "result", CmdID: create.CmdID, EffectKey: create.EffectKey,
 		Corr: create.Corr, Target: create.Target, Op: create.Op, Caller: create.Caller,
-		Status: "ok", Output: map[string]any{"issue": "SRE-1", "reused": false}, Attempts: 1,
+		Status: "ok", Output: map[string]any{"issue": "OPS-1", "reused": false}, Attempts: 1,
 		FinishedAt: "2026-11-22T10:01:00Z"}
 	if err := engine.Handle(context.Background(), effectrt.Delivery{Type: "ticket", Subject: create.ReplyTo,
 		Data: jsonBytes(t, result), MsgID: "res:" + create.CmdID, StreamTime: clock.Now()}); err != nil {
@@ -87,14 +87,14 @@ func runTicketLifecycle(t *testing.T) ticketLifecycleResult {
 			attachedSignal = true
 		}
 	}
-	attached := map[string]any{"signal": "attached", "from": "link", "ticket": "SRE-1", "episode": "42", "link": link}
+	attached := map[string]any{"signal": "attached", "from": "link", "ticket": "OPS-1", "episode": "42", "link": link}
 	if err := engine.Handle(context.Background(), effectrt.Delivery{Type: "ticket", Subject: "aegis.sig.ticket",
-		Data: jsonBytes(t, attached), MsgID: "sig:attached:SRE-1", StreamTime: clock.Now()}); err != nil {
+		Data: jsonBytes(t, attached), MsgID: "sig:attached:OPS-1", StreamTime: clock.Now()}); err != nil {
 		t.Fatal(err)
 	}
-	closed := map[string]any{"schema_version": 1, "ticket": "SRE-1", "link": link, "episode": "42", "created_at": "2026-11-22T10:05:00Z"}
+	closed := map[string]any{"schema_version": 1, "ticket": "OPS-1", "link": link, "episode": "42", "created_at": "2026-11-22T10:05:00Z"}
 	if err := engine.Handle(context.Background(), effectrt.Delivery{Type: "ticket", Subject: "aegis.ticket.closed",
-		Data: jsonBytes(t, closed), MsgID: "ticket-closed:SRE-1:42", StreamTime: mustTime(t, "2026-11-22T10:05:00Z")}); err != nil {
+		Data: jsonBytes(t, closed), MsgID: "ticket-closed:OPS-1:42", StreamTime: mustTime(t, "2026-11-22T10:05:00Z")}); err != nil {
 		t.Fatal(err)
 	}
 	key := "tkr." + strings.Repeat("a", 64) + ".42"
@@ -106,7 +106,7 @@ func runTicketLifecycle(t *testing.T) ticketLifecycleResult {
 	if err := json.Unmarshal(entry.Value, &record); err != nil {
 		t.Fatal(err)
 	}
-	return ticketLifecycleResult{createArgs: create.Args, attached: attachedSignal && record.Data["ticket"] == "SRE-1",
+	return ticketLifecycleResult{createArgs: create.Args, attached: attachedSignal && record.Data["ticket"] == "OPS-1",
 		closed: record.State == "closed" && record.Status != "running", state: record.State}
 }
 
@@ -115,13 +115,13 @@ func TestENR01SeparateEnrichmentProcess(t *testing.T) {
 		withoutEnrich := runTicketLifecycle(t)
 
 		r := newEnrichRig(t, twoItemSettings(t))
-		commands := startFullPlan(t, r, "SRE-1")
+		commands := startFullPlan(t, r, "OPS-1")
 		for _, command := range commands {
 			r.mustRespond(command, "failed", map[string]any{"outcome": "failed", "items": []any{
 				map[string]any{"key": "failed", "outcome": "failed", "error": map[string]any{"class": "transient", "code": "grafana_down"}},
 			}}, &effectrt.Error{Class: "transient", Code: "grafana_down"}, mustTime(t, "2026-11-22T10:01:00Z"))
 		}
-		requireDecision(t, r.requireRecord("SRE-1"), "failed", "")
+		requireDecision(t, r.requireRecord("OPS-1"), "failed", "")
 
 		withFailingEnrich := runTicketLifecycle(t)
 		if !withoutEnrich.attached || !withoutEnrich.closed || !withFailingEnrich.attached || !withFailingEnrich.closed {

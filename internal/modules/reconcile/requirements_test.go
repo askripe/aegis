@@ -152,7 +152,7 @@ func TestRCN2OneRunPerScope(t *testing.T) {
 			t.Fatal(err)
 		}
 		rig.now = rig.now.Add(3 * time.Minute)
-		request["reply_to"] = map[string]any{"source": "youtrack", "issue": "SRE-1", "comment_id": "8-9"}
+		request["reply_to"] = map[string]any{"source": "youtrack", "issue": "OPS-1", "comment_id": "8-9"}
 		if err := rig.start("aegis.reconcile.request", "rcnreq:cmd:yt:8-9", request); err != nil {
 			t.Fatal(err)
 		}
@@ -160,7 +160,7 @@ func TestRCN2OneRunPerScope(t *testing.T) {
 			t.Fatalf("recent request emitted another run: %d", len(runs))
 		}
 		comments := rig.commandsFor("youtrack.comment")
-		if len(comments) != 1 || comments[0].Args["issue"] != "SRE-1" || !strings.Contains(comments[0].Args["text"].(string), "recent") {
+		if len(comments) != 1 || comments[0].Args["issue"] != "OPS-1" || !strings.Contains(comments[0].Args["text"].(string), "recent") {
 			t.Fatalf("wrong recent reply: %#v", comments)
 		}
 		if comments[0].Args["marker_kind"] != "Comment" {
@@ -177,7 +177,7 @@ func TestRCN3FactCollectionThroughReadOperations(t *testing.T) {
 		fixtures := newTestFixtures()
 		for i := 0; i < 1200; i++ {
 			key := "link." + testHashA + string(rune(i%26+'a')) + "-" + time.Duration(i).String()
-			fixtures.put("data", key, testLink("open", "1", "SRE-12", testBaseTime.Add(-time.Hour)))
+			fixtures.put("data", key, testLink("open", "1", "OPS-12", testBaseTime.Add(-time.Hour)))
 		}
 		rig := newTestRig(t, "reconcile", fixtures, nil)
 		startTestRun(t, rig, "report")
@@ -218,9 +218,9 @@ func TestRCN4FindingCategories(t *testing.T) {
 	t.Run("Lost closure", func(t *testing.T) {
 		fixtures := newTestFixtures()
 		linkKey := "link." + testHashA
-		fixtures.put("data", linkKey, testLink("open", "4868", "SRE-12", testBaseTime.Add(-2*time.Hour)))
-		fixtures.put("data", "ticket.SRE-12", map[string]any{"link": linkKey, "links": []any{linkKey}})
-		fixtures.issues["SRE-12"] = testIssue(testBaseTime.Add(-5*time.Minute).UnixMilli(), testMarker(testHashA, "4868"))
+		fixtures.put("data", linkKey, testLink("open", "4868", "OPS-12", testBaseTime.Add(-2*time.Hour)))
+		fixtures.put("data", "ticket.OPS-12", map[string]any{"link": linkKey, "links": []any{linkKey}})
+		fixtures.issues["OPS-12"] = testIssue(testBaseTime.Add(-5*time.Minute).UnixMilli(), testMarker(testHashA, "4868"))
 		rig := newTestRig(t, "reconcile", fixtures, nil)
 		startTestRun(t, rig, "report")
 		report := fixtures.objects[testInitialReportName].content
@@ -233,7 +233,7 @@ func TestRCN4FindingCategories(t *testing.T) {
 			t.Fatalf("got %d findings, want one: %#v", len(findings), findings)
 		}
 		finding := findings[0].(map[string]any)
-		if finding["category"] != "state_mismatch" || finding["issue"] != "SRE-12" || finding["link"] != linkKey {
+		if finding["category"] != "state_mismatch" || finding["issue"] != "OPS-12" || finding["link"] != linkKey {
 			t.Fatalf("wrong finding: %#v", finding)
 		}
 	})

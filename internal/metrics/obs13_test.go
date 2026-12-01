@@ -38,7 +38,7 @@ func TestOBS13BoundedLabelCardinality(t *testing.T) {
 	t.Run("forbidden identifiers and free text become other", func(t *testing.T) {
 		registry := newTestRegistry(t, 0)
 		forbidden := []string{
-			"SRE-123", "4bf92f3577b34da6a3ce929d0e0e4736", "pid.12345", "cmd:abc",
+			"OPS-123", "4bf92f3577b34da6a3ce929d0e0e4736", "pid.12345", "cmd:abc",
 			"user@example.invalid", "free text", "comment-4-1187", "query-label-canary",
 		}
 		for _, value := range forbidden {
@@ -86,7 +86,7 @@ func TestOBS13BoundedLabelCardinality(t *testing.T) {
 		if !registry.Inc(CommandsExecuted, "custom", "run") || !registry.Set(InFlight, 1, "effector", "custom.run") {
 			t.Fatal("registered manifest operation was rejected")
 		}
-		if err := registry.Allow("type", "SRE-123"); err == nil {
+		if err := registry.Allow("type", "OPS-123"); err == nil {
 			t.Fatal("issue id was accepted as a dynamic type")
 		}
 		if err := registry.Allow("kind", "custom"); err == nil {

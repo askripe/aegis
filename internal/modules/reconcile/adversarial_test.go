@@ -124,9 +124,9 @@ func testRCN5ClosedLinkMarkerHash(t *testing.T) {
 	t.Run("Closed link requires the marker link hash", func(t *testing.T) {
 		fixtures := newTestFixtures()
 		linkKey := "link." + testHashA
-		fixtures.put("data", linkKey, testLink("closed", "4868", "SRE-12", testBaseTime.Add(-2*time.Hour)))
-		fixtures.put("data", "ticket.SRE-12", map[string]any{"link": linkKey, "links": []any{linkKey}})
-		fixtures.issues["SRE-12"] = testIssue(nil, testMarker(testHashB, "4868"))
+		fixtures.put("data", linkKey, testLink("closed", "4868", "OPS-12", testBaseTime.Add(-2*time.Hour)))
+		fixtures.put("data", "ticket.OPS-12", map[string]any{"link": linkKey, "links": []any{linkKey}})
+		fixtures.issues["OPS-12"] = testIssue(nil, testMarker(testHashB, "4868"))
 		rig := newTestRig(t, "reconcile", fixtures, nil)
 		startTestRun(t, rig, "report")
 		report := fixtures.objects[testInitialReportName].content
@@ -143,7 +143,7 @@ func testRCN6LostRepairsWriteAnswer(t *testing.T) {
 	t.Helper()
 	t.Run("Lost repairs object answer retries identical content", func(t *testing.T) {
 		fixtures := newTestFixtures()
-		fixtures.put("effects", "sent.c7", map[string]any{"target": "youtrack", "op": "comment", "issue": "SRE-1", "sent_at": testBaseTime.Add(-2 * time.Hour).UnixMilli()})
+		fixtures.put("effects", "sent.c7", map[string]any{"target": "youtrack", "op": "comment", "issue": "OPS-1", "sent_at": testBaseTime.Add(-2 * time.Hour).UnixMilli()})
 		lost := false
 		var firstContent map[string]any
 		fixtures.objectPutHook = func(command effectrt.Command, rig *testRig) (testEffectResult, bool) {
@@ -178,9 +178,9 @@ func testRCN9EveryPartialWriteItem(t *testing.T) {
 	t.Helper()
 	t.Run("Every written item in a partial write", func(t *testing.T) {
 		fixtures := newTestFixtures()
-		first := map[string]any{"item": "write:0", "target": "youtrack.link_issues", "args": map[string]any{"issue": "SRE-12", "other": "SRE-11"}}
-		second := map[string]any{"item": "write:1", "target": "youtrack.set_state", "args": map[string]any{"issue": "SRE-12", "state": "Duplicate"}}
-		fixtures.put("proc", "proc.command.one", map[string]any{"data": map[string]any{"ticket": "SRE-12"}, "result": map[string]any{"output": map[string]any{"outcome": "compensation_failed", "not_undone": []any{first, second}}}})
+		first := map[string]any{"item": "write:0", "target": "youtrack.link_issues", "args": map[string]any{"issue": "OPS-12", "other": "OPS-11"}}
+		second := map[string]any{"item": "write:1", "target": "youtrack.set_state", "args": map[string]any{"issue": "OPS-12", "state": "Duplicate"}}
+		fixtures.put("proc", "proc.command.one", map[string]any{"data": map[string]any{"ticket": "OPS-12"}, "result": map[string]any{"output": map[string]any{"outcome": "compensation_failed", "not_undone": []any{first, second}}}})
 		rig := newTestRig(t, "reconcile", fixtures, nil)
 		startTestRun(t, rig, "force")
 		initial := fixtures.objects[testInitialReportName].content
@@ -266,7 +266,7 @@ func testRCN10CollectionDeadlineBranches(t *testing.T) {
 	t.Run("Search result does not arm reads after max run", func(t *testing.T) {
 		fixtures := newTestFixtures()
 		linkKey := "link." + testHashA
-		fixtures.put("data", linkKey, testLink("open", "1", "SRE-12", testBaseTime.Add(-time.Hour)))
+		fixtures.put("data", linkKey, testLink("open", "1", "OPS-12", testBaseTime.Add(-time.Hour)))
 		fixtures.results["youtrack.search_issues"] = []testEffectResult{{hold: true, output: map[string]any{"outcome": "ok", "items": []any{}, "truncated": false}}}
 		rig := newTestRig(t, "reconcile", fixtures, nil)
 		if err := rig.start("aegis.reconcile.run", "rcn-run:all:req-1", testRun("report")); err != nil {
@@ -309,12 +309,12 @@ func testRCN16DuplicateFacts(t *testing.T) {
 		fixtures := newTestFixtures()
 		linkH := "link." + testHashA
 		otherLink := "link." + testHashC
-		fixtures.put("data", linkH, testLink("open", "4868", "SRE-11", testBaseTime.Add(-2*time.Hour)))
-		fixtures.put("data", otherLink, testLink("open", "1", "SRE-12", testBaseTime.Add(-2*time.Hour)))
-		fixtures.issues["SRE-11"] = testIssue(nil, testMarker(testHashA, "4868"))
-		fixtures.issues["SRE-12"] = testIssue(nil, testMarker(testHashA, "4868"))
+		fixtures.put("data", linkH, testLink("open", "4868", "OPS-11", testBaseTime.Add(-2*time.Hour)))
+		fixtures.put("data", otherLink, testLink("open", "1", "OPS-12", testBaseTime.Add(-2*time.Hour)))
+		fixtures.issues["OPS-11"] = testIssue(nil, testMarker(testHashA, "4868"))
+		fixtures.issues["OPS-12"] = testIssue(nil, testMarker(testHashA, "4868"))
 		marked := testIssue(nil, testMarker(testHashA, "4868"))
-		marked["issue"] = "SRE-12"
+		marked["issue"] = "OPS-12"
 		marked["own"] = true
 		fixtures.searchItems = []any{marked}
 		rig := newTestRig(t, "reconcile", fixtures, nil)
@@ -370,7 +370,7 @@ func testRCN14SecretSafety(t *testing.T) {
 	t.Run("Sent record secrets stay out of reports and logs", func(t *testing.T) {
 		const secret = "reconcile-test-secret"
 		fixtures := newTestFixtures()
-		fixtures.put("effects", "sent.c7", map[string]any{"target": "youtrack", "op": "comment", "issue": "SRE-1", "sent_at": testBaseTime.Add(-2 * time.Hour).UnixMilli(), "authorization": secret, "args": map[string]any{"token": secret}})
+		fixtures.put("effects", "sent.c7", map[string]any{"target": "youtrack", "op": "comment", "issue": "OPS-1", "sent_at": testBaseTime.Add(-2 * time.Hour).UnixMilli(), "authorization": secret, "args": map[string]any{"token": secret}})
 		rig := newTestRig(t, "reconcile", fixtures, nil)
 		startTestRun(t, rig, "force")
 		encoded, err := json.Marshal([]any{fixtures.objects, rig.publicationSnapshot(), rig.record("all:req-1"), rig.logs.String()})

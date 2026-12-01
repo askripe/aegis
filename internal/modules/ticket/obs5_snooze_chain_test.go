@@ -54,7 +54,7 @@ func TestOBS5SnoozeChainOnRealEngines(t *testing.T) {
 		// The snooze defers the comment: the repeat is still polled, the poll
 		// answers unresolved, no comment item is submitted, and the snoozed
 		// TEV-5 is published instead.
-		chain.rig.mustDeliver("aegis.link", repeatLink("SRE-12", "linking:obs5"), "linking:obs5")
+		chain.rig.mustDeliver("aegis.link", repeatLink("OPS-12", "linking:obs5"), "linking:obs5")
 		unresolved(chain.rig, chain.rig.command("youtrack", "get_issue"))
 		if !noCommand(chain.rig, "proc", "aggregate") {
 			t.Fatal("snoozed repeat submitted a comment item")
@@ -97,7 +97,7 @@ func newSnoozeChain(t *testing.T) *snoozeChain {
 		logBuffer, &slog.HandlerOptions{Level: slog.LevelDebug})))
 	r := newTicketRig(t)
 	r.engine = r.tracedEngine(t, tele, logger)
-	openExisting(t, r, "SRE-12")
+	openExisting(t, r, "OPS-12")
 	engine, publisher := newSnoozeCommandEngine(t, tele, r)
 	return &snoozeChain{
 		rig: r, commandEngine: engine, commandPublisher: publisher,
@@ -139,7 +139,7 @@ func (c *snoozeChain) run(t *testing.T) effectrt.Publication {
 		if strings.HasPrefix(command.Args["key"].(string), "ticket.") {
 			value["value"] = map[string]any{"link": "link." + testHash, "links": []any{"link." + testHash}}
 		} else {
-			value["value"] = map[string]any{"state": "open", "ticket": "SRE-12", "episode": "4868"}
+			value["value"] = map[string]any{"state": "open", "ticket": "OPS-12", "episode": "4868"}
 		}
 		result := effectrt.Result{
 			V: 1, Kind: "result", CmdID: command.CmdID, EffectKey: command.EffectKey,
@@ -160,7 +160,7 @@ func (c *snoozeChain) run(t *testing.T) effectrt.Publication {
 		"dedup_key": "ytc:8-obs5", "received_at": r.now.Format(time.RFC3339Nano),
 		"ingress": "test-ingress", "principal": "youtrack-workflow",
 		"body": map[string]any{
-			"issue": "SRE-12", "comment_id": "8-obs5", "author_login": "ivanov",
+			"issue": "OPS-12", "comment_id": "8-obs5", "author_login": "ivanov",
 			"text": "/aegis snooze 2h", "created_ms": r.now.UnixMilli(),
 		},
 	}

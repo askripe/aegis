@@ -38,8 +38,8 @@ func TestRCN12DeclineLogsTheCheckedRequestScope(t *testing.T) {
 	}{
 		{name: "bad_mode on a new record", request: map[string]any{"scope": "ABC-12", "mode": "bogus", "by": "x"},
 			reason: "bad_mode", scope: "ABC-12"},
-		{name: "force_values_required on a new record", request: map[string]any{"scope": "SRE-5", "mode": "force", "by": "cli"},
-			reason: "force_values_required", scope: "SRE-5"},
+		{name: "force_values_required on a new record", request: map[string]any{"scope": "OPS-5", "mode": "force", "by": "cli"},
+			reason: "force_values_required", scope: "OPS-5"},
 		{name: "bad_payload with a valid scope", request: map[string]any{"scope": "OPS-7", "by": ""},
 			reason: "bad_payload", scope: "OPS-7"},
 		{name: "bad_mode on the all record", request: map[string]any{"scope": "all", "mode": "repair", "by": "cli"},
@@ -71,10 +71,10 @@ func TestRCN12DeclineLogsTheCheckedRequestScope(t *testing.T) {
 // __bad_scope__, without treating it as all.
 func TestRCN12BadScopeDeclineLogsBadScope(t *testing.T) {
 	for _, request := range []map[string]any{
-		{"scope": "SRE:12", "by": "cli"},
+		{"scope": "OPS:12", "by": "cli"},
 		{"by": "cli"},
 		{"scope": 12, "by": "cli"},
-		{"scope": "SRE:12", "mode": "repair", "by": "cli"},
+		{"scope": "OPS:12", "mode": "repair", "by": "cli"},
 	} {
 		rig := newTestRig(t, "reconcile_gate", nil, nil)
 		if err := rig.start("aegis.reconcile.request", "req:bad-scope", request); err != nil {

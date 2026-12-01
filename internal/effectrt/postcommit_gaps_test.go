@@ -22,7 +22,7 @@ const postCommitCallYAML = `  start: '{"state":"working","calls":[{"slot":"q","t
 // re-evaluating the transition.
 func TestPostCommitNonCASFlushFailureIsPostCommitError(t *testing.T) {
 	r := newRig(t, rootYAML(postCommitCallYAML))
-	startEvent(t, r.engine, "SRE-12", "m1", nil)
+	startEvent(t, r.engine, "OPS-12", "m1", nil)
 	command := latestCommand(t, r)
 	boom := errors.New("boom")
 	var updates atomic.Int32
@@ -45,7 +45,7 @@ func TestPostCommitNonCASFlushFailureIsPostCommitError(t *testing.T) {
 		t.Fatalf("non-CAS flush failure was treated as a commit conflict: %v", err)
 	}
 	r.proc.updateErr = nil
-	if record := currentRecord(t, r, "SRE-12"); record.Slots["q"].Status != "completed" {
+	if record := currentRecord(t, r, "OPS-12"); record.Slots["q"].Status != "completed" {
 		t.Fatalf("the committed result was lost: %#v", record.Slots["q"])
 	}
 	if transitions := logcheck.Find(r.logger.String(), "process transition"); len(transitions) != 2 {
@@ -107,7 +107,7 @@ func TestPostCommitAddLinkCreateRaceRetriesFreshRecord(t *testing.T) {
 // into commit evaluation.
 func TestPostCommitPendingRemovalVanishedRecord(t *testing.T) {
 	r := newRig(t, rootYAML(postCommitCallYAML))
-	startEvent(t, r.engine, "SRE-12", "m1", nil)
+	startEvent(t, r.engine, "OPS-12", "m1", nil)
 	command := latestCommand(t, r)
 	var updates atomic.Int32
 	r.proc.beforeUpdate = func(key string, revision uint64) {

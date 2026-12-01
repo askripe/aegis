@@ -25,7 +25,7 @@ func TestSharedRoleConfiguration(t *testing.T) {
 			}
 			assertExactKeys(t, config, allowedTopLevelConfigKeys(expected.configRole))
 			nats := mustMap(t, config, "nats")
-			if got := mustString(t, nats, "url"); got != "nats://nats.nats-aegis.svc:4222" {
+			if got := mustString(t, nats, "url"); got != "nats://nats.example:4222" {
 				t.Errorf("nats.url = %q", got)
 			}
 			parsedNATS, err := url.Parse(mustString(t, nats, "url"))
@@ -288,7 +288,7 @@ func TestYouTrackEffectorConfiguration(t *testing.T) {
 		t.Errorf("token_file = %q", got)
 	}
 	assertAuthFile(t, mustString(t, youtrack, "token_file"))
-	assertStringsEqual(t, stringList(t, youtrack, "projects"), []string{"SRE"})
+	assertStringsEqual(t, stringList(t, youtrack, "projects"), []string{"OPS"})
 	grace := mustDuration(t, mustString(t, youtrack, "create_grace"))
 	if grace < 10*time.Second || grace > 300*time.Second {
 		t.Errorf("create_grace = %s, outside 10s..300s", grace)

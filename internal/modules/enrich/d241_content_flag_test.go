@@ -10,7 +10,7 @@ import (
 func TestD241ContentFlagPostsLinksAndAnsweredQueries(t *testing.T) {
 	t.Run("a links-only plan posts its links", func(t *testing.T) {
 		r := newEnrichRig(t, linkOnlySettings(t))
-		r.mustDeliver("aegis.ticket", "ticket-created:SRE-D241a", createdEvent("SRE-D241a"), mustTime(t, "2026-11-22T10:00:00Z"))
+		r.mustDeliver("aegis.ticket", "ticket-created:OPS-D241a", createdEvent("OPS-D241a"), mustTime(t, "2026-11-22T10:00:00Z"))
 		note := r.takeCommands()
 		if len(note) != 1 || commandModule(note[0]) != "ticket_note" {
 			t.Fatalf("links-only plan commands = %v", sortedCommandModules(note))
@@ -25,7 +25,7 @@ func TestD241ContentFlagPostsLinksAndAnsweredQueries(t *testing.T) {
 			t.Fatalf("link item = %#v", item)
 		}
 		r.completeCommands(note, mustTime(t, "2026-11-22T10:01:00Z"))
-		record := r.requireRecord("SRE-D241a")
+		record := r.requireRecord("OPS-D241a")
 		if outcome := planFor(t, record, "full")["outcome"]; outcome != "complete" {
 			t.Fatalf("links-only plan outcome = %#v, want complete", outcome)
 		}
@@ -34,7 +34,7 @@ func TestD241ContentFlagPostsLinksAndAnsweredQueries(t *testing.T) {
 
 	t.Run("a query answering only no data posts its comment", func(t *testing.T) {
 		r := newEnrichRig(t, queryOnlySettings(t))
-		commands := startFullPlan(t, r, "SRE-D241b")
+		commands := startFullPlan(t, r, "OPS-D241b")
 		if len(commands) != 1 {
 			t.Fatalf("query-only plan commands = %v", sortedCommandModules(commands))
 		}
@@ -42,7 +42,7 @@ func TestD241ContentFlagPostsLinksAndAnsweredQueries(t *testing.T) {
 			"key": "q-rate", "kind": "query", "outcome": "complete", "note": "no data"}},
 			"cost": map[string]any{"renders": 0, "calls": 1}}
 		r.mustRespond(commands[0], "ok", output, nil, mustTime(t, "2026-11-22T10:01:00Z"))
-		pending := requirePendingItem(t, r.requireRecord("SRE-D241b"), "q-rate")
+		pending := requirePendingItem(t, r.requireRecord("OPS-D241b"), "q-rate")
 		if pending["content"] != true || pending["text"] != "" {
 			t.Fatalf("answered query entry = %#v, want content true with no text", pending)
 		}
@@ -55,6 +55,6 @@ func TestD241ContentFlagPostsLinksAndAnsweredQueries(t *testing.T) {
 			t.Fatalf("no-data item = %#v", item)
 		}
 		r.completeCommands(note, mustTime(t, "2026-11-22T10:02:00Z"))
-		requireDecision(t, r.requireRecord("SRE-D241b"), "done", "")
+		requireDecision(t, r.requireRecord("OPS-D241b"), "done", "")
 	})
 }

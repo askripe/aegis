@@ -13,10 +13,10 @@ import "testing"
 func TestGRL10ScenariosOnRealEngine(t *testing.T) {
 	t.Run("required All value keeps the item out and the comment notes missing_label", func(t *testing.T) {
 		r := newEnrichRig(t, twoItemSettings(t))
-		event := createdEvent("SRE-GRL10-ALL")
+		event := createdEvent("OPS-GRL10-ALL")
 		event["labels"].(map[string]any)["client_id"] = "All"
-		r.mustDeliver("aegis.ticket", "ticket-created:SRE-GRL10-ALL", event, mustTime(t, "2026-11-22T10:00:00Z"))
-		record := r.requireRecord("SRE-GRL10-ALL")
+		r.mustDeliver("aegis.ticket", "ticket-created:OPS-GRL10-ALL", event, mustTime(t, "2026-11-22T10:00:00Z"))
+		record := r.requireRecord("OPS-GRL10-ALL")
 		// Other items remain, so the plan is created rather than skipped.
 		requireDecision(t, record, "started", "")
 		if got := planItemIDs(planFor(t, record, "full")); len(got) != 1 || got[0] != "q-rate" {
@@ -49,10 +49,10 @@ func TestGRL10ScenariosOnRealEngine(t *testing.T) {
 
 	t.Run("required empty value keeps the item out", func(t *testing.T) {
 		r := newEnrichRig(t, twoItemSettings(t))
-		event := createdEvent("SRE-GRL10-EMPTY")
+		event := createdEvent("OPS-GRL10-EMPTY")
 		event["labels"].(map[string]any)["client_id"] = ""
-		r.mustDeliver("aegis.ticket", "ticket-created:SRE-GRL10-EMPTY", event, mustTime(t, "2026-11-22T10:00:00Z"))
-		record := r.requireRecord("SRE-GRL10-EMPTY")
+		r.mustDeliver("aegis.ticket", "ticket-created:OPS-GRL10-EMPTY", event, mustTime(t, "2026-11-22T10:00:00Z"))
+		record := r.requireRecord("OPS-GRL10-EMPTY")
 		requireDecision(t, record, "started", "")
 		if got := planItemIDs(planFor(t, record, "full")); len(got) != 1 || got[0] != "q-rate" {
 			t.Fatalf("plan items = %v, want only the surviving query item", got)
@@ -65,11 +65,11 @@ func TestGRL10ScenariosOnRealEngine(t *testing.T) {
 
 	t.Run("label dropped for size is treated as absent", func(t *testing.T) {
 		r := newEnrichRig(t, twoItemSettings(t))
-		event := createdEvent("SRE-GRL10-DROPPED")
+		event := createdEvent("OPS-GRL10-DROPPED")
 		delete(event["labels"].(map[string]any), "client_id")
 		event["labels_truncated"] = true
-		r.mustDeliver("aegis.ticket", "ticket-created:SRE-GRL10-DROPPED", event, mustTime(t, "2026-11-22T10:00:00Z"))
-		record := r.requireRecord("SRE-GRL10-DROPPED")
+		r.mustDeliver("aegis.ticket", "ticket-created:OPS-GRL10-DROPPED", event, mustTime(t, "2026-11-22T10:00:00Z"))
+		record := r.requireRecord("OPS-GRL10-DROPPED")
 		requireDecision(t, record, "skipped", "missing_label")
 		if plans := record.Data["plans"].(map[string]any); len(plans) != 0 {
 			t.Fatalf("dropped label left plans: %#v", plans)
@@ -85,10 +85,10 @@ func TestGRL10ScenariosOnRealEngine(t *testing.T) {
 		family["items"] = []any{items[0], items[5]}
 		family["repeat"].(map[string]any)["items"] = family["items"]
 		r := newEnrichRig(t, settings)
-		event := createdEvent("SRE-GRL10-CONST")
+		event := createdEvent("OPS-GRL10-CONST")
 		delete(event["labels"].(map[string]any), "client_id")
-		r.mustDeliver("aegis.ticket", "ticket-created:SRE-GRL10-CONST", event, mustTime(t, "2026-11-22T10:00:00Z"))
-		record := r.requireRecord("SRE-GRL10-CONST")
+		r.mustDeliver("aegis.ticket", "ticket-created:OPS-GRL10-CONST", event, mustTime(t, "2026-11-22T10:00:00Z"))
+		record := r.requireRecord("OPS-GRL10-CONST")
 		requireDecision(t, record, "started", "")
 		for _, raw := range planFor(t, record, "full")["items"].([]any) {
 			if item := raw.(map[string]any); item["note"] == "missing_label" {

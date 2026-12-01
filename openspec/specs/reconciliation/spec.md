@@ -72,8 +72,8 @@ the gate with the reason through `youtrack.comment` (with a `Comment` marker, YT
 
 #### Scenario: Repeated check by command
 - **GIVEN** a forced run of `all` finished 3 min ago
-- **WHEN** `aegis.reconcile.request {scope:"all", reply_to:{source:"youtrack", issue:"SRE-1", comment_id:"8-9"}}` arrives
-- **THEN** no run SHALL start and the gate SHALL arm one reply comment on SRE-1 saying the last run is recent
+- **WHEN** `aegis.reconcile.request {scope:"all", reply_to:{source:"youtrack", issue:"OPS-1", comment_id:"8-9"}}` arrives
+- **THEN** no run SHALL start and the gate SHALL arm one reply comment on OPS-1 saying the last run is recent
 
 ### Requirement: RCN-3 — Fact collection through read operations
 
@@ -112,9 +112,9 @@ categories, not only lost items):
   `relink`, LNM-14) is present and carries that ticket. (Link records have no idle expiry and no TTL, STR-7, so expiry is not a cause.)
 
 #### Scenario: Lost closure
-- **GIVEN** `link.H` is open with SRE-12 and SRE-12 is resolved
+- **GIVEN** `link.H` is open with OPS-12 and OPS-12 is resolved
 - **WHEN** the run computes findings
-- **THEN** one `state_mismatch` finding SHALL name SRE-12 and `link.H`
+- **THEN** one `state_mismatch` finding SHALL name OPS-12 and `link.H`
 
 #### Scenario: Failed create is reported
 - **GIVEN** `link.H` is open without a ticket and `ticket` `H:4868` is `failed` with `fail_reason` `terminal`
@@ -127,9 +127,9 @@ The join between YouTrack issues and links SHALL use only the issue marker held 
 link hash and episode) and the ticket id; summary text (`AEGIS-<episode>`) and description text SHALL NOT be parsed.
 
 #### Scenario: Field cleared by a human
-- **GIVEN** a human cleared the `Aegis ID` field of SRE-12
+- **GIVEN** a human cleared the `Aegis ID` field of OPS-12
 - **WHEN** the run executes
-- **THEN** SRE-12 SHALL be matched only through `ticket.SRE-12` and its link
+- **THEN** OPS-12 SHALL be matched only through `ticket.OPS-12` and its link
 
 ### Requirement: RCN-6 — Report first
 
@@ -165,8 +165,8 @@ The report object SHALL live 7 d in `aegis_blobs`: its retention is the bucket T
 - **THEN** only the report object and event SHALL be produced
 
 #### Scenario: Forced by a command
-- **WHEN** a run with `reply_to {source:"youtrack", issue:"SRE-1"}` finishes with 2 findings
-- **THEN** one reply comment on SRE-1 SHALL carry the counts and the report object name
+- **WHEN** a run with `reply_to {source:"youtrack", issue:"OPS-1"}` finishes with 2 findings
+- **THEN** one reply comment on OPS-1 SHALL carry the counts and the report object name
 
 #### Scenario: Report write expires at the retry limit
 - **GIVEN** a report write has timed out and no retry remains in the run budget
@@ -187,7 +187,7 @@ RCN-14…RCN-17). Who may request `force` SHALL be decided only by the per-verb 
 settings (CMD-6) or by operator access to the bus. A request with another `mode` value SHALL be declined `bad_mode`.
 
 #### Scenario: Check without parameters
-- **WHEN** `/aegis check` on SRE-1 is accepted
+- **WHEN** `/aegis check` on OPS-1 is accepted
 - **THEN** the run SHALL be `report`, SHALL compute all five categories and SHALL make no repair
 
 #### Scenario: Check with force
@@ -219,14 +219,14 @@ listed in `repairs` with its reason. For `state_mismatch`:
 
 #### Scenario: Repair a lost closure
 - **GIVEN** `mode: force`
-- **WHEN** SRE-12 is resolved while `link.H` is open
-- **THEN** a synthetic resolution with SRE-12's YouTrack resolution time as `changed_at` SHALL be published on
+- **WHEN** OPS-12 is resolved while `link.H` is open
+- **THEN** a synthetic resolution with OPS-12's YouTrack resolution time as `changed_at` SHALL be published on
   `aegis.in.youtrack.state` and closure SHALL proceed through the `closure` module
 
 #### Scenario: Ticket left open after the link closed
-- **GIVEN** `mode: force` and `link.H` closed episode 4868 while SRE-12 is still `Open`
+- **GIVEN** `mode: force` and `link.H` closed episode 4868 while OPS-12 is still `Open`
 - **WHEN** the run repairs
-- **THEN** one `set_state {issue: SRE-12, state: Done}` SHALL be called
+- **THEN** one `set_state {issue: OPS-12, state: Done}` SHALL be called
 
 ### Requirement: RCN-10 — Bounds
 
@@ -325,9 +325,9 @@ come from the commands settings (CMD-15, validated against YTE-20), so a repair 
 the `close` and `relink` commands.
 
 #### Scenario: Lost race leaves a duplicate
-- **GIVEN** SRE-12 carries `Aegis ID` `aegis2i<H>e4868` and `link.H` episode 4868 carries SRE-11
+- **GIVEN** OPS-12 carries `Aegis ID` `aegis2i<H>e4868` and `link.H` episode 4868 carries OPS-11
 - **WHEN** a `force` run repairs
-- **THEN** SRE-12 SHALL be linked `duplicates` to SRE-11 and set to `Duplicate`
+- **THEN** OPS-12 SHALL be linked `duplicates` to OPS-11 and set to `Duplicate`
 
 ### Requirement: RCN-17 — Repair of ticket_unbound
 
@@ -339,11 +339,11 @@ Q-2946), by `link_issues {issue: T, other: T', link_type: <commands.relink.link_
 <reconcile.unresolved_states>}`. It SHALL NOT change the index `ticket.<T>` (YT-5) or the link record.
 
 #### Scenario: Index points to a relinked link
-- **GIVEN** `ticket.SRE-12` lists only `link.H`, `link.H` carries SRE-40 and SRE-12 is unresolved
+- **GIVEN** `ticket.OPS-12` lists only `link.H`, `link.H` carries OPS-40 and OPS-12 is unresolved
 - **WHEN** a `force` run repairs
-- **THEN** SRE-12 SHALL be linked `duplicates` to SRE-40 and set to `Duplicate`, and `ticket.SRE-12` SHALL stay unchanged
+- **THEN** OPS-12 SHALL be linked `duplicates` to OPS-40 and set to `Duplicate`, and `ticket.OPS-12` SHALL stay unchanged
 
 #### Scenario: Several listed links bound to other tickets
-- **GIVEN** SRE-12 is unresolved, `ticket.SRE-12` lists `link.X`, `link.H` and `link.K` in this order, `link.X` is absent, `link.H` carries SRE-40 and `link.K` carries SRE-55
-- **WHEN** a `force` run repairs the `ticket_unbound` finding for SRE-12
-- **THEN** SRE-12 SHALL be linked `duplicates` to SRE-40 (the ticket of `link.H`, the first listed link bound to another ticket) and set to `Duplicate`, and no write SHALL name SRE-55
+- **GIVEN** OPS-12 is unresolved, `ticket.OPS-12` lists `link.X`, `link.H` and `link.K` in this order, `link.X` is absent, `link.H` carries OPS-40 and `link.K` carries OPS-55
+- **WHEN** a `force` run repairs the `ticket_unbound` finding for OPS-12
+- **THEN** OPS-12 SHALL be linked `duplicates` to OPS-40 (the ticket of `link.H`, the first listed link bound to another ticket) and set to `Duplicate`, and no write SHALL name OPS-55

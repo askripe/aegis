@@ -23,7 +23,7 @@ import (
 const (
 	zzLinkHash = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 	zzEpisode  = "4868"
-	zzTicket   = "SRE-12"
+	zzTicket   = "OPS-12"
 )
 
 // zzTicketRig drives the real ticket process definition inside the command
@@ -194,9 +194,9 @@ func zzLinkEvent() map[string]any {
 		"alert":          0,
 		"alertname":      "CbRtOrderExecLatency",
 		"status":         "firing",
-		"labels":         map[string]any{"alertname": "CbRtOrderExecLatency", "team": "cbridge"},
+		"labels":         map[string]any{"alertname": "CbRtOrderExecLatency", "team": "example"},
 		"starts_at":      "2026-11-24T02:00:00Z",
-		"runbook_url":    "https://yt.example/articles/ITI-A-449",
+		"runbook_url":    "https://yt.example/articles/example-latency",
 		"externalURL":    "http://am.example/#/alerts?receiver=aegis",
 	}
 }
@@ -289,7 +289,7 @@ func TestCMD14DeclinedStartOutcomeRecords(t *testing.T) {
 	}
 	t.Run("self decline", func(t *testing.T) {
 		declineCase(t, func(h *commandHarness) {
-			h.comment(t, "8-900", "SRE-12", "aegis-bot", "/aegis status", "in:ytc:8-900")
+			h.comment(t, "8-900", "OPS-12", "aegis-bot", "/aegis status", "in:ytc:8-900")
 			declinedRecord(t, h.logs.String(), "self")
 			if !strings.Contains(h.logs.String(), `"reason":"declined:self"`) {
 				t.Fatalf("missing declined:self:\n%s", h.logs.String())
@@ -298,7 +298,7 @@ func TestCMD14DeclinedStartOutcomeRecords(t *testing.T) {
 	})
 	t.Run("not_command decline", func(t *testing.T) {
 		declineCase(t, func(h *commandHarness) {
-			h.comment(t, "8-901", "SRE-12", "ivanov", "not a command at all", "in:ytc:8-901")
+			h.comment(t, "8-901", "OPS-12", "ivanov", "not a command at all", "in:ytc:8-901")
 			declinedRecord(t, h.logs.String(), "not_command")
 			if !strings.Contains(h.logs.String(), `"reason":"declined:not_command"`) {
 				t.Fatalf("missing declined:not_command:\n%s", h.logs.String())

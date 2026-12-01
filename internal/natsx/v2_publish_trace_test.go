@@ -112,7 +112,7 @@ func TestOBS4BusPublishSpanFamilyBounded(t *testing.T) {
 	})
 	c.SetTelemetry(traceRuntime)
 	publishV2(t, c, bus.Publication{Subject: "aegis.res.ticket", MsgID: "trace:bounded", Data: []byte("result")})
-	publishV2(t, c, bus.Publication{Subject: "aegis.ticket.SRE-1258", MsgID: "trace:unbounded", Data: []byte("signal")})
+	publishV2(t, c, bus.Publication{Subject: "aegis.ticket.OPS-12", MsgID: "trace:unbounded", Data: []byte("signal")})
 	flushCtx, cancelFlush := context.WithTimeout(context.Background(), time.Second)
 	defer cancelFlush()
 	if err := traceRuntime.ForceFlush(flushCtx); err != nil {

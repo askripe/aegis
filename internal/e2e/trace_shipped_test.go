@@ -73,14 +73,14 @@ func (o *uncertainCreate) Execute(context.Context, effector.Request) effector.At
 	if o.writes == 1 {
 		return effector.AttemptResult{Failure: effector.Failure(effector.ClassTransient, effector.CodeOperationFailed)}
 	}
-	return effector.AttemptResult{Output: map[string]any{"issue": "SRE-1"}}
+	return effector.AttemptResult{Output: map[string]any{"issue": "OPS-1"}}
 }
 
 func (o *uncertainCreate) Reconcile(context.Context, effector.Request) effector.ReconcileResult {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	o.writes++
-	return effector.ReconcileResult{Found: true, Output: map[string]any{"issue": "SRE-1"}}
+	return effector.ReconcileResult{Found: true, Output: map[string]any{"issue": "OPS-1"}}
 }
 
 func (o *uncertainCreate) count() int {

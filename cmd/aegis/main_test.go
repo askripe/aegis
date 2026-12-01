@@ -538,12 +538,12 @@ func scenarioLinking(t *testing.T) string {
 func scenarioTicket(t *testing.T) string {
 	s := testnats.Start(t)
 	yt := testyt.Start(t)
-	yt.Set("/api/admin/projects/SRE?fields=id", testyt.Answer{Status: 200, Body: `{"id":"0-4-4"}`})
-	yt.Set("/api/issues?fields=idReadable", testyt.Answer{Status: 200, Body: `{"idReadable":"SRE-144"}`})
-	yt.Set("/api/issues/SRE-144/comments", testyt.Answer{Status: 200, Body: `{}`})
+	yt.Set("/api/admin/projects/OPS?fields=id", testyt.Answer{Status: 200, Body: `{"id":"0-4-4"}`})
+	yt.Set("/api/issues?fields=idReadable", testyt.Answer{Status: 200, Body: `{"idReadable":"OPS-144"}`})
+	yt.Set("/api/issues/OPS-144/comments", testyt.Answer{Status: 200, Body: `{}`})
 	// Ticketing polls before the comment; an unresolved answer still permits it.
 	// See openspec/specs/ticketing/spec.md, RV-16 and RV-18.
-	yt.Set("/api/issues/SRE-144?fields=resolved", testyt.Answer{Status: 200, Body: `{"resolved":null}`})
+	yt.Set("/api/issues/OPS-144?fields=resolved", testyt.Answer{Status: 200, Body: `{"resolved":null}`})
 	cfg := writeFile(t, fmt.Sprintf(`nats:
   url: %s
   user: core
@@ -568,7 +568,7 @@ procedures:
 		t.Fatalf("firing webhook: %d %q %v, want 200", st, b, err)
 	}
 	l := c.waitLine(20*time.Second, "ticket created")
-	if l.String("consumer") != "ticket" || l.String("ticket") != "SRE-144" {
+	if l.String("consumer") != "ticket" || l.String("ticket") != "OPS-144" {
 		t.Fatalf("ticket created line %v, want consumer ticket and the readable id", l.Fields)
 	}
 	// The same alert again: the open link now holds the ticket id, so the
@@ -582,28 +582,28 @@ procedures:
 	if n := len(yt.RequestsOf("/api/issues?fields=idReadable")); n != 1 {
 		t.Fatalf("%d create requests, want 1", n)
 	}
-	if n := len(yt.RequestsOf("/api/issues/SRE-144/comments")); n != 1 {
+	if n := len(yt.RequestsOf("/api/issues/OPS-144/comments")); n != 1 {
 		t.Fatalf("%d comment requests, want 1", n)
 	}
 
 	// The binary log exercises the legacy reverse webhook, skip on unresolved input, and close after
 	// a resolved poll (PRC-15, PRC-18, PRC-20).
-	if st, b, err := post(addr, "/v1/youtrack", `{"issue":"SRE-144","resolved":false}`, nil); err != nil || st != 200 {
+	if st, b, err := post(addr, "/v1/youtrack", `{"issue":"OPS-144","resolved":false}`, nil); err != nil || st != 200 {
 		t.Fatalf("youtrack webhook: %d %q %v, want 200", st, b, err)
 	}
 	c.waitLine(20*time.Second, "youtrack webhook published", "status", "200")
 	c.waitLine(20*time.Second, "closure skipped", "state", "not resolved")
-	yt.Set("/api/issues/SRE-144?fields=resolved", testyt.Answer{Status: 200, Body: `{"resolved":1794311449708}`})
+	yt.Set("/api/issues/OPS-144?fields=resolved", testyt.Answer{Status: 200, Body: `{"resolved":1794311449708}`})
 	if st, b, err := post(addr, "/v1/alertmanager", firing, nil); err != nil || st != 200 {
 		t.Fatalf("third webhook: %d %q %v, want 200", st, b, err)
 	}
-	if l := c.waitLine(20*time.Second, "closure published"); l.String("consumer") != "ticket" || l.String("ticket") != "SRE-144" {
+	if l := c.waitLine(20*time.Second, "closure published"); l.String("consumer") != "ticket" || l.String("ticket") != "OPS-144" {
 		t.Fatalf("closure published line %v, want consumer ticket and the readable id", l.Fields)
 	}
-	if l := c.waitLine(20*time.Second, "link closed"); l.String("consumer") != "closure" || l.String("ticket") != "SRE-144" {
+	if l := c.waitLine(20*time.Second, "link closed"); l.String("consumer") != "closure" || l.String("ticket") != "OPS-144" {
 		t.Fatalf("link closed line %v, want consumer closure and the readable id", l.Fields)
 	}
-	if n := len(yt.RequestsOf("/api/issues/SRE-144/comments")); n != 1 {
+	if n := len(yt.RequestsOf("/api/issues/OPS-144/comments")); n != 1 {
 		t.Fatalf("%d comment requests after the resolved poll, want still 1", n)
 	}
 

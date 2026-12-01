@@ -11,14 +11,14 @@ import (
 
 func renderArgs() map[string]any {
 	return libraryArgs(map[string]any{
-		"ticket": "SRE-12", "uid": "cbridge-v2-orders", "panel_id": int64(17),
+		"ticket": "OPS-12", "uid": "example-v2-orders", "panel_id": int64(17),
 		"vars": map[string]any{"namespace": "prod"}, "size": "l",
 		"attachment": "aegis-0123456789abcdef-p-flow.png",
 	})
 }
 
 func resolveArgs() map[string]any {
-	return libraryArgs(map[string]any{"dashboard": "cbridge-v2-orders", "title": "T"})
+	return libraryArgs(map[string]any{"dashboard": "example-v2-orders", "title": "T"})
 }
 
 func queryArgs(kind string) map[string]any {
@@ -36,7 +36,7 @@ func queryArgs(kind string) map[string]any {
 }
 
 func commentArgs() map[string]any {
-	args := libraryArgs(map[string]any{"ticket": "SRE-12", "text": "header\nsummary", "marker": "Aegis-Enrichment-ID: v1:0123456789abcdef:full"})
+	args := libraryArgs(map[string]any{"ticket": "OPS-12", "text": "header\nsummary", "marker": "Aegis-Enrichment-ID: v1:0123456789abcdef:full"})
 	args["budget"] = map[string]any{"max_renders": int64(0)}
 	return args
 }
@@ -68,7 +68,7 @@ func TestGRL3PureModuleLogic(t *testing.T) {
 		if !reflect.DeepEqual(c1.Command, c2.Command) {
 			t.Fatal("identical start transitions produced different commands")
 		}
-		output := map[string]any{"outcome": "ok", "uid": "cbridge-v2-orders", "panels": []any{map[string]any{"id": 17, "title": "T"}}}
+		output := map[string]any{"outcome": "ok", "uid": "example-v2-orders", "panels": []any{map[string]any{"id": 17, "title": "T"}}}
 		r1.reply(t, c1, "ok", output, nil)
 		r2.reply(t, c2, "ok", output, nil)
 		a, err1 := json.Marshal(r1.record(t))
@@ -170,7 +170,7 @@ func TestGRL8PanelResolve(t *testing.T) {
 		r := newModuleRig(t, "panel_resolve")
 		r.start(t, resolveArgs())
 		call := requireOneCommand(t, r, "grafana.dashboard", "dashboard")
-		r.reply(t, call, "ok", map[string]any{"outcome": "ok", "uid": "cbridge-v2-orders", "panels": []any{map[string]any{"id": 18, "title": "Renamed"}}}, nil)
+		r.reply(t, call, "ok", map[string]any{"outcome": "ok", "uid": "example-v2-orders", "panels": []any{map[string]any{"id": 18, "title": "Renamed"}}}, nil)
 		item := terminalItem(t, r, 0)
 		if item["outcome"] != "failed" || item["note"] != "panel_not_found" {
 			t.Fatalf("item = %#v", item)
@@ -205,7 +205,7 @@ func TestGRL8PanelResolve(t *testing.T) {
 			map[string]any{"id": 1, "title": "T suffix"},
 			map[string]any{"id": 2, "title": "row", "type": "row", "panels": []any{map[string]any{"id": 17, "title": "T"}}},
 		}
-		r.reply(t, call, "ok", map[string]any{"outcome": "ok", "uid": "cbridge-v2-orders", "panels": panels}, nil)
+		r.reply(t, call, "ok", map[string]any{"outcome": "ok", "uid": "example-v2-orders", "panels": panels}, nil)
 		item := terminalItem(t, r, 0)
 		if item["outcome"] != "complete" || !strings.Contains(item["text"].(string), `"panel_id":17`) {
 			t.Fatalf("collapsed-row panel not resolved exactly: %#v", item)
@@ -222,7 +222,7 @@ func TestGRL9PanelRenderAttach(t *testing.T) {
 			t.Fatalf("aggregate identity = key %q args %#v", call.Command.Key, call.Command.Args)
 		}
 		sink := call.Command.Args["sink_args"].(map[string]any)
-		if sink["uid"] != "cbridge-v2-orders" || integerValue(t, sink["panel_id"]) != 17 || sink["size"] != "l" {
+		if sink["uid"] != "example-v2-orders" || integerValue(t, sink["panel_id"]) != 17 || sink["size"] != "l" {
 			t.Fatalf("sink args = %#v", sink)
 		}
 		r.reply(t, call, "failed", nil, &effectrt.Error{Class: "precondition", Code: "renderer_unavailable"})
@@ -236,7 +236,7 @@ func TestGRL9PanelRenderAttach(t *testing.T) {
 	t.Run("two plans share render key but keep item identities", func(t *testing.T) {
 		r1, r2 := newModuleRig(t, "panel_render_attach"), newModuleRig(t, "panel_render_attach")
 		a1, a2 := renderArgs(), renderArgs()
-		a2["params"].(map[string]any)["ticket"] = "SRE-13"
+		a2["params"].(map[string]any)["ticket"] = "OPS-13"
 		a2["params"].(map[string]any)["attachment"] = "aegis-fedcba0987654321-p-flow.png"
 		a2["plan_key"] = "other:full"
 		r1.start(t, a1)
@@ -426,15 +426,15 @@ func TestGRL11QueryRunSummarize(t *testing.T) {
 func TestGRL12SnapshotActiveAlertsAndAlertsQuery(t *testing.T) {
 	t.Run("related alerts", func(t *testing.T) {
 		r := newModuleRig(t, "alerts_query")
-		r.start(t, libraryArgs(map[string]any{"matchers": map[string]any{"team": "cbridge", "kubernetes_cluster_name": "gk8seu52", "category": "router"}, "datasource": "vm"}))
+		r.start(t, libraryArgs(map[string]any{"matchers": map[string]any{"team": "example", "kubernetes_cluster_name": "example-primary", "category": "router"}, "datasource": "vm"}))
 		call := requireOneCommand(t, r, "alerts.snapshot", "snapshot")
 		if integerValue(t, call.Command.Args["window"].(map[string]any)["time_ms"]) != 1_700_000_060_000 {
 			t.Fatalf("snapshot instant = %#v", call.Command.Args["window"])
 		}
 		alerts := []any{
-			map[string]any{"alertname": "WarningAlert", "labels": map[string]any{"severity": "warning", "team": "cbridge", "pod": "p-2"}},
-			map[string]any{"alertname": "CriticalAlert", "labels": map[string]any{"severity": "critical", "team": "cbridge", "pod": "p-1"}},
-			map[string]any{"alertname": "OtherAlert", "labels": map[string]any{"severity": "info", "team": "cbridge", "pod": "p-3"}},
+			map[string]any{"alertname": "WarningAlert", "labels": map[string]any{"severity": "warning", "team": "example", "pod": "p-2"}},
+			map[string]any{"alertname": "CriticalAlert", "labels": map[string]any{"severity": "critical", "team": "example", "pod": "p-1"}},
+			map[string]any{"alertname": "OtherAlert", "labels": map[string]any{"severity": "info", "team": "example", "pod": "p-3"}},
 		}
 		r.reply(t, call, "ok", map[string]any{"outcome": "ok", "alerts": alerts}, nil)
 		item := terminalItem(t, r, 0)
@@ -450,7 +450,7 @@ func TestGRL12SnapshotActiveAlertsAndAlertsQuery(t *testing.T) {
 	})
 	t.Run("required team and cluster matchers and custom filters", a3u2SnapshotMatcherRules)
 	t.Run("configured max_alerts caps the snapshot (F-579)", func(t *testing.T) {
-		params := map[string]any{"matchers": map[string]any{"team": "cbridge", "kubernetes_cluster_name": "gk8seu52"}, "datasource": "vm", "max_alerts": int64(2)}
+		params := map[string]any{"matchers": map[string]any{"team": "example", "kubernetes_cluster_name": "example-primary"}, "datasource": "vm", "max_alerts": int64(2)}
 		r := newModuleRig(t, "alerts_query")
 		r.start(t, libraryArgs(params))
 		call := requireOneCommand(t, r, "alerts.snapshot", "snapshot")
@@ -471,7 +471,7 @@ func TestGRL12SnapshotActiveAlertsAndAlertsQuery(t *testing.T) {
 	})
 	t.Run("max_alerts outside 1..100 is invalid args (F-579)", func(t *testing.T) {
 		for _, bad := range []any{int64(0), int64(101), 1.5, "2"} {
-			params := map[string]any{"matchers": map[string]any{"team": "cbridge", "kubernetes_cluster_name": "gk8seu52"}, "datasource": "vm", "max_alerts": bad}
+			params := map[string]any{"matchers": map[string]any{"team": "example", "kubernetes_cluster_name": "example-primary"}, "datasource": "vm", "max_alerts": bad}
 			r := newModuleRig(t, "alerts_query")
 			r.start(t, libraryArgs(params))
 			requireNoCommands(t, r)
@@ -480,7 +480,7 @@ func TestGRL12SnapshotActiveAlertsAndAlertsQuery(t *testing.T) {
 			}
 		}
 		for _, good := range []int64{1, 100} {
-			params := map[string]any{"matchers": map[string]any{"team": "cbridge", "kubernetes_cluster_name": "gk8seu52"}, "datasource": "vm", "max_alerts": good}
+			params := map[string]any{"matchers": map[string]any{"team": "example", "kubernetes_cluster_name": "example-primary"}, "datasource": "vm", "max_alerts": good}
 			r := newModuleRig(t, "alerts_query")
 			r.start(t, libraryArgs(params))
 			requireOneCommand(t, r, "alerts.snapshot", "snapshot")
@@ -495,14 +495,14 @@ func TestGRL14TicketCommentOnce(t *testing.T) {
 		r := newModuleRig(t, "ticket_comment_once")
 		r.start(t, commentArgs())
 		call := requireOneCommand(t, r, "aggregate", "comment")
-		if call.Command.Args["family"] != "yt_slices" || call.Command.Key != "yt_slices:SRE-12" || call.Command.Args["key"] != call.Command.Key {
+		if call.Command.Args["family"] != "yt_slices" || call.Command.Key != "yt_slices:OPS-12" || call.Command.Args["key"] != call.Command.Key {
 			t.Fatalf("aggregate args = %#v, envelope key = %s", call.Command.Args, call.Command.Key)
 		}
 		payload := call.Command.Args["payload"].(map[string]any)
 		if payload["text"] != "header\nsummary" || payload["marker"] != "Aegis-Enrichment-ID: v1:0123456789abcdef:full" {
 			t.Fatalf("payload changed: %#v", payload)
 		}
-		if call.Command.Args["item_key"] != "slice:SRE-12:6db294f73abe80f11077fb11066689d2" {
+		if call.Command.Args["item_key"] != "slice:OPS-12:6db294f73abe80f11077fb11066689d2" {
 			t.Fatalf("item key = %s", call.Command.Args["item_key"])
 		}
 		r.reply(t, call, "ok", map[string]any{"outcome": "complete", "external_id": "4-2", "reused": true, "batch": 2}, nil)
@@ -561,7 +561,7 @@ func TestGRL15SecurityBoundary(t *testing.T) {
 func TestGRL23CallersOtherThanEnrichment(t *testing.T) {
 	t.Run("another process calls snapshot at depth one", func(t *testing.T) {
 		r := newModuleRig(t, "snapshot_active_alerts")
-		r.startAtDepth(t, libraryArgs(map[string]any{"matchers": map[string]any{"team": "cbridge", "kubernetes_cluster_name": "gk8seu52"}, "datasource": "vm"}), 0)
+		r.startAtDepth(t, libraryArgs(map[string]any{"matchers": map[string]any{"team": "example", "kubernetes_cluster_name": "example-primary"}, "datasource": "vm"}), 0)
 		call := requireOneCommand(t, r, "alerts_query", "snapshot")
 		if call.Command.Caller.Depth != 1 {
 			t.Fatalf("child depth = %d", call.Command.Caller.Depth)

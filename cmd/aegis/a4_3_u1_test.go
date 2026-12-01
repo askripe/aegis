@@ -53,7 +53,7 @@ func buildStopRig(t *testing.T, handler deliveryHandler, ownClosers bool) (*stop
 		switch r.URL.Path {
 		case "/api/users/me":
 			_, _ = io.WriteString(w, `{"login":"aegis-bot"}`)
-		case "/api/admin/projects/SRE/customFields":
+		case "/api/admin/projects/OPS/customFields":
 			_, _ = io.WriteString(w, `[{"field":{"name":"Aegis ID"}}]`)
 		default:
 			w.WriteHeader(http.StatusNotFound)
@@ -62,7 +62,7 @@ func buildStopRig(t *testing.T, handler deliveryHandler, ownClosers bool) (*stop
 	t.Cleanup(upstream.Close)
 	server := testnats.Start(t)
 	cfg := roleTestConfig(t, server.URL(), t.TempDir())
-	cfg.Effector = &config.EffectorConfig{Target: "youtrack", Operations: map[string]config.OperationConfig{}, YouTrack: &config.YouTrackConfig{BaseURL: upstream.URL, Token: ytToken, Projects: []string{"SRE"}, CreateGrace: 10 * time.Second, RepeatMax: 1}}
+	cfg.Effector = &config.EffectorConfig{Target: "youtrack", Operations: map[string]config.OperationConfig{}, YouTrack: &config.YouTrackConfig{BaseURL: upstream.URL, Token: ytToken, Projects: []string{"OPS"}, CreateGrace: 10 * time.Second, RepeatMax: 1}}
 	service, closers, err := buildV2Effector(context.Background(), cfg, config.EffectorRole("youtrack"), "yt-a43", slog.New(slog.DiscardHandler), zzObservability(t), nil)
 	if err != nil {
 		t.Fatal(err)
@@ -103,7 +103,7 @@ func (r *stopRig) publish(cmdID string) {
 	now := time.Now().UTC()
 	command := effector.Command{V: 1, Kind: "command", CmdID: cmdID, EffectKey: cmdID + "-effect", Corr: cmdID + "-corr",
 		Target: "youtrack", Op: "get_issue", Caller: effector.Caller{Type: "ticket", PID: "a43-pid", Slot: "read", Gen: 1},
-		ReplyTo: "aegis.res.ticket", Args: map[string]any{"issue": "SRE-1"},
+		ReplyTo: "aegis.res.ticket", Args: map[string]any{"issue": "OPS-1"},
 		IssuedAt: now, NotAfter: now.Add(time.Hour), Retry: effector.Retry{MaxAttempts: 2, Backoff: 20 * time.Millisecond, BackoffMax: 100 * time.Millisecond}}
 	encoded, err := effector.EncodeCommand(command)
 	if err != nil {

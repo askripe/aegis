@@ -40,13 +40,13 @@ The verification target must provide:
 | Dependency | Required test behaviour |
 |---|---|
 | NATS | JetStream with persistent file storage; disposable test credentials; stream/buckets absent initially or already compatible |
-| YouTrack | accepts the four API operations used by aegis; project short name `SRE`; observable issues/comments; controllable unresolved/resolved state |
+| YouTrack | accepts the four API operations used by aegis; project short name `OPS`; observable issues/comments; controllable unresolved/resolved state |
 | aegis | one replica built from the recorded commit; exact `procedures/now/`; isolated configuration and secrets |
 
 The controlled YouTrack endpoint must support:
 
 ```text
-GET  /api/admin/projects/SRE?fields=id
+GET  /api/admin/projects/OPS?fields=id
 POST /api/issues?fields=idReadable
 POST /api/issues/<id>/comments
 GET  /api/issues/<id>?fields=resolved
@@ -54,7 +54,7 @@ GET  /api/issues/<id>?fields=resolved
 
 It returns one stable internal project id, a new readable id for each creation, `null` for an unresolved issue, and an epoch-millisecond timestamp in the range 2000-01-01 through 2099-12-31 for a resolved issue. It must expose captured method/path/request JSON and resulting issue/comment state to the operator without exposing the Bearer token.
 
-The active procedure currently fixes the project short name to `SRE` and prefixes summaries with `test`. This is implementation evidence, not a configurable verification choice.
+The active procedure currently fixes the project short name to `OPS` and prefixes summaries with `test`. This is implementation evidence, not a configurable verification choice.
 
 ## 4. Repository verification
 

@@ -17,7 +17,7 @@ func postNote(t *testing.T, args map[string]any) (string, string) {
 	text := noteText(t, args)
 	marker := args["params"].(map[string]any)["marker"].(string)
 	comment := newModuleRig(t, "ticket_comment_once")
-	commentArgs := libraryArgs(map[string]any{"ticket": "SRE-12", "text": text, "marker": marker})
+	commentArgs := libraryArgs(map[string]any{"ticket": "OPS-12", "text": text, "marker": marker})
 	commentArgs["budget"] = map[string]any{"max_renders": int64(0)}
 	comment.startAtDepth(t, commentArgs, 2)
 	call := requireOneCommand(t, comment, "aggregate", "comment")

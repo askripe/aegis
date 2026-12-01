@@ -39,7 +39,7 @@ func queryOnlySettings(t *testing.T) map[string]any {
 func TestENR17DegradeToText(t *testing.T) {
 	t.Run("renderer unavailable", func(t *testing.T) {
 		r := newEnrichRig(t, twoItemSettings(t))
-		commands := startFullPlan(t, r, "SRE-50")
+		commands := startFullPlan(t, r, "OPS-50")
 		for _, command := range commands {
 			if command.Caller.Slot == "item.0" {
 				r.mustRespond(command, "failed", map[string]any{"outcome": "failed", "items": []any{map[string]any{"key": "p-flow", "kind": "panel", "outcome": "failed", "error": map[string]any{"class": "precondition", "code": "renderer_unavailable"}}}}, &effectrt.Error{Class: "precondition", Code: "renderer_unavailable"}, mustTime(t, "2026-11-22T10:01:00Z"))
@@ -58,17 +58,17 @@ func TestENR17DegradeToText(t *testing.T) {
 			t.Fatalf("degraded panel = %#v", panel)
 		}
 		r.completeCommands(note, mustTime(t, "2026-11-22T10:02:00Z"))
-		if planFor(t, r.requireRecord("SRE-50"), "full")["outcome"] != "partial" {
+		if planFor(t, r.requireRecord("OPS-50"), "full")["outcome"] != "partial" {
 			t.Fatal("renderer degradation was not partial")
 		}
 	})
 
 	t.Run("renderer saturated", func(t *testing.T) {
 		r := newEnrichRig(t, twoItemSettings(t))
-		commands := startFullPlan(t, r, "SRE-51")
+		commands := startFullPlan(t, r, "OPS-51")
 		panel := commandBySlot(commands, "item.0")
 		r.sendWaiting(panel, mustTime(t, "2026-11-22T10:09:00Z"), mustTime(t, "2026-11-22T10:00:00Z"), 1)
-		record := r.requireRecord("SRE-51")
+		record := r.requireRecord("OPS-51")
 		if record.Slots["item.0"].Status != "cancelled" {
 			t.Fatalf("render slot = %#v", record.Slots["item.0"])
 		}
@@ -98,12 +98,12 @@ func TestENR17DegradeToText(t *testing.T) {
 		family["items"] = []any{family["items"].([]any)[0]}
 		family["repeat"].(map[string]any)["items"] = family["items"]
 		r := newEnrichRig(t, settings)
-		commands := startFullPlan(t, r, "SRE-F1005")
+		commands := startFullPlan(t, r, "OPS-F1005")
 		if len(commands) != 1 {
 			t.Fatalf("one-item plan commands = %v", sortedCommandModules(commands))
 		}
 		r.sendWaiting(commandBySlot(commands, "item.0"), mustTime(t, "2026-11-22T10:09:00Z"), mustTime(t, "2026-11-22T10:00:00Z"), 1)
-		record := r.requireRecord("SRE-F1005")
+		record := r.requireRecord("OPS-F1005")
 		if record.Slots["item.0"].Status != "cancelled" {
 			t.Fatalf("render slot = %#v", record.Slots["item.0"])
 		}
@@ -125,7 +125,7 @@ func TestENR17DegradeToText(t *testing.T) {
 			t.Fatalf("render wait item = %#v", item)
 		}
 		r.completeCommands(note, mustTime(t, "2026-11-22T10:02:00Z"))
-		record = r.requireRecord("SRE-F1005")
+		record = r.requireRecord("OPS-F1005")
 		if planFor(t, record, "full")["outcome"] != "partial" {
 			t.Fatalf("one-item render wait plan outcome = %#v", planFor(t, record, "full")["outcome"])
 		}
@@ -134,14 +134,14 @@ func TestENR17DegradeToText(t *testing.T) {
 
 	t.Run("wait at threshold defers and greater skips", func(t *testing.T) {
 		r := newEnrichRig(t, twoItemSettings(t))
-		commands := startFullPlan(t, r, "SRE-52")
+		commands := startFullPlan(t, r, "OPS-52")
 		panel := commandBySlot(commands, "item.0")
 		r.sendWaiting(panel, mustTime(t, "2026-11-22T10:05:00Z"), mustTime(t, "2026-11-22T10:00:00Z"), 1)
-		if r.requireRecord("SRE-52").Slots["item.0"].Status != "armed" {
+		if r.requireRecord("OPS-52").Slots["item.0"].Status != "armed" {
 			t.Fatal("exactly five-minute wait cancelled slot")
 		}
 		r.sendWaiting(panel, mustTime(t, "2026-11-22T10:05:00Z").Add(time.Nanosecond), mustTime(t, "2026-11-22T10:00:00Z"), 2)
-		if r.requireRecord("SRE-52").Slots["item.0"].Status != "cancelled" {
+		if r.requireRecord("OPS-52").Slots["item.0"].Status != "cancelled" {
 			t.Fatal("greater-than-five-minute wait did not cancel slot")
 		}
 	})
@@ -150,21 +150,21 @@ func TestENR17DegradeToText(t *testing.T) {
 		settings := twoItemSettings(t)
 		settings["render_wait_max"] = "1m"
 		r := newEnrichRig(t, settings)
-		commands := startFullPlan(t, r, "SRE-52b")
+		commands := startFullPlan(t, r, "OPS-52b")
 		r.sendWaiting(commandBySlot(commands, "item.0"), mustTime(t, "2026-11-22T10:02:00Z"), mustTime(t, "2026-11-22T10:00:00Z"), 1)
-		if r.requireRecord("SRE-52b").Slots["item.0"].Status != "cancelled" {
+		if r.requireRecord("OPS-52b").Slots["item.0"].Status != "cancelled" {
 			t.Fatal("wait beyond configured threshold did not cancel render slot")
 		}
 	})
 
 	t.Run("short wait on slice comment", func(t *testing.T) {
 		r := newEnrichRig(t, linkOnlySettings(t))
-		r.mustDeliver("aegis.ticket", "ticket-created:SRE-53", createdEvent("SRE-53"), mustTime(t, "2026-11-22T10:00:00Z"))
+		r.mustDeliver("aegis.ticket", "ticket-created:OPS-53", createdEvent("OPS-53"), mustTime(t, "2026-11-22T10:00:00Z"))
 		note := r.takeCommands()[0]
-		beforeData := cloneJSONValue(t, r.requireRecord("SRE-53").Data)
-		deadline := r.requireRecord("SRE-53").Slots["note"].Deadline
+		beforeData := cloneJSONValue(t, r.requireRecord("OPS-53").Data)
+		deadline := r.requireRecord("OPS-53").Slots["note"].Deadline
 		r.sendWaiting(note, mustTime(t, "2026-11-22T10:00:40Z"), mustTime(t, "2026-11-22T10:00:00Z"), 1)
-		record := r.requireRecord("SRE-53")
+		record := r.requireRecord("OPS-53")
 		if record.Slots["note"].Status != "armed" || !record.Slots["note"].Deadline.Equal(deadline) {
 			t.Fatalf("short note wait changed slot: %#v", record.Slots["note"])
 		}
@@ -176,10 +176,10 @@ func TestENR17DegradeToText(t *testing.T) {
 
 	t.Run("query wait defers", func(t *testing.T) {
 		r := newEnrichRig(t, queryOnlySettings(t))
-		commands := startFullPlan(t, r, "SRE-54")
-		before := cloneJSONValue(t, r.requireRecord("SRE-54").Data)
+		commands := startFullPlan(t, r, "OPS-54")
+		before := cloneJSONValue(t, r.requireRecord("OPS-54").Data)
 		r.sendWaiting(commands[0], mustTime(t, "2026-11-22T10:20:00Z"), mustTime(t, "2026-11-22T10:00:00Z"), 1)
-		record := r.requireRecord("SRE-54")
+		record := r.requireRecord("OPS-54")
 		if record.Slots["item.0"].Status != "armed" || !jsonEquivalent(t, before, record.Data) {
 			t.Fatalf("query wait changed process: %#v", record)
 		}
@@ -187,9 +187,9 @@ func TestENR17DegradeToText(t *testing.T) {
 
 	t.Run("all items failed means no comment", func(t *testing.T) {
 		r := newEnrichRig(t, queryOnlySettings(t))
-		commands := startFullPlan(t, r, "SRE-55")
+		commands := startFullPlan(t, r, "OPS-55")
 		r.mustRespond(commands[0], "failed", map[string]any{"outcome": "failed", "items": []any{map[string]any{"key": "q-rate", "outcome": "failed", "error": map[string]any{"class": "transient", "code": "unavailable"}}}}, &effectrt.Error{Class: "transient", Code: "unavailable"}, mustTime(t, "2026-11-22T10:01:00Z"))
-		record := r.requireRecord("SRE-55")
+		record := r.requireRecord("OPS-55")
 		requireDecision(t, record, "failed", "")
 		if planFor(t, record, "full")["outcome"] != "failed" || len(record.Data["pending"].(map[string]any)) != 0 {
 			t.Fatalf("failed plan = %#v", record.Data)
@@ -202,10 +202,10 @@ func TestENR17DegradeToText(t *testing.T) {
 func TestENR18UncertainWritesBecomeText(t *testing.T) {
 	t.Run("comment POST lost", func(t *testing.T) {
 		r := newEnrichRig(t, linkOnlySettings(t))
-		r.mustDeliver("aegis.ticket", "ticket-created:SRE-56", createdEvent("SRE-56"), mustTime(t, "2026-11-22T10:00:00Z"))
+		r.mustDeliver("aegis.ticket", "ticket-created:OPS-56", createdEvent("OPS-56"), mustTime(t, "2026-11-22T10:00:00Z"))
 		note := r.takeCommands()[0]
 		r.mustRespond(note, "failed", map[string]any{"outcome": "failed", "items": []any{map[string]any{"key": "note", "outcome": "failed", "error": map[string]any{"class": "uncertain", "code": "unreconciled"}}}}, &effectrt.Error{Class: "uncertain", Code: "unreconciled"}, mustTime(t, "2026-11-22T10:01:00Z"))
-		if planFor(t, r.requireRecord("SRE-56"), "full")["outcome"] != "uncertain" {
+		if planFor(t, r.requireRecord("OPS-56"), "full")["outcome"] != "uncertain" {
 			t.Fatal("uncertain comment did not end uncertain")
 		}
 		requireNoNewCommands(t, r)
@@ -213,7 +213,7 @@ func TestENR18UncertainWritesBecomeText(t *testing.T) {
 
 	t.Run("uncertain attachment becomes text", func(t *testing.T) {
 		r := newEnrichRig(t, twoItemSettings(t))
-		commands := startFullPlan(t, r, "SRE-57")
+		commands := startFullPlan(t, r, "OPS-57")
 		r.mustRespond(commands[0], "failed", map[string]any{"outcome": "failed", "items": []any{map[string]any{"key": "p-flow", "outcome": "failed", "error": map[string]any{"class": "uncertain", "code": "unreconciled"}}}}, &effectrt.Error{Class: "uncertain", Code: "unreconciled"}, mustTime(t, "2026-11-22T10:01:00Z"))
 		r.mustRespond(commands[1], "ok", completeOutput(commands[1]), nil, mustTime(t, "2026-11-22T10:01:00Z"))
 		note := r.takeCommands()
@@ -228,10 +228,10 @@ func TestENR18UncertainWritesBecomeText(t *testing.T) {
 
 	t.Run("final unconfirmed comment is not resubmitted", func(t *testing.T) {
 		r := newEnrichRig(t, linkOnlySettings(t))
-		r.mustDeliver("aegis.ticket", "ticket-created:SRE-58", createdEvent("SRE-58"), mustTime(t, "2026-11-22T10:00:00Z"))
+		r.mustDeliver("aegis.ticket", "ticket-created:OPS-58", createdEvent("OPS-58"), mustTime(t, "2026-11-22T10:00:00Z"))
 		note := r.takeCommands()[0]
 		r.mustRespond(note, "failed", map[string]any{"outcome": "failed", "items": []any{map[string]any{"key": "note", "outcome": "failed", "error": map[string]any{"class": "expired", "code": "unconfirmed"}}}}, &effectrt.Error{Class: "expired", Code: "unconfirmed"}, mustTime(t, "2026-11-22T10:01:00Z"))
-		if planFor(t, r.requireRecord("SRE-58"), "full")["outcome"] != "failed" {
+		if planFor(t, r.requireRecord("OPS-58"), "full")["outcome"] != "failed" {
 			t.Fatal("final comment failure did not end failed")
 		}
 		requireNoNewCommands(t, r)
@@ -246,7 +246,7 @@ func TestENR19PerPlanDeadline(t *testing.T) {
 		items = append(items, map[string]any{"id": "q-extra", "query": map[string]any{"datasource": "vm", "kind": "metrics_range", "title": "Extra", "template": "up{ {{selector}} }", "matchers": []any{"client_id"}}})
 		family["items"] = items
 		r := newEnrichRig(t, settings)
-		commands := startFullPlan(t, r, "SRE-59")
+		commands := startFullPlan(t, r, "OPS-59")
 		if len(commands) != 6 {
 			t.Fatalf("item calls = %v", sortedCommandModules(commands))
 		}
@@ -264,7 +264,7 @@ func TestENR19PerPlanDeadline(t *testing.T) {
 		if len(note) != 1 || commandModule(note[0]) != "ticket_note" {
 			t.Fatalf("timeout fan-in = %v", sortedCommandModules(note))
 		}
-		record := r.requireRecord("SRE-59")
+		record := r.requireRecord("OPS-59")
 		for _, command := range commands[4:] {
 			if record.Slots[command.Caller.Slot].Status != "timed_out" {
 				t.Fatalf("slot %s = %#v", command.Caller.Slot, record.Slots[command.Caller.Slot])
@@ -285,8 +285,8 @@ func TestENR19PerPlanDeadline(t *testing.T) {
 			t.Fatalf("timeout comment items = %d total, %d degraded", len(noteItems), errorItems)
 		}
 		r.completeCommands(note, mustTime(t, "2026-11-22T10:05:00Z"))
-		if planFor(t, r.requireRecord("SRE-59"), "full")["outcome"] != "partial_timeout" {
-			t.Fatalf("timeout outcome = %#v", planFor(t, r.requireRecord("SRE-59"), "full"))
+		if planFor(t, r.requireRecord("OPS-59"), "full")["outcome"] != "partial_timeout" {
+			t.Fatalf("timeout outcome = %#v", planFor(t, r.requireRecord("OPS-59"), "full"))
 		}
 	})
 }
@@ -294,11 +294,11 @@ func TestENR19PerPlanDeadline(t *testing.T) {
 func TestENR20StaleAndDuplicateResults(t *testing.T) {
 	t.Run("duplicate result", func(t *testing.T) {
 		r := newEnrichRig(t, twoItemSettings(t))
-		commands := startFullPlan(t, r, "SRE-60")
+		commands := startFullPlan(t, r, "OPS-60")
 		r.mustRespond(commands[0], "ok", completeOutput(commands[0]), nil, mustTime(t, "2026-11-22T10:01:00Z"))
-		before := cloneJSONValue(t, r.requireRecord("SRE-60").Data["pending"])
+		before := cloneJSONValue(t, r.requireRecord("OPS-60").Data["pending"])
 		r.mustRespond(commands[0], "ok", completeOutput(commands[0]), nil, mustTime(t, "2026-11-22T10:01:01Z"))
-		after := cloneJSONValue(t, r.requireRecord("SRE-60").Data["pending"])
+		after := cloneJSONValue(t, r.requireRecord("OPS-60").Data["pending"])
 		if !reflect.DeepEqual(before, after) {
 			t.Fatalf("duplicate changed pending: %#v -> %#v", before, after)
 		}
@@ -308,19 +308,19 @@ func TestENR20StaleAndDuplicateResults(t *testing.T) {
 
 	t.Run("stale generation", func(t *testing.T) {
 		r := newEnrichRig(t, twoItemSettings(t))
-		commands := startFullPlan(t, r, "SRE-61")
+		commands := startFullPlan(t, r, "OPS-61")
 		stale := commands[0]
 		stale.Caller.Gen--
 		r.mustRespond(stale, "ok", completeOutput(stale), nil, mustTime(t, "2026-11-22T10:01:00Z"))
 		requireLogReason(t, r, "result dropped", "stale_generation")
-		if len(r.requireRecord("SRE-61").Data["pending"].(map[string]any)) != 0 {
+		if len(r.requireRecord("OPS-61").Data["pending"].(map[string]any)) != 0 {
 			t.Fatal("stale result reached transition")
 		}
 	})
 
 	t.Run("late result after timeout", func(t *testing.T) {
 		r := newEnrichRig(t, twoItemSettings(t))
-		commands := startFullPlan(t, r, "SRE-62")
+		commands := startFullPlan(t, r, "OPS-62")
 		r.fireTimer("slot:" + commands[0].Caller.Slot)
 		r.mustRespond(commands[0], "ok", completeOutput(commands[0]), nil, mustTime(t, "2026-11-22T10:05:00Z"))
 		requireLogReason(t, r, "result dropped", "not_armed")
@@ -331,7 +331,7 @@ func TestENR20StaleAndDuplicateResults(t *testing.T) {
 func TestENR26CallLayeringOfProcess(t *testing.T) {
 	t.Run("process does not render", func(t *testing.T) {
 		r := newEnrichRig(t, twoItemSettings(t))
-		commands := startFullPlan(t, r, "SRE-63")
+		commands := startFullPlan(t, r, "OPS-63")
 		if len(commands) != 2 || commandModule(commands[0]) != "context_alert" {
 			t.Fatalf("root panel calls = %v", sortedCommandModules(commands))
 		}
@@ -347,7 +347,7 @@ func TestENR26CallLayeringOfProcess(t *testing.T) {
 
 	t.Run("summary comment goes through ticket_note", func(t *testing.T) {
 		r := newEnrichRig(t, twoItemSettings(t))
-		commands := startFullPlan(t, r, "SRE-63")
+		commands := startFullPlan(t, r, "OPS-63")
 		r.completeCommands(commands, mustTime(t, "2026-11-22T10:01:00Z"))
 		note := r.takeCommands()
 		if len(note) != 1 || commandModule(note[0]) != "ticket_note" || note[0].Caller.Depth != 1 {
@@ -362,17 +362,17 @@ func TestENR26CallLayeringOfProcess(t *testing.T) {
 func TestENR27SeveralSeriesOnOneTicket(t *testing.T) {
 	t.Run("two clients repeat on one ticket", func(t *testing.T) {
 		r := newEnrichRig(t, testSettings())
-		finishFullPlan(t, r, "SRE-64")
+		finishFullPlan(t, r, "OPS-64")
 		at := mustTime(t, "2026-11-22T10:10:00Z")
-		first := repeatAt(t, "SRE-64", "ticket-repeat:SRE-64:1", at)
+		first := repeatAt(t, "OPS-64", "ticket-repeat:OPS-64:1", at)
 		first["labels"].(map[string]any)["client_id"] = "b"
-		r.mustDeliver("aegis.ticket.repeat", "ticket-repeat:SRE-64:1", first, at)
-		requireDecision(t, r.requireRecord("SRE-64"), "skipped", "min_interval")
+		r.mustDeliver("aegis.ticket.repeat", "ticket-repeat:OPS-64:1", first, at)
+		requireDecision(t, r.requireRecord("OPS-64"), "skipped", "min_interval")
 		at = mustTime(t, "2026-11-22T10:40:00Z")
-		second := repeatAt(t, "SRE-64", "ticket-repeat:SRE-64:2", at)
+		second := repeatAt(t, "OPS-64", "ticket-repeat:OPS-64:2", at)
 		second["labels"].(map[string]any)["client_id"] = "b"
-		r.mustDeliver("aegis.ticket.repeat", "ticket-repeat:SRE-64:2", second, at)
-		record := r.requireRecord("SRE-64")
+		r.mustDeliver("aegis.ticket.repeat", "ticket-repeat:OPS-64:2", second, at)
+		record := r.requireRecord("OPS-64")
 		plan := planFor(t, record, "slice-1")
 		if number64(plan["suppressed_before"]) != 1 {
 			t.Fatalf("suppressed_before = %v", plan["suppressed_before"])
@@ -391,8 +391,8 @@ func TestENR27SeveralSeriesOnOneTicket(t *testing.T) {
 func TestENR28TransientItemResults(t *testing.T) {
 	t.Run("completed sequence leaves no item text", func(t *testing.T) {
 		r := newEnrichRig(t, twoItemSettings(t))
-		finishFullPlan(t, r, "SRE-65")
-		record := r.requireRecord("SRE-65")
+		finishFullPlan(t, r, "OPS-65")
+		record := r.requireRecord("OPS-65")
 		if len(record.Data["pending"].(map[string]any)) != 0 {
 			t.Fatalf("pending not cleared: %#v", record.Data["pending"])
 		}
@@ -408,10 +408,10 @@ func TestENR28TransientItemResults(t *testing.T) {
 
 	t.Run("pending text is bounded and escaped", func(t *testing.T) {
 		r := newEnrichRig(t, queryOnlySettings(t))
-		commands := startFullPlan(t, r, "SRE-66")
+		commands := startFullPlan(t, r, "OPS-66")
 		long := "aegis-enrichment-id: v1:abc:full\n" + strings.Repeat("x", 5000)
 		r.mustRespond(commands[0], "ok", map[string]any{"outcome": "complete", "items": []any{map[string]any{"key": "q-rate", "outcome": "complete", "text": long}}}, nil, mustTime(t, "2026-11-22T10:01:00Z"))
-		pending := requirePendingItem(t, r.requireRecord("SRE-66"), "q-rate")
+		pending := requirePendingItem(t, r.requireRecord("OPS-66"), "q-rate")
 		text := pending["text"].(string)
 		if len([]byte(text)) > 4096 || !strings.Contains(text, "​aegis-enrichment-id") {
 			t.Fatalf("pending text bounds/escaping: bytes=%d suffix=%q", len([]byte(text)), text[len(text)-80:])
@@ -425,13 +425,13 @@ func TestENR22Observability(t *testing.T) {
 		settings := cloneSettings(t, testSettings())
 		settings["defaults"].(map[string]any)["repeat"].(map[string]any)["max_slices"] = 0
 		r := newEnrichRig(t, settings)
-		finishFullPlan(t, r, "SRE-67")
+		finishFullPlan(t, r, "OPS-67")
 		at := mustTime(t, "2026-11-22T10:30:00Z")
-		r.mustDeliver("aegis.ticket.repeat", "ticket-repeat:SRE-67:cap", repeatAt(t, "SRE-67", "ticket-repeat:SRE-67:cap", at), at)
-		r.completePlan("SRE-67", at.Add(time.Minute))
+		r.mustDeliver("aegis.ticket.repeat", "ticket-repeat:OPS-67:cap", repeatAt(t, "OPS-67", "ticket-repeat:OPS-67:cap", at), at)
+		r.completePlan("OPS-67", at.Add(time.Minute))
 		at = mustTime(t, "2026-11-22T11:00:00Z")
-		r.mustDeliver("aegis.ticket.repeat", "ticket-repeat:SRE-67:later", repeatAt(t, "SRE-67", "ticket-repeat:SRE-67:later", at), at)
-		record := r.requireRecord("SRE-67")
+		r.mustDeliver("aegis.ticket.repeat", "ticket-repeat:OPS-67:later", repeatAt(t, "OPS-67", "ticket-repeat:OPS-67:later", at), at)
+		record := r.requireRecord("OPS-67")
 		requireDecision(t, record, "skipped", "max_slices")
 		decision := record.Data["decision"].(map[string]any)
 		if decision["seq"] != "" || decision["outcome"] != "" {
@@ -442,9 +442,9 @@ func TestENR22Observability(t *testing.T) {
 
 	t.Run("suppressed repeat visible in logs", func(t *testing.T) {
 		r := newEnrichRig(t, testSettings())
-		finishFullPlan(t, r, "SRE-68")
+		finishFullPlan(t, r, "OPS-68")
 		at := mustTime(t, "2026-11-22T10:20:00Z")
-		r.mustDeliver("aegis.ticket.repeat", "ticket-repeat:SRE-68:1", repeatAt(t, "SRE-68", "ticket-repeat:SRE-68:1", at), at)
+		r.mustDeliver("aegis.ticket.repeat", "ticket-repeat:OPS-68:1", repeatAt(t, "OPS-68", "ticket-repeat:OPS-68:1", at), at)
 		requireLogReason(t, r, "process transition", "min_interval")
 	})
 
@@ -455,11 +455,11 @@ func TestENR22Observability(t *testing.T) {
 			tokenValue     = "glcbt-abcdef0123456789-not-a-real-token"
 			imageBytes     = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJ"
 		)
-		event := createdEvent("SRE-69")
+		event := createdEvent("OPS-69")
 		event["labels"].(map[string]any)["api_token"] = tokenValue
 		event["annotations"] = map[string]any{"summary": annotationText}
 		event["image"] = map[string]any{"mime": "image/png", "bytes": imageBytes}
-		r.mustDeliver("aegis.ticket", "ticket-created:SRE-69", event, mustTime(t, "2026-11-22T10:00:00Z"))
+		r.mustDeliver("aegis.ticket", "ticket-created:OPS-69", event, mustTime(t, "2026-11-22T10:00:00Z"))
 		commands := r.takeCommands()
 		encoded := fmt.Sprintf("%#v", commands)
 		for _, forbidden := range []string{"grafana.render_panel", "ticket_comment_once", "youtrack.comment"} {
@@ -471,7 +471,7 @@ func TestENR22Observability(t *testing.T) {
 		// annotation text, nor image bytes, even though the incoming event
 		// carried all three (unused token-shaped label, extra annotations and
 		// image members the schema does not define).
-		recordJSON := string(jsonBytes(t, r.requireRecord("SRE-69")))
+		recordJSON := string(jsonBytes(t, r.requireRecord("OPS-69")))
 		for _, forbidden := range []string{tokenValue, "api_token", annotationText, "annotations", imageBytes, "image"} {
 			if strings.Contains(recordJSON, forbidden) {
 				t.Fatalf("enrich record leaked %q: %s", forbidden, recordJSON)
@@ -488,7 +488,7 @@ func TestF975MissingPanelNoteReachesComment(t *testing.T) {
 	for _, note := range []string{"panel_not_found", "dashboard_not_found"} {
 		t.Run(note, func(t *testing.T) {
 			r := newEnrichRig(t, twoItemSettings(t))
-			ticket := "SRE-F975-" + note
+			ticket := "OPS-F975-" + note
 			commands := startFullPlan(t, r, ticket)
 			for _, command := range commands {
 				output := completeOutput(command)

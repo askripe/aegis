@@ -20,20 +20,20 @@ func TestPRIM_20_YouTrackReadPreflight(t *testing.T) {
 		wantReadCalls int
 	}{
 		{name: "Key absent", want: primitive.CheckReport{State: primitive.CheckNotConfigured}},
-		{name: "List ok", issue: "SRE-123", answer: "[]", status: http.StatusOK,
+		{name: "List ok", issue: "OPS-123", answer: "[]", status: http.StatusOK,
 			want: primitive.CheckReport{State: primitive.CheckPassed}, wantReadCalls: 1},
-		{name: "List 404", issue: "SRE-123", answer: `{}`, status: http.StatusNotFound,
+		{name: "List 404", issue: "OPS-123", answer: `{}`, status: http.StatusNotFound,
 			want: primitive.CheckReport{State: primitive.CheckFailed, Reason: "not_found"}, wantReadCalls: 1},
 		// F-937: an API failure of the attachment list reports its code.
-		{name: "List 500", issue: "SRE-123", answer: `{}`, status: http.StatusInternalServerError,
+		{name: "List 500", issue: "OPS-123", answer: `{}`, status: http.StatusInternalServerError,
 			want: primitive.CheckReport{State: primitive.CheckFailed, Reason: primitive.CodeHTTP5xx}, wantReadCalls: 1},
-		{name: "List 401", issue: "SRE-123", answer: `{}`, status: http.StatusUnauthorized,
+		{name: "List 401", issue: "OPS-123", answer: `{}`, status: http.StatusUnauthorized,
 			want: primitive.CheckReport{State: primitive.CheckFailed, Reason: primitive.CodeHTTP401}, wantReadCalls: 1},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			rig := newTestRig(t)
-			path := attachmentsPath("SRE-123", 0)
+			path := attachmentsPath("OPS-123", 0)
 			if test.issue != "" {
 				rig.server.Set(path, testAnswerWithStatus(test.status, test.answer))
 			}

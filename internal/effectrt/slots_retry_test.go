@@ -14,7 +14,7 @@ func TestProcessCommandRetryResolution(t *testing.T) {
 		r.engine.resolver = ResolverFunc(func(context.Context, string) (TargetResolution, error) {
 			return TargetResolution{Status: "available", Queue: true, Retry: manifestRetry}, nil
 		})
-		startEvent(t, r.engine, "SRE-12", "m1", nil)
+		startEvent(t, r.engine, "OPS-12", "m1", nil)
 		command := latestCommand(t, r)
 		if command.Retry != manifestRetry {
 			t.Fatalf("command retry = %#v, want resolved manifest %#v", command.Retry, manifestRetry)
@@ -26,7 +26,7 @@ func TestProcessCommandRetryResolution(t *testing.T) {
 		r.engine.resolver = ResolverFunc(func(context.Context, string) (TargetResolution, error) {
 			return TargetResolution{Status: "available", Retry: RetryPolicy{MaxAttempts: 7}}, nil
 		})
-		startEvent(t, r.engine, "SRE-12", "m1", nil)
+		startEvent(t, r.engine, "OPS-12", "m1", nil)
 		command := latestCommand(t, r)
 		if command.Retry.MaxAttempts != 7 || command.Retry.Backoff != 0 || command.Retry.BackoffMax != 0 {
 			t.Fatalf("zero manifest backoff was replaced: %#v", command.Retry)
@@ -38,7 +38,7 @@ func TestProcessCommandRetryResolution(t *testing.T) {
 		r.engine.resolver = ResolverFunc(func(context.Context, string) (TargetResolution, error) {
 			return TargetResolution{Status: "available", Retry: RetryPolicy{Backoff: 3 * time.Second, BackoffMax: 90 * time.Second}}, nil
 		})
-		startEvent(t, r.engine, "SRE-12", "m1", nil)
+		startEvent(t, r.engine, "OPS-12", "m1", nil)
 		command := latestCommand(t, r)
 		if command.Retry.MaxAttempts != 5 || command.Retry.Backoff != 3*time.Second || command.Retry.BackoffMax != 90*time.Second {
 			t.Fatalf("retry = %#v, want default max_attempts 5 with explicit backoff", command.Retry)
@@ -52,7 +52,7 @@ func TestProcessCommandRetryResolution(t *testing.T) {
 		r.modules[child.def.Name] = child.def
 		fallback := RetryPolicy{MaxAttempts: 5, Backoff: 2 * time.Second, BackoffMax: 60 * time.Second}
 		r.engine.retry = fallback
-		startEvent(t, r.engine, "SRE-12", "m1", nil)
+		startEvent(t, r.engine, "OPS-12", "m1", nil)
 		if got := latestCommand(t, r).Retry; got != fallback {
 			t.Fatalf("module retry = %#v, want explicit fallback %#v", got, fallback)
 		}
@@ -68,7 +68,7 @@ func TestProcessCommandRetryResolution(t *testing.T) {
 		if r.engine.retry != (RetryPolicy{}) {
 			t.Fatalf("engine retry without Dependencies.Retry = %#v, want zero", r.engine.retry)
 		}
-		startEvent(t, r.engine, "SRE-12", "m1", nil)
+		startEvent(t, r.engine, "OPS-12", "m1", nil)
 		if got := latestCommand(t, r).Retry; got != (RetryPolicy{}) {
 			t.Fatalf("module retry = %#v, want the zero policy", got)
 		}

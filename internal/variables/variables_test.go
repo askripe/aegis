@@ -13,7 +13,7 @@ import (
 )
 
 const exampleModule = `
-scope: {kubernetes_cluster_name: gk8seu52, namespace: prod}
+scope: {kubernetes_cluster_name: example-primary, namespace: prod}
 datasources:
   vm: {type: prometheus}
   alerts: vm
@@ -61,7 +61,7 @@ func module(t *testing.T, text string) map[string]any {
 // OpenSpec ID defines their exact format.
 func TestE40VariablesValidatedAtLoad(t *testing.T) {
 	opts := Options{Datasources: map[string]string{"vm": "victoria-metrics"}}
-	if err := Validate("cbridge_prod", module(t, exampleModule), opts); err != nil {
+	if err := Validate("example_prod", module(t, exampleModule), opts); err != nil {
 		t.Fatalf("the example module must be valid: %v", err)
 	}
 	cases := map[string]struct{ from, to, want string }{
@@ -84,8 +84,8 @@ func TestE40VariablesValidatedAtLoad(t *testing.T) {
 			if text == exampleModule {
 				t.Fatalf("case did not change the module: %q", c.from)
 			}
-			err := Validate("cbridge_prod", module(t, text), opts)
-			if err == nil || !strings.Contains(err.Error(), c.want) || !strings.Contains(err.Error(), "cbridge_prod") {
+			err := Validate("example_prod", module(t, text), opts)
+			if err == nil || !strings.Contains(err.Error(), c.want) || !strings.Contains(err.Error(), "example_prod") {
 				t.Fatalf("error %v, want %q naming the module", err, c.want)
 			}
 		})
@@ -135,7 +135,7 @@ func TestE40VariablesCheckedAgainstGrafana(t *testing.T) {
 	defer grafana.Close()
 	values := module(t, exampleModule)
 	results := Check(context.Background(), Grafana{BaseURL: grafana.URL, Token: "invented-test-token",
-		Datasources: map[string]string{"vm": "victoria-metrics"}}, map[string]map[string]any{"cbridge_prod": values})
+		Datasources: map[string]string{"vm": "victoria-metrics"}}, map[string]map[string]any{"example_prod": values})
 	got := map[string]Result{}
 	for _, r := range results {
 		got[r.Kind+":"+r.Name] = r
@@ -151,7 +151,7 @@ func TestE40VariablesCheckedAgainstGrafana(t *testing.T) {
 	}
 	values["dashboards"].(map[string]any)["uproxy"].(map[string]any)["title"] = "Other"
 	results = Check(context.Background(), Grafana{BaseURL: grafana.URL, Token: "invented-test-token",
-		Datasources: map[string]string{"vm": "victoria-metrics"}}, map[string]map[string]any{"cbridge_prod": values})
+		Datasources: map[string]string{"vm": "victoria-metrics"}}, map[string]map[string]any{"example_prod": values})
 	for _, r := range results {
 		if r.Kind == "dashboard" && (r.OK || !strings.Contains(r.Error, `Grafana has title "uProxy"`)) {
 			t.Fatalf("a title mismatch must be reported with Grafana's values: %+v", r)

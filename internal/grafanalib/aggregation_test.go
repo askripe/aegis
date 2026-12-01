@@ -195,7 +195,7 @@ func oneSink(t *testing.T, effects aggregateEffects, target string) effectrt.Com
 func testGRL9RealAggregateCoalescing(t *testing.T) {
 	r1, r2 := newModuleRig(t, "panel_render_attach"), newModuleRig(t, "panel_render_attach")
 	a1, a2 := renderArgs(), renderArgs()
-	a2["params"].(map[string]any)["ticket"] = "SRE-13"
+	a2["params"].(map[string]any)["ticket"] = "OPS-13"
 	a2["params"].(map[string]any)["attachment"] = "aegis-fedcba0987654321-p-flow.png"
 	a2["plan_key"] = "other:full"
 	r1.start(t, a1)
@@ -224,7 +224,7 @@ func testGRL9RealAggregateCoalescing(t *testing.T) {
 	}
 	a1Attach := requireOneCommand(t, r1, "youtrack.attach", "attach")
 	a2Attach := requireOneCommand(t, r2, "youtrack.attach", "attach")
-	if a1Attach.Command.Args["issue"] != "SRE-12" || a2Attach.Command.Args["issue"] != "SRE-13" {
+	if a1Attach.Command.Args["issue"] != "OPS-12" || a2Attach.Command.Args["issue"] != "OPS-13" {
 		t.Fatalf("attachments went to wrong tickets: %#v / %#v", a1Attach.Command.Args, a2Attach.Command.Args)
 	}
 	if !jsonEqual(a1Attach.Command.Args["blob"], blob) || !jsonEqual(a2Attach.Command.Args["blob"], blob) {
@@ -244,7 +244,7 @@ func testGRL9RealAggregateCoalescing(t *testing.T) {
 func testGRL14RealSliceAggregation(t *testing.T) {
 	r1, r2 := newModuleRig(t, "ticket_comment_once"), newModuleRig(t, "ticket_comment_once")
 	a1, a2 := commentArgs(), commentArgs()
-	a1["params"].(map[string]any)["text"] = "summary\n[runbook](https://yt.example/articles/ITI-A-449)\n![panel](attachment:aegis-0123456789abcdef-p-flow.png)"
+	a1["params"].(map[string]any)["text"] = "summary\n[runbook](https://yt.example/articles/example-latency)\n![panel](attachment:aegis-0123456789abcdef-p-flow.png)"
 	a2["params"].(map[string]any)["text"] = "second slice"
 	a2["params"].(map[string]any)["marker"] = "Aegis-Enrichment-ID: v1:0123456789abcdef:slice-1"
 	r1.start(t, a1)
@@ -260,7 +260,7 @@ func testGRL14RealSliceAggregation(t *testing.T) {
 	if !strings.Contains(text, "summary") || !strings.Contains(text, "second slice") {
 		t.Fatalf("merged comment lacks both slices: %q", text)
 	}
-	if !strings.Contains(text, "[runbook](https://yt.example/articles/ITI-A-449)") ||
+	if !strings.Contains(text, "[runbook](https://yt.example/articles/example-latency)") ||
 		!strings.Contains(text, "![panel](attachment:aegis-0123456789abcdef-p-flow.png)") ||
 		strings.Contains(text, "\\[runbook\\]") || strings.Contains(text, "\\!\\[panel\\]") {
 		t.Fatalf("merged comment did not retain prepared Markdown: %q", text)

@@ -19,7 +19,7 @@ import (
 func TestENR21RootStatus(t *testing.T) {
 	t.Run("concurrent repeat events", func(t *testing.T) {
 		r := newEnrichRig(t, testSettings())
-		finishFullPlan(t, r, "SRE-70")
+		finishFullPlan(t, r, "OPS-70")
 		firstEngine := r.engine
 		secondEngine := r.newEngine()
 		at1 := mustTime(t, "2026-11-22T10:31:00Z")
@@ -30,8 +30,8 @@ func TestENR21RootStatus(t *testing.T) {
 			id     string
 			at     time.Time
 		}{
-			{firstEngine, repeatAt(t, "SRE-70", "ticket-repeat:SRE-70:1", at1), "ticket-repeat:SRE-70:1", at1},
-			{secondEngine, repeatAt(t, "SRE-70", "ticket-repeat:SRE-70:2", at2), "ticket-repeat:SRE-70:2", at2},
+			{firstEngine, repeatAt(t, "OPS-70", "ticket-repeat:OPS-70:1", at1), "ticket-repeat:OPS-70:1", at1},
+			{secondEngine, repeatAt(t, "OPS-70", "ticket-repeat:OPS-70:2", at2), "ticket-repeat:OPS-70:2", at2},
 		}
 		var wg sync.WaitGroup
 		errs := make(chan error, 2)
@@ -50,7 +50,7 @@ func TestENR21RootStatus(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		record := r.requireRecord("SRE-70")
+		record := r.requireRecord("OPS-70")
 		planFor(t, record, "slice-1")
 		if number64(record.Data["slices"]) != 1 || number64(record.Data["suppressed"]) != 1 {
 			t.Fatalf("concurrent counters = %#v", record.Data)
@@ -131,7 +131,7 @@ func TestENR23SettingsValidation(t *testing.T) {
 func TestENR24DisableSwitch(t *testing.T) {
 	t.Run("emergency off", func(t *testing.T) {
 		r := newEnrichRig(t, twoItemSettings(t))
-		commands := startFullPlan(t, r, "SRE-71")
+		commands := startFullPlan(t, r, "OPS-71")
 		settings := cloneSettings(t, testSettings())
 		settings["enabled"] = false
 		r.restartWithSettings(settings, "R5")
@@ -142,14 +142,14 @@ func TestENR24DisableSwitch(t *testing.T) {
 		}
 		r.completeCommands(note, mustTime(t, "2026-11-22T10:02:00Z"))
 		at := mustTime(t, "2026-11-22T10:40:00Z")
-		r.mustDeliver("aegis.ticket.repeat", "ticket-repeat:SRE-71:1", repeatAt(t, "SRE-71", "ticket-repeat:SRE-71:1", at), at)
-		requireDecision(t, r.requireRecord("SRE-71"), "skipped", "disabled")
+		r.mustDeliver("aegis.ticket.repeat", "ticket-repeat:OPS-71:1", repeatAt(t, "OPS-71", "ticket-repeat:OPS-71:1", at), at)
+		requireDecision(t, r.requireRecord("OPS-71"), "skipped", "disabled")
 		requireNoNewCommands(t, r)
 	})
 
 	t.Run("profile disable preserves existing plan", func(t *testing.T) {
 		r := newEnrichRig(t, twoItemSettings(t))
-		commands := startFullPlan(t, r, "SRE-72")
+		commands := startFullPlan(t, r, "OPS-72")
 		settings := cloneSettings(t, testSettings())
 		settings["profiles"].([]any)[0].(map[string]any)["enabled"] = false
 		r.restartWithSettings(settings, "R5")
@@ -163,10 +163,10 @@ func TestENR24DisableSwitch(t *testing.T) {
 func TestENR25LongLivedRootAndIdleTimeout(t *testing.T) {
 	t.Run("repeat after expiry", func(t *testing.T) {
 		r := newEnrichRig(t, testSettings())
-		r.seedRecord("SRE-6", "open", "expired", map[string]any{"instance": "old-instance", "slices": 5, "cap_posted": true}, nil)
-		event := repeatEvent("SRE-6", "ticket-repeat:SRE-6:new", "2026-11-28T10:00:00Z")
-		r.mustDeliver("aegis.ticket.repeat", "ticket-repeat:SRE-6:new", event, mustTime(t, "2026-11-28T10:00:00Z"))
-		record := r.requireRecord("SRE-6")
+		r.seedRecord("OPS-6", "open", "expired", map[string]any{"instance": "old-instance", "slices": 5, "cap_posted": true}, nil)
+		event := repeatEvent("OPS-6", "ticket-repeat:OPS-6:new", "2026-11-28T10:00:00Z")
+		r.mustDeliver("aegis.ticket.repeat", "ticket-repeat:OPS-6:new", event, mustTime(t, "2026-11-28T10:00:00Z"))
+		record := r.requireRecord("OPS-6")
 		planFor(t, record, "full")
 		if record.Data["instance"] == "old-instance" || number64(record.Data["slices"]) != 0 || record.Data["cap_posted"] != false {
 			t.Fatalf("expired incarnation retained state: %#v", record.Data)
@@ -186,13 +186,13 @@ func TestENR25LongLivedRootAndIdleTimeout(t *testing.T) {
 
 	t.Run("idle timer rearmed by repeats without slots", func(t *testing.T) {
 		r := newEnrichRig(t, testSettings())
-		resolved := repeatEvent("SRE-10", "ticket-repeat:SRE-10:day0", "2026-11-22T10:00:00Z")
+		resolved := repeatEvent("OPS-10", "ticket-repeat:OPS-10:day0", "2026-11-22T10:00:00Z")
 		resolved["status"] = "resolved"
-		r.mustDeliver("aegis.ticket.repeat", "ticket-repeat:SRE-10:day0", resolved, mustTime(t, "2026-11-22T10:00:00Z"))
-		day5 := repeatEvent("SRE-10", "ticket-repeat:SRE-10:day5", "2026-11-27T10:00:00Z")
+		r.mustDeliver("aegis.ticket.repeat", "ticket-repeat:OPS-10:day0", resolved, mustTime(t, "2026-11-22T10:00:00Z"))
+		day5 := repeatEvent("OPS-10", "ticket-repeat:OPS-10:day5", "2026-11-27T10:00:00Z")
 		day5["status"] = "resolved"
-		r.mustDeliver("aegis.ticket.repeat", "ticket-repeat:SRE-10:day5", day5, mustTime(t, "2026-11-27T10:00:00Z"))
-		record := r.requireRecord("SRE-10")
+		r.mustDeliver("aegis.ticket.repeat", "ticket-repeat:OPS-10:day5", day5, mustTime(t, "2026-11-27T10:00:00Z"))
+		record := r.requireRecord("OPS-10")
 		if len(record.Slots) != 0 {
 			t.Fatalf("setup has armed slots: %#v", record.Slots)
 		}
@@ -207,12 +207,12 @@ func TestENR25LongLivedRootAndIdleTimeout(t *testing.T) {
 			t.Fatalf("idle deadline = %#v", idle)
 		}
 		r.clock.Set(mustTime(t, "2026-12-02T10:00:00Z"))
-		if r.requireRecord("SRE-10").Status != "running" {
+		if r.requireRecord("OPS-10").Status != "running" {
 			t.Fatal("root expired before rearmed deadline")
 		}
 		r.fireTimer("sys:idle")
-		if r.requireRecord("SRE-10").Status != "expired" {
-			t.Fatalf("root status after idle = %s", r.requireRecord("SRE-10").Status)
+		if r.requireRecord("OPS-10").Status != "expired" {
+			t.Fatalf("root status after idle = %s", r.requireRecord("OPS-10").Status)
 		}
 	})
 }
@@ -235,7 +235,7 @@ func TestENR29SettingsLoadChecks(t *testing.T) {
 		{name: "range", want: "min_interval", mutate: func(s string) string { return strings.Replace(s, "min_interval: 30m", "min_interval: 1m", 1) }},
 		{name: "unknown on closed", want: "on_closed", mutate: func(s string) string { return strings.Replace(s, "on_closed: finish", "on_closed: drop", 1) }},
 		{name: "duplicate profile", want: "duplicate profile", mutate: func(s string) string {
-			return strings.Replace(s, "name: cb-rt-order-recv-latency", "name: cb-rt-order-exec-latency", 1)
+			return strings.Replace(s, "name: example-rt-order-recv-latency", "name: example-rt-order-exec-latency", 1)
 		}},
 		{name: "duplicate item", want: "duplicate", mutate: func(s string) string { return strings.Replace(s, "id: p-flow", "id: q-latency", 1) }},
 		{name: "item id grammar", want: "id", mutate: func(s string) string { return strings.Replace(s, "id: p-flow", "id: P!", 1) }},
@@ -253,7 +253,7 @@ func TestENR29SettingsLoadChecks(t *testing.T) {
 			return strings.Replace(s, "matchers: [kubernetes_cluster_name, client_id, pod]", "matchers: [bad-label]", 1)
 		}},
 		{name: "panel missing dashboard", want: "dashboard", mutate: func(s string) string {
-			return strings.Replace(s, "panel: {dashboard: cbridge-v2-orders,", "panel: {", 1)
+			return strings.Replace(s, "panel: {dashboard: example-v2-orders,", "panel: {", 1)
 		}},
 		{name: "snapshot filter without team", want: "filter_labels", mutate: func(s string) string {
 			return strings.Replace(s, "active_alerts: {}", "active_alerts: {filter_labels: [kubernetes_cluster_name]}", 1)
@@ -267,7 +267,7 @@ func TestENR29SettingsLoadChecks(t *testing.T) {
 		{name: "nested profile parameter", want: "params", mutate: func(s string) string {
 			return strings.Replace(s, "params: {c: rt,", "params: {key: '${label.lp_id}', c: rt,", 1)
 		}},
-		{name: "template grammar", want: "enrich.cb-rt-order-exec-latency.q-up", mutate: func(s string) string { return strings.Replace(s, "up{ {{selector}} }", "up{{{matchers}}}", 1) }},
+		{name: "template grammar", want: "enrich.example-rt-order-exec-latency.q-up", mutate: func(s string) string { return strings.Replace(s, "up{ {{selector}} }", "up{{{matchers}}}", 1) }},
 		{name: "base URL mismatch", want: "grafana_base", mutate: func(s string) string { return s }, opts: grafanalib.LoadOptions{Datasources: map[string]string{"vm": "vm-uid"}, GrafanaBaseURL: "https://grafana.other.example"}},
 		{name: "registration failure", want: "registration", mutate: func(s string) string { return s }, opts: grafanalib.LoadOptions{Datasources: map[string]string{"vm": "vm-uid"}, Register: func(grafanalib.TemplateRegistration) error { return fmt.Errorf("registration rejected") }}},
 	} {

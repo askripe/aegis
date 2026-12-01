@@ -12,7 +12,7 @@ func TestCLM6_SourceComesFromTheBody(t *testing.T) {
 	closeSource := func(t *testing.T, hook map[string]any, messageID string) string {
 		t.Helper()
 		h := newClosureHarness(t)
-		h.startKnown(t, "SRE-12", "link.H", "4868")
+		h.startKnown(t, "OPS-12", "link.H", "4868")
 		h.deliver(t, "aegis.in.youtrack.state", messageID, hook)
 		_, command := h.publisher.popCommand(t, "store.get")
 		h.answerStoreIndex(t, command, map[string]any{"link": "link.H", "links": []any{"link.H"}})
@@ -26,7 +26,7 @@ func TestCLM6_SourceComesFromTheBody(t *testing.T) {
 	}
 
 	t.Run("reconcile marks itself in body.source", func(t *testing.T) {
-		body := resolutionBody("SRE-12", true, int64(1795430400000))
+		body := resolutionBody("OPS-12", true, int64(1795430400000))
 		body["source"] = "reconcile"
 		body["by"] = "test"
 		if got := closeSource(t, stateHook(body, "aegis", "youtrack"), "reconcile-body-source"); got != "reconcile" {
@@ -35,7 +35,7 @@ func TestCLM6_SourceComesFromTheBody(t *testing.T) {
 	})
 
 	t.Run("command marks itself in body.source", func(t *testing.T) {
-		body := resolutionBody("SRE-12", true, int64(1795430400000))
+		body := resolutionBody("OPS-12", true, int64(1795430400000))
 		body["source"] = "command"
 		body["by"] = "ivanov"
 		if got := closeSource(t, stateHook(body, "aegis", "youtrack"), "command-body-source"); got != "command" {
@@ -44,13 +44,13 @@ func TestCLM6_SourceComesFromTheBody(t *testing.T) {
 	})
 
 	t.Run("synthetic hook without body.source stays poll", func(t *testing.T) {
-		if got := closeSource(t, stateHook(resolutionBody("SRE-12", true, int64(1795430400000)), "aegis", "youtrack"), "poll-body-source"); got != "poll" {
+		if got := closeSource(t, stateHook(resolutionBody("OPS-12", true, int64(1795430400000)), "aegis", "youtrack"), "poll-body-source"); got != "poll" {
 			t.Fatalf("source = %q, want poll", got)
 		}
 	})
 
 	t.Run("legacy envelope origin member no longer classifies", func(t *testing.T) {
-		hook := stateHook(resolutionBody("SRE-12", true, int64(1795430400000)), "aegis", "youtrack")
+		hook := stateHook(resolutionBody("OPS-12", true, int64(1795430400000)), "aegis", "youtrack")
 		hook["origin"] = "reconcile"
 		if got := closeSource(t, hook, "legacy-envelope-origin"); got != "poll" {
 			t.Fatalf("source = %q, want poll (envelope origin must be ignored)", got)

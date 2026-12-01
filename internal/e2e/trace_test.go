@@ -164,7 +164,7 @@ func (s *successfulCreate) Execute(context.Context, effector.Request) effector.A
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.writes++
-	return effector.AttemptResult{Output: map[string]any{"outcome": "ok", "issue": fmt.Sprintf("SRE-%d", s.writes)}}
+	return effector.AttemptResult{Output: map[string]any{"outcome": "ok", "issue": fmt.Sprintf("OPS-%d", s.writes)}}
 }
 func (s *successfulCreate) Reconcile(context.Context, effector.Request) effector.ReconcileResult {
 	return effector.ReconcileResult{Failure: effector.Failure(effector.ClassPermanent, effector.CodeOperationFailed)}
@@ -193,7 +193,7 @@ states:
   done:
     terminal: true
 transitions:
-  start: '{"state":"creating","data":{},"calls":[{"slot":"create","target":"youtrack.create_issue","args":{"project":"SRE","summary":"trace","description":"trace","marker":"aegis2i" + sha256(event.data.record + ":" + string(event.data.alert)) + "e42"},"timeout":duration("1m")}]}'
+  start: '{"state":"creating","data":{},"calls":[{"slot":"create","target":"youtrack.create_issue","args":{"project":"OPS","summary":"trace","description":"trace","marker":"aegis2i" + sha256(event.data.record + ":" + string(event.data.alert)) + "e42"},"timeout":duration("1m")}]}'
   result: 'slot == "create" && result.status == "ok" ? {"state":"done","data":{},"result":{"outcome":"accepted"}} : {"state":"done","data":{},"result":{"outcome":"failed"}}'
 `
 	if err := os.WriteFile(filepath.Join(dir, "processes", "writer.yaml"), []byte(yaml), 0o600); err != nil {

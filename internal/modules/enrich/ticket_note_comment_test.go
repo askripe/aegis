@@ -16,14 +16,14 @@ import (
 func ticketNoteCommand(t *testing.T, mutation func(params map[string]any)) effectrt.Command {
 	t.Helper()
 	header := map[string]any{
-		"profile": "cb-rt-order-exec-latency", "seq": "full",
+		"profile": "example-rt-order-exec-latency", "seq": "full",
 		"settings_revision": "0123456789abcdefR4",
-		"runbook_url":       "https://yt.example/articles/ITI-A-449",
+		"runbook_url":       "https://yt.example/articles/example-latency",
 		"runbook_prefixes":  []any{"https://yt.example/articles/"},
 		"links_base":        "https://grafana.example/d/orders",
 	}
 	params := map[string]any{
-		"ticket": "SRE-12",
+		"ticket": "OPS-12",
 		"marker": "Aegis-Enrichment-ID: v1:0123456789abcdef:full",
 		"header": header,
 		"items": []any{
@@ -41,14 +41,14 @@ func ticketNoteCommand(t *testing.T, mutation func(params map[string]any)) effec
 		"window":   map[string]any{"from_ms": 1795251600000, "to_ms": 1795256100000},
 		"budget":   map[string]any{"max_renders": 0},
 	}
-	cmdID, effectKey, err := effectrt.CommandIdentity("proc.enrich.enr:v1:ticket-created:SRE-12", "note", 1, "ticket_note", args)
+	cmdID, effectKey, err := effectrt.CommandIdentity("proc.enrich.enr:v1:ticket-created:OPS-12", "note", 1, "ticket_note", args)
 	if err != nil {
 		t.Fatalf("CommandIdentity: %v", err)
 	}
 	return effectrt.Command{
 		V: 1, Kind: "command", CmdID: cmdID, EffectKey: effectKey, Corr: cmdID,
 		Target: "proc", Op: "ticket_note",
-		Caller:  effectrt.Caller{Type: "enrich", PID: "proc.enrich.enr:v1:ticket-created:SRE-12", Slot: "note", Gen: 1, Depth: 1},
+		Caller:  effectrt.Caller{Type: "enrich", PID: "proc.enrich.enr:v1:ticket-created:OPS-12", Slot: "note", Gen: 1, Depth: 1},
 		ReplyTo: "aegis.res.enrich", Args: args, NotAfter: "2026-11-22T10:05:00Z",
 	}
 }
@@ -111,12 +111,12 @@ func TestGRL22CommentHeaderThroughRealTicketNote(t *testing.T) {
 	t.Run("allowed runbook is linked", func(t *testing.T) {
 		text := commentTextOfTicketNote(t, ticketNoteCommand(t, nil))
 		header := headerOf(t, text)
-		for _, want := range []string{"Aegis enrichment: profile cb-rt-order-exec-latency", "plan full", "settings 0123456789ab"} {
+		for _, want := range []string{"Aegis enrichment: profile example-rt-order-exec-latency", "plan full", "settings 0123456789ab"} {
 			if !strings.Contains(header, want) {
 				t.Fatalf("header lacks %q: %s", want, header)
 			}
 		}
-		if !strings.Contains(header, "[runbook](https://yt.example/articles/ITI-A-449)") {
+		if !strings.Contains(header, "[runbook](https://yt.example/articles/example-latency)") {
 			t.Fatalf("allowed runbook was not linked: %s", header)
 		}
 	})
@@ -129,34 +129,34 @@ func TestGRL22CommentHeaderThroughRealTicketNote(t *testing.T) {
 		if strings.Contains(header, "runbook") || strings.Contains(text, "https://yt.example/articles/") {
 			t.Fatalf("absent runbook_url produced a runbook link: %s", header)
 		}
-		if !strings.Contains(header, "profile cb-rt-order-exec-latency") {
+		if !strings.Contains(header, "profile example-rt-order-exec-latency") {
 			t.Fatalf("header lost the profile: %s", header)
 		}
 	})
 	t.Run("foreign host carries no runbook link", func(t *testing.T) {
 		cmd := ticketNoteCommand(t, func(params map[string]any) {
-			params["header"].(map[string]any)["runbook_url"] = "https://evil.example/articles/ITI-A-449"
+			params["header"].(map[string]any)["runbook_url"] = "https://evil.example/articles/example-latency"
 		})
 		text := commentTextOfTicketNote(t, cmd)
 		header := headerOf(t, text)
 		if strings.Contains(header, "[runbook]") || strings.Contains(text, "https://evil.example/") {
 			t.Fatalf("foreign-host runbook was linked: %s", header)
 		}
-		if !strings.Contains(header, "profile cb-rt-order-exec-latency") {
+		if !strings.Contains(header, "profile example-rt-order-exec-latency") {
 			t.Fatalf("header lost the profile: %s", header)
 		}
 	})
 	t.Run("host-lookalike of a host-only prefix carries no runbook link", func(t *testing.T) {
 		cmd := ticketNoteCommand(t, func(params map[string]any) {
 			params["header"].(map[string]any)["runbook_prefixes"] = []any{"https://yt.example"}
-			params["header"].(map[string]any)["runbook_url"] = "https://yt.example.evil.com/articles/ITI-A-449"
+			params["header"].(map[string]any)["runbook_url"] = "https://yt.example.evil.com/articles/example-latency"
 		})
 		text := commentTextOfTicketNote(t, cmd)
 		header := headerOf(t, text)
 		if strings.Contains(header, "[runbook]") || strings.Contains(text, "yt.example.evil.com") {
 			t.Fatalf("lookalike host of the runbook prefix was linked: %s", header)
 		}
-		if !strings.Contains(header, "profile cb-rt-order-exec-latency") {
+		if !strings.Contains(header, "profile example-rt-order-exec-latency") {
 			t.Fatalf("header lost the profile: %s", header)
 		}
 	})
@@ -169,7 +169,7 @@ func TestF1004SmallCommentLimitStillPosts(t *testing.T) {
 	limits := settings["defaults"].(map[string]any)["limits"].(map[string]any)
 	limits["max_comment_bytes"] = 1024
 	r := newEnrichRig(t, settings)
-	commands := startFullPlan(t, r, "SRE-F1004")
+	commands := startFullPlan(t, r, "OPS-F1004")
 	r.completeCommands(commands, mustTime(t, "2026-11-22T10:01:00Z"))
 	note := r.takeCommands()
 	if len(note) != 1 || commandModule(note[0]) != "ticket_note" {

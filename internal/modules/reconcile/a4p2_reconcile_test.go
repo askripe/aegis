@@ -36,7 +36,7 @@ func endlessPages(prefix string) func(effectrt.Command, *testRig) (testEffectRes
 // TestF1068PartialReportNamesWhereCollectionStopped checks RCN-6 and RCN-10. The result, Object
 // Store report, audit event and reply identify the stopped phase and its reason.
 func TestF1068PartialReportNamesWhereCollectionStopped(t *testing.T) {
-	oldSent := map[string]any{"target": "youtrack", "op": "comment", "issue": "SRE-1",
+	oldSent := map[string]any{"target": "youtrack", "op": "comment", "issue": "OPS-1",
 		"sent_at": testBaseTime.Add(-7200000000000).UnixMilli()}
 
 	t.Run("a cut at scan_done reports no sent_no_done", func(t *testing.T) {
@@ -91,7 +91,7 @@ func TestF1068PartialReportNamesWhereCollectionStopped(t *testing.T) {
 		fixtures.scanHook = endlessPages("done.")
 		rig := newTestRig(t, "reconcile", fixtures, nil)
 		run := testRun("force")
-		run["reply_to"] = map[string]any{"source": "youtrack", "issue": "SRE-1", "comment_id": "8-9"}
+		run["reply_to"] = map[string]any{"source": "youtrack", "issue": "OPS-1", "comment_id": "8-9"}
 		if err := rig.start("aegis.reconcile.run", "rcn-run:all:req-1", run); err != nil {
 			t.Fatal(err)
 		}
@@ -157,7 +157,7 @@ func TestF1054SecondSendSettlesBeforeTheRunEnds(t *testing.T) {
 			fixtures := newTestFixtures()
 			fixtures.results["youtrack.comment"] = append([]testEffectResult(nil), test.answers...)
 			rig := newTestRig(t, "reconcile", fixtures, func(settings map[string]any) {
-				settings["report"] = map[string]any{"issue": "SRE-9"}
+				settings["report"] = map[string]any{"issue": "OPS-9"}
 			})
 			if err := rig.start("aegis.reconcile.run", "rcn-run:all:req-1", replyRun()); err != nil {
 				t.Fatal(err)
@@ -187,7 +187,7 @@ func TestF1054SecondSendSettlesBeforeTheRunEnds(t *testing.T) {
 		second := testEffectResult{status: "failed", err: &effectrt.Error{Class: "permanent", Code: "forbidden"}}
 		fixtures.results["youtrack.comment"] = []testEffectResult{failure, second}
 		rig := newTestRig(t, "reconcile", fixtures, func(settings map[string]any) {
-			settings["report"] = map[string]any{"issue": "SRE-9"}
+			settings["report"] = map[string]any{"issue": "OPS-9"}
 		})
 		if err := rig.start("aegis.reconcile.run", "rcn-run:all:req-1", replyRun()); err != nil {
 			t.Fatal(err)
@@ -217,7 +217,7 @@ func TestF1092EveryStateKeepsSinkFailureNull(t *testing.T) {
 	rig := newTestRig(t, "reconcile", fixtures, nil)
 	rig.fireDomain = false
 	run := testRun("force")
-	run["reply_to"] = map[string]any{"source": "youtrack", "issue": "SRE-1", "comment_id": "8-9"}
+	run["reply_to"] = map[string]any{"source": "youtrack", "issue": "OPS-1", "comment_id": "8-9"}
 
 	seen := map[string]bool{}
 	check := func(step string) {

@@ -166,7 +166,7 @@ type externalEffect struct {
 }
 
 func (e *externalEffect) Identify(cmd effector.Command) (effector.Identity, *effector.Error) {
-	return effector.Identity{Project: "SRE", Marker: "v2:test:" + cmd.CmdID}, nil
+	return effector.Identity{Project: "OPS", Marker: "v2:test:" + cmd.CmdID}, nil
 }
 
 func (e *externalEffect) Execute(_ context.Context, request effector.Request) effector.AttemptResult {
@@ -178,7 +178,7 @@ func (e *externalEffect) Execute(_ context.Context, request effector.Request) ef
 			return effector.AttemptResult{Failure: effector.Failure(effector.ClassTimeout, effector.CodeTimeout)}
 		}
 		e.effectPresent = true
-		return effector.AttemptResult{Output: map[string]any{"outcome": "ok", "issue": "SRE-1"}}
+		return effector.AttemptResult{Output: map[string]any{"outcome": "ok", "issue": "OPS-1"}}
 	}
 	if e.alwaysMiss || e.initialMiss {
 		return effector.AttemptResult{Failure: effector.Failure(effector.ClassTimeout, effector.CodeTimeout)}
@@ -190,7 +190,7 @@ func (e *externalEffect) Execute(_ context.Context, request effector.Request) ef
 func (e *externalEffect) Reconcile(context.Context, effector.Request) effector.ReconcileResult {
 	e.reconciles++
 	if e.effectPresent {
-		return effector.ReconcileResult{Found: true, Output: map[string]any{"outcome": "ok", "issue": "SRE-1", "reused": true}}
+		return effector.ReconcileResult{Found: true, Output: map[string]any{"outcome": "ok", "issue": "OPS-1", "reused": true}}
 	}
 	if e.alwaysMiss || e.reconciles > 0 {
 		return effector.ReconcileResult{ReliableMiss: true}
@@ -248,7 +248,7 @@ func (r *processorRig) command(t *testing.T, id string) []byte {
 	command := effector.Command{
 		V: 1, Kind: "command", CmdID: id, EffectKey: "effect-" + id, Corr: "pid.create.1",
 		Target: "youtrack", Op: "create_issue", Caller: effector.Caller{Type: "ticket", PID: "pid", Slot: "create", Gen: 1, Depth: 1},
-		ReplyTo: "aegis.res.ticket", Args: map[string]any{"project": "SRE", "summary": "test"},
+		ReplyTo: "aegis.res.ticket", Args: map[string]any{"project": "OPS", "summary": "test"},
 		IssuedAt: issued, NotAfter: r.now.Add(time.Hour),
 		Retry: effector.Retry{MaxAttempts: 8, Backoff: time.Millisecond, BackoffMax: 2 * time.Millisecond},
 	}
@@ -329,7 +329,7 @@ func TestTask92EffectorFaults(t *testing.T) {
 		rig := newProcessorRig(t, external)
 		command := rig.command(t, "lost-create")
 		result := rig.run(t, command)
-		if result.Status != effector.StatusOK || result.Output["issue"] != "SRE-1" || result.Output["reused"] != true {
+		if result.Status != effector.StatusOK || result.Output["issue"] != "OPS-1" || result.Output["reused"] != true {
 			t.Fatalf("result = %+v", result)
 		}
 		if external.writes != 1 {

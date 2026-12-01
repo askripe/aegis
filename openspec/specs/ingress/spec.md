@@ -132,7 +132,7 @@ Each enabled source SHALL declare `auth.kind`, one of `bearer` (header `Authoriz
 
 ### Requirement: ING-7 — Body limits and validation
 
-Ingress SHALL read at most `ingress.sources.<source>.max_body` (default 4 MiB, never more than the server maximum payload minus 16 KiB); the effective limit SHALL be the smaller of the two, read from the server's `max_payload` at connect time, and ingress SHALL log INFO `body limit` with the effective value at startup. Consequence: with the NATS default `max_payload` of 1 MB the effective limit falls from v1's 4 MiB to about 1 MB and bodies between about 1 MB and 4 MiB SHALL be answered `413`, unless the server's `max_payload` is raised to at least 4 MiB + 16 KiB in the values of the NATS platform component (`MIG-3` step 2; the platform instance `nats-aegis` starts at 1 MiB); the production value is a read-only probe of the server configuration (`probes.md`). A body that cannot be read, is not valid UTF-8 or is not valid JSON SHALL be answered `400` (`MOD-10` rules); a body over the limit `413`. Ingress SHALL validate only what `ING-4` needs; domain validation belongs to the consuming module.
+Ingress SHALL read at most `ingress.sources.<source>.max_body` (default 4 MiB, never more than the server maximum payload minus 16 KiB); the effective limit SHALL be the smaller of the two, read from the server's `max_payload` at connect time, and ingress SHALL log INFO `body limit` with the effective value at startup. Consequence: with the NATS default `max_payload` of 1 MB the effective limit falls from v1's 4 MiB to about 1 MB and bodies between about 1 MB and 4 MiB SHALL be answered `413`, unless the server's `max_payload` is raised to at least 4 MiB + 16 KiB in the values of the NATS platform component (`MIG-3` step 2; the platform instance `platform-nats` starts at 1 MiB); the production value is a read-only probe of the server configuration (`probes.md`). A body that cannot be read, is not valid UTF-8 or is not valid JSON SHALL be answered `400` (`MOD-10` rules); a body over the limit `413`. Ingress SHALL validate only what `ING-4` needs; domain validation belongs to the consuming module.
 
 #### Scenario: Server at the NATS default payload
 
@@ -184,7 +184,7 @@ Hook messages on `aegis.in.youtrack.state` and `aegis.in.youtrack.comment` SHALL
 
 #### Scenario: Synthetic resolution polled late
 
-- **GIVEN** issue CBR-1 was resolved in YouTrack at 10:00:00.000Z and the workflow hook carried `changed_at` of that instant
+- **GIVEN** issue DEMO-1 was resolved in YouTrack at 10:00:00.000Z and the workflow hook carried `changed_at` of that instant
 - **WHEN** a poll at 10:04 finds it resolved and a synthetic resolution is published
 - **THEN** its `changed_at` SHALL be the epoch ms of 10:00:00.000Z, not of 10:04, and the stream SHALL hold one message for the resolution
 

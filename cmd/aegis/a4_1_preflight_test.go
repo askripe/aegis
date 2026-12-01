@@ -15,7 +15,7 @@ import (
 )
 
 // preflightYouTrackUpstream answers the YouTrack preflight probes of the
-// production role; attachments answers GET /api/issues/SRE-1/attachments and
+// production role; attachments answers GET /api/issues/OPS-1/attachments and
 // counts it.
 func preflightYouTrackUpstream(t *testing.T, token string, attachments func(http.ResponseWriter), calls *atomic.Int32) *httptest.Server {
 	t.Helper()
@@ -27,11 +27,11 @@ func preflightYouTrackUpstream(t *testing.T, token string, attachments func(http
 		switch r.URL.Path {
 		case "/api/users/me":
 			_, _ = io.WriteString(w, `{"login":"aegis-bot"}`)
-		case "/api/admin/projects/SRE":
+		case "/api/admin/projects/OPS":
 			_, _ = io.WriteString(w, `{"id":"project-1"}`)
-		case "/api/admin/projects/SRE/customFields":
+		case "/api/admin/projects/OPS/customFields":
 			_, _ = io.WriteString(w, `[{"field":{"name":"Other"}}]`)
-		case "/api/issues/SRE-1/attachments":
+		case "/api/issues/OPS-1/attachments":
 			calls.Add(1)
 			attachments(w)
 		default:
@@ -48,7 +48,7 @@ func youtrackPreflightConfig(t *testing.T, upstreamURL, token, issue string, int
 	cfg := roleTestConfig(t, server.URL(), t.TempDir())
 	cfg.Effector = &config.EffectorConfig{
 		Target: "youtrack", Operations: map[string]config.OperationConfig{},
-		YouTrack:  &config.YouTrackConfig{BaseURL: upstreamURL, Token: token, Projects: []string{"SRE"}, CreateGrace: 10 * time.Second, RepeatMax: 1},
+		YouTrack:  &config.YouTrackConfig{BaseURL: upstreamURL, Token: token, Projects: []string{"OPS"}, CreateGrace: 10 * time.Second, RepeatMax: 1},
 		Preflight: config.PreflightConfig{Interval: interval, YouTrackIssue: issue},
 	}
 	return cfg
@@ -75,11 +75,11 @@ func TestF608PreflightIssueKeyReachesTheReadProbe(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			var calls atomic.Int32
 			upstream := preflightYouTrackUpstream(t, token, test.attachments, &calls)
-			cfg := youtrackPreflightConfig(t, upstream.URL, token, "SRE-1", 40*time.Millisecond)
+			cfg := youtrackPreflightConfig(t, upstream.URL, token, "OPS-1", 40*time.Millisecond)
 			var output lockedBuf
 			startPreflightLogRole(t, cfg, "youtrack", &output)
 			awaitTwoPreflightCheckSets(t, &output, "youtrack", token, []expectedPreflightCheck{
-				{name: "aegis_id_field.SRE", state: "failed", reason: "create_gate_closed"},
+				{name: "aegis_id_field.OPS", state: "failed", reason: "create_gate_closed"},
 				{name: "own_user", state: "passed"},
 				test.read,
 			})
@@ -143,7 +143,7 @@ func TestF881PreflightStartupSetPrecedesTheFirstTick(t *testing.T) {
 		var output lockedBuf
 		startPreflightLogRole(t, cfg, "youtrack", &output)
 		awaitFirstPreflightSet(t, &output, "youtrack", token, []expectedPreflightCheck{
-			{name: "aegis_id_field.SRE", state: "failed", reason: "create_gate_closed"},
+			{name: "aegis_id_field.OPS", state: "failed", reason: "create_gate_closed"},
 			{name: "own_user", state: "passed"},
 			{name: "read", state: "not configured"},
 		}, 5*time.Second)

@@ -132,9 +132,9 @@ func TestIF18EffectorCredentialSources(t *testing.T) {
 
 		content = setV2Scalar(t, v2YAML, "preflight.dashboard_uid", "dashboard-7")
 		content = setV2Scalar(t, content, "preflight.panel_id", "4")
-		content = setV2Scalar(t, content, "preflight.youtrack_issue", "SRE-123")
+		content = setV2Scalar(t, content, "preflight.youtrack_issue", "OPS-123")
 		loaded := mustLoadV2(t, content, []Role{EffectorRole("youtrack")}, env)
-		if loaded.Effector.Preflight.DashboardUID != "dashboard-7" || loaded.Effector.Preflight.PanelID != 4 || loaded.Effector.Preflight.YouTrackIssue != "SRE-123" {
+		if loaded.Effector.Preflight.DashboardUID != "dashboard-7" || loaded.Effector.Preflight.PanelID != 4 || loaded.Effector.Preflight.YouTrackIssue != "OPS-123" {
 			t.Fatalf("preflight settings = %+v", loaded.Effector.Preflight)
 		}
 

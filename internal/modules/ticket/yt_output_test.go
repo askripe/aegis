@@ -14,7 +14,7 @@ import (
 )
 
 // getIssueFields is the field list of the YTE-4 request
-// (openspec/changes/add-aegis-v2/specs/youtrack-effector/spec.md, YTE-4).
+// (openspec/specs/youtrack-effector/spec.md, YTE-4).
 const getIssueFields = "id,idReadable,summary,created,updated,resolved,reporter(login),project(shortName),customFields(name,value(name,login,text)),links(direction,linkType(name,sourceToTarget,targetToSource),issues(idReadable))"
 
 // effectorGetIssueOutput runs the real youtrack.get_issue operation of the
@@ -31,13 +31,13 @@ func effectorGetIssueOutput(t *testing.T, issue string, resolved any, absent boo
 	} else {
 		body, err := json.Marshal(map[string]any{"id": "2-12", "idReadable": issue, "summary": "ticket", "created": int64(1795400000000),
 			"updated": int64(1795400000000), "resolved": resolved, "reporter": map[string]any{"login": "aegis-bot"},
-			"project": map[string]any{"shortName": "SRE"}, "customFields": []any{}, "links": []any{}})
+			"project": map[string]any{"shortName": "OPS"}, "customFields": []any{}, "links": []any{}})
 		if err != nil {
 			t.Fatal(err)
 		}
 		server.Set(path, testyt.Answer{Body: string(body)})
 	}
-	external, err := youtrack.New(youtrack.Config{BaseURL: server.URL(), Projects: []string{"SRE"}, Logger: slog.New(slog.DiscardHandler)})
+	external, err := youtrack.New(youtrack.Config{BaseURL: server.URL(), Projects: []string{"OPS"}, Logger: slog.New(slog.DiscardHandler)})
 	if err != nil {
 		t.Fatal(err)
 	}

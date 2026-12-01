@@ -12,13 +12,13 @@ import (
 )
 
 func closeSpec(keys ...string) groupSpec {
-	return groupSpec{name: "closure", kind: "close", ticket: "SRE-40", from: "closure", keys: keys}
+	return groupSpec{name: "closure", kind: "close", ticket: "OPS-40", from: "closure", keys: keys}
 }
 
 func commandSpec(kind string, keys ...string) groupSpec {
-	ticket := "SRE-12"
+	ticket := "OPS-12"
 	if kind == "close" {
-		ticket = "SRE-40"
+		ticket = "OPS-40"
 	}
 	return groupSpec{name: "command", kind: kind, ticket: ticket, from: "command", keys: keys}
 }
@@ -26,8 +26,8 @@ func commandSpec(kind string, keys ...string) groupSpec {
 func TestTask91aGroupOperations(t *testing.T) {
 	t.Run("two_links_close_in_index_order_and_commit", func(t *testing.T) {
 		rig := newGroupRig(t, closeSpec("K", "H"))
-		rig.seedLink("K", "open", "SRE-40")
-		rig.seedLink("H", "open", "SRE-40")
+		rig.seedLink("K", "open", "OPS-40")
+		rig.seedLink("H", "open", "OPS-40")
 		if err := rig.start("all"); err != nil {
 			t.Fatal(err)
 		}
@@ -35,7 +35,7 @@ func TestTask91aGroupOperations(t *testing.T) {
 			t.Fatal(err)
 		}
 		for _, key := range []string{"K", "H"} {
-			if state, ticket := rig.linkState(key); state != "closed" || ticket != "SRE-40" {
+			if state, ticket := rig.linkState(key); state != "closed" || ticket != "OPS-40" {
 				t.Errorf("link.%s state=%s ticket=%s; data=%s caller=%+v", key, state, ticket, dumpStore(rig.data, "link."), rig.callerResult("all"))
 			}
 		}
@@ -79,7 +79,7 @@ func TestTask91aGroupOperations(t *testing.T) {
 		spec.dropKey = "M"
 		rig := newGroupRig(t, spec)
 		for _, key := range spec.keys {
-			rig.seedLink(key, "open", "SRE-40")
+			rig.seedLink(key, "open", "OPS-40")
 		}
 		if err := rig.start("compensate"); err != nil {
 			t.Fatal(err)
@@ -123,7 +123,7 @@ func TestTask91aGroupOperations(t *testing.T) {
 		spec.dropUndo = "1"
 		rig := newGroupRig(t, spec)
 		for _, key := range spec.keys {
-			rig.seedLink(key, "open", "SRE-40")
+			rig.seedLink(key, "open", "OPS-40")
 		}
 		if err := rig.start("undo-timeout"); err != nil {
 			t.Fatal(err)
@@ -152,15 +152,15 @@ func TestTask91aGroupOperations(t *testing.T) {
 		spec := commandSpec("relink", "A", "B")
 		spec.overrideKey = "B"
 		rig := newGroupRig(t, spec)
-		rig.seedLink("A", "open", "SRE-12")
-		rig.seedLink("B", "open", "SRE-12")
+		rig.seedLink("A", "open", "OPS-12")
+		rig.seedLink("B", "open", "OPS-12")
 		if err := rig.start("relink"); err != nil {
 			t.Fatal(err)
 		}
 		if err := rig.drain(); err != nil {
 			t.Fatal(err)
 		}
-		if state, ticket := rig.linkState("A"); state != "open" || ticket != "SRE-12" {
+		if state, ticket := rig.linkState("A"); state != "open" || ticket != "OPS-12" {
 			t.Fatalf("relink undo A = %s %s", state, ticket)
 		}
 		if result := rig.callerResult("relink"); result["outcome"] != "compensated" {
@@ -176,7 +176,7 @@ func TestTask91aGroupOperations(t *testing.T) {
 		spec.write = []string{"set_state"}
 		spec.failWrite = map[string]bool{"set_state": true}
 		rig := newGroupRig(t, spec)
-		rig.seedLink("K", "open", "SRE-40")
+		rig.seedLink("K", "open", "OPS-40")
 		if err := rig.start("close-write"); err != nil {
 			t.Fatal(err)
 		}
@@ -200,8 +200,8 @@ func TestTask91aGroupOperations(t *testing.T) {
 		spec.write = []string{"link_issues", "set_state"}
 		spec.failWrite = map[string]bool{"link_issues": true}
 		rig := newGroupRig(t, spec)
-		rig.seedLink("A", "open", "SRE-12")
-		rig.seedLink("B", "open", "SRE-12")
+		rig.seedLink("A", "open", "OPS-12")
+		rig.seedLink("B", "open", "OPS-12")
 		if err := rig.start("relink-write"); err != nil {
 			t.Fatal(err)
 		}
@@ -209,7 +209,7 @@ func TestTask91aGroupOperations(t *testing.T) {
 			t.Fatal(err)
 		}
 		for _, key := range []string{"A", "B"} {
-			if state, ticket := rig.linkState(key); state != "open" || ticket != "SRE-12" {
+			if state, ticket := rig.linkState(key); state != "open" || ticket != "OPS-12" {
 				t.Errorf("%s = %s %s after undo", key, state, ticket)
 			}
 		}
@@ -226,7 +226,7 @@ func TestTask91aGroupOperations(t *testing.T) {
 		spec.write = []string{"link_issues", "set_state"}
 		spec.failWrite = map[string]bool{"set_state": true}
 		rig := newGroupRig(t, spec)
-		rig.seedLink("A", "open", "SRE-12")
+		rig.seedLink("A", "open", "OPS-12")
 		if err := rig.start("partial-write"); err != nil {
 			t.Fatal(err)
 		}
@@ -247,7 +247,7 @@ func TestTask91aGroupOperations(t *testing.T) {
 		spec := commandSpec("close", "K")
 		spec.write = []string{"set_state"}
 		rig := newGroupRig(t, spec)
-		rig.seedLink("K", "closed", "SRE-40")
+		rig.seedLink("K", "closed", "OPS-40")
 		if err := rig.start("skipped"); err != nil {
 			t.Fatal(err)
 		}
@@ -268,8 +268,8 @@ func TestTask91aHaltAndResume(t *testing.T) {
 		spec := closeSpec("K", "M")
 		spec.dropKey = "M"
 		rig := newGroupRig(t, spec)
-		rig.seedLink("K", "open", "SRE-40")
-		rig.seedLink("M", "open", "SRE-40")
+		rig.seedLink("K", "open", "OPS-40")
+		rig.seedLink("M", "open", "OPS-40")
 		for _, key := range []string{"one", "two", "three"} {
 			if err := rig.start(key); err != nil {
 				t.Fatal(err)
@@ -331,7 +331,7 @@ func TestTask91aHaltAndResume(t *testing.T) {
 	t.Run("committed_group_resets_consecutive_failures", func(t *testing.T) {
 		spec := closeSpec("K")
 		rig := newGroupRig(t, spec)
-		rig.seedLink("K", "open", "SRE-40")
+		rig.seedLink("K", "open", "OPS-40")
 		rig.catalog.Create(context.Background(), "halt.closure", []byte(`{"failures":2,"halted":false,"last_op":"previous"}`))
 		if err := rig.start("success"); err != nil {
 			t.Fatal(err)

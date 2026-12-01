@@ -36,7 +36,7 @@ data:
           }
         ]
       },
-      "description": "Aegis v2 consumer backlog, hook-path latency, logical store saturation, and dead letters. Queue wait and hook latency use the 300-second storm objective over five-minute windows. NATS server and physical disk metrics remain in SRE-1258.",
+      "description": "Aegis v2 consumer backlog, hook-path latency, logical store saturation, and dead letters. Queue wait and hook latency use the 300-second storm objective over five-minute windows. NATS server and physical disk metrics are the responsibility of the NATS platform.",
       "editable": true,
       "fiscalYearStartMonth": 0,
       "graphTooltip": 1,
@@ -451,7 +451,7 @@ data:
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
-          "description": "Logical AEGIS stream bytes divided by the configured maximum, as observed by aegis. The alert threshold is 70 percent. This is not a NATS server or physical disk metric; those belong to SRE-1258.",
+          "description": "Logical AEGIS stream bytes divided by the configured maximum, as observed by aegis. The alert threshold is 70 percent. This is not a NATS server or physical disk metric; those belong to the NATS platform.",
           "fieldConfig": {
             "defaults": {
               "color": {

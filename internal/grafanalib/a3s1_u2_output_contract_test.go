@@ -126,10 +126,10 @@ func a3u2OutputContractOnShippedProcedures(t *testing.T) {
 			r.reply(t, requireOneCommand(t, r, "grafana.dashboard", "dashboard"), "ok", map[string]any{"outcome": "not_found"}, nil)
 		}, `{"cost":{"calls":1,"renders":0},"items":[{"key":"panel","kind":"panel","note":"dashboard_not_found","outcome":"failed"}],"outcome":"failed"}`},
 		{"panel resolved", "panel_resolve", resolveArgs, func(t *testing.T, r *moduleRig) {
-			r.reply(t, requireOneCommand(t, r, "grafana.dashboard", "dashboard"), "ok", map[string]any{"outcome": "ok", "uid": "cbridge-v2-orders", "panels": []any{map[string]any{"id": 17, "title": "T"}}}, nil)
-		}, `{"cost":{"calls":1,"renders":0},"items":[{"key":"panel","kind":"panel","outcome":"complete","text":"{\"panel_id\":17,\"title\":\"T\",\"uid\":\"cbridge-v2-orders\"}"}],"outcome":"complete"}`},
+			r.reply(t, requireOneCommand(t, r, "grafana.dashboard", "dashboard"), "ok", map[string]any{"outcome": "ok", "uid": "example-v2-orders", "panels": []any{map[string]any{"id": 17, "title": "T"}}}, nil)
+		}, `{"cost":{"calls":1,"renders":0},"items":[{"key":"panel","kind":"panel","outcome":"complete","text":"{\"panel_id\":17,\"title\":\"T\",\"uid\":\"example-v2-orders\"}"}],"outcome":"complete"}`},
 		{"snapshot final failure", "alerts_query", func() map[string]any {
-			return libraryArgs(map[string]any{"matchers": map[string]any{"team": "cbridge", "kubernetes_cluster_name": "gk8seu52"}, "datasource": "vm"})
+			return libraryArgs(map[string]any{"matchers": map[string]any{"team": "example", "kubernetes_cluster_name": "example-primary"}, "datasource": "vm"})
 		}, func(t *testing.T, r *moduleRig) {
 			r.reply(t, requireOneCommand(t, r, "alerts.snapshot", "snapshot"), "failed", nil, &effectrt.Error{Class: "timeout", Code: "deadline"})
 		}, `{"cost":{"calls":1,"renders":0},"items":[{"error":{"class":"timeout","code":"deadline"},"key":"alerts","kind":"active_alerts","outcome":"failed"}],"outcome":"failed"}`},

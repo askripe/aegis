@@ -77,9 +77,9 @@ at `link.<H>`, `ticket` added by ticketing.)
 - **THEN** `link.H` SHALL hold `state: open`, `episode: "42"`, no `ticket`, and `data.link` `link.H`
 
 #### Scenario: v1 reads a v2 link
-- **GIVEN** v2 attached SRE-12 to `link.H` in episode 42
+- **GIVEN** v2 attached OPS-12 to `link.H` in episode 42
 - **WHEN** v1 code reads `link.H` during the rollback window (MIG-8)
-- **THEN** it SHALL see `state` `open`, `episode` `"42"` and `ticket` `SRE-12`
+- **THEN** it SHALL see `state` `open`, `episode` `"42"` and `ticket` `OPS-12`
 
 ### Requirement: LNK-6 — Linking state ownership
 
@@ -211,9 +211,9 @@ value. Subjects SHALL be declared without any shadow prefix (LNM-13).
 - **THEN** it SHALL register process type `link` with consumer `proc-link`, record location `link.<key>` in `data` and no call targets
 
 #### Scenario: Ticketed link stays open without alerts
-- **GIVEN** `link.H` is open with SRE-12 and sees no alert for 30 d
+- **GIVEN** `link.H` is open with OPS-12 and sees no alert for 30 d
 - **WHEN** time passes
-- **THEN** `link.H` SHALL still be `open` with SRE-12 and no `expired` status SHALL be committed
+- **THEN** `link.H` SHALL still be `open` with OPS-12 and no `expired` status SHALL be committed
 
 ### Requirement: LNM-2 — Decision table
 
@@ -246,7 +246,7 @@ firing `aegis.alert` on a `closed` record SHALL be applied as a signal and SHALL
 `link`.
 
 #### Scenario: Reopen after closure
-- **GIVEN** `link.H` is `closed` in episode 42 with ticket SRE-12
+- **GIVEN** `link.H` is `closed` in episode 42 with ticket OPS-12
 - **WHEN** a firing alert with seq 900 arrives
 - **THEN** `link.H` SHALL be `open` in episode `"900"` without `ticket` and one `aegis.link` with `opened: true` SHALL be emitted
 
@@ -303,9 +303,9 @@ add `link.<H>` to the v1 index key `ticket.<T>` by the `add_link` side write (EF
 `rejected {reason: other_ticket, ticket}`; other episode or closed SHALL answer `rejected {reason: stale}`.
 
 #### Scenario: Duplicate attach
-- **GIVEN** `link.H` carries SRE-12
-- **WHEN** `attach SRE-13` arrives
-- **THEN** the link SHALL keep SRE-12 and answer `rejected` `other_ticket` naming SRE-12
+- **GIVEN** `link.H` carries OPS-12
+- **WHEN** `attach OPS-13` arrives
+- **THEN** the link SHALL keep OPS-12 and answer `rejected` `other_ticket` naming OPS-12
 
 ### Requirement: LNM-8 — Close signal
 
@@ -320,8 +320,8 @@ move the link to `closed` in the same way but SHALL record `data.group_op {op, p
 `commit {op}` (LNM-17), so that a compensated close leaves no `aegis.ticket.closed` behind.
 
 #### Scenario: Stale close
-- **GIVEN** `link.H` is open in episode 900 with ticket SRE-40
-- **WHEN** `close {SRE-12, 42}` arrives
+- **GIVEN** `link.H` is open in episode 900 with ticket OPS-40
+- **WHEN** `close {OPS-12, 42}` arrives
 - **THEN** the link SHALL stay open and the answer SHALL be `rejected` `stale`
 
 ### Requirement: LNM-9 — Signals only from declared senders
@@ -401,20 +401,20 @@ can move the link back (LNM-17); the `relink_result` SHALL carry `op`. Because t
 `rejected {reason: stale}` by LNM-8 and SHALL NOT close the link; a resolution of `to` SHALL close it together with every other link bound to `to` (CLM-3).
 
 #### Scenario: Relink to an unbound ticket
-- **GIVEN** `link.H` is open in episode 42 with SRE-12 and no `ticket.SRE-40` exists
-- **WHEN** `relink {from: command, ticket: SRE-12, to: SRE-40, episode: "42"}` arrives
-- **THEN** `link.H` SHALL carry SRE-40, `ticket.SRE-40` SHALL list `link.H` and the answer SHALL be `relinked`
+- **GIVEN** `link.H` is open in episode 42 with OPS-12 and no `ticket.OPS-40` exists
+- **WHEN** `relink {from: command, ticket: OPS-12, to: OPS-40, episode: "42"}` arrives
+- **THEN** `link.H` SHALL carry OPS-40, `ticket.OPS-40` SHALL list `link.H` and the answer SHALL be `relinked`
 
 #### Scenario: Relink to a ticket already bound to another link
-- **GIVEN** `link.K` is open with SRE-40 and `ticket.SRE-40` lists `link.K`
-- **WHEN** a `relink` of `link.H` from SRE-12 to SRE-40 arrives
-- **THEN** the answer SHALL be `relinked`, `link.H` and `link.K` SHALL both carry SRE-40, `ticket.SRE-40` SHALL list `link.K` and `link.H`
-- **AND WHEN** SRE-40 is resolved
+- **GIVEN** `link.K` is open with OPS-40 and `ticket.OPS-40` lists `link.K`
+- **WHEN** a `relink` of `link.H` from OPS-12 to OPS-40 arrives
+- **THEN** the answer SHALL be `relinked`, `link.H` and `link.K` SHALL both carry OPS-40, `ticket.OPS-40` SHALL list `link.K` and `link.H`
+- **AND WHEN** OPS-40 is resolved
 - **THEN** both `link.H` and `link.K` SHALL close
 
 #### Scenario: Old ticket resolved after relink
-- **GIVEN** `link.H` was relinked from SRE-12 to SRE-40
-- **WHEN** `close {SRE-12, 42}` arrives from `closure`
+- **GIVEN** `link.H` was relinked from OPS-12 to OPS-40
+- **WHEN** `close {OPS-12, 42}` arrives from `closure`
 - **THEN** the link SHALL stay open and the answer SHALL be `rejected` `stale`
 
 ### Requirement: LNM-15 — Link check chain («проверить связи»)
@@ -427,9 +427,9 @@ ticket after `relink` (LNM-14), records the binding of each link to the ticket, 
 reports the chain above for each link bound to the ticket.
 
 #### Scenario: Status of an alert's link
-- **GIVEN** alert `AegisRoute` maps to `link.H` open in episode 42 with SRE-12
+- **GIVEN** alert `AegisRoute` maps to `link.H` open in episode 42 with OPS-12
 - **WHEN** the links are checked for that alert
-- **THEN** the result SHALL be `link.H` → episode `"42"` → SRE-12 and no other link SHALL be consulted
+- **THEN** the result SHALL be `link.H` → episode `"42"` → OPS-12 and no other link SHALL be consulted
 
 ### Requirement: LNM-16 — Membership compaction at closure
 
@@ -443,7 +443,7 @@ idempotent: a replay SHALL keep the existing `memberc.` key and delete only keys
 
 #### Scenario: Compaction after cutover
 - **GIVEN** `linking.compact_membership` is true and `link.H` episode 42 has 300 membership keys
-- **WHEN** `close {SRE-12, 42}` commits
+- **WHEN** `close {OPS-12, 42}` commits
 - **THEN** one key `memberc.H.42` SHALL remain for episode 42 and no `member.H.42.*` key SHALL remain
 
 #### Scenario: Compaction disabled during rollback window
@@ -466,16 +466,16 @@ first restore `prev` of the older one and then apply the new step (an unfinished
 kept). The link SHALL make no decision about the operation's outcome; it only applies and undoes single steps.
 
 #### Scenario: Close held until commit
-- **GIVEN** `link.H` is open with SRE-40
-- **WHEN** `close {ticket: SRE-40, op: o1}` and then `commit {op: o1}` arrive
+- **GIVEN** `link.H` is open with OPS-40
+- **WHEN** `close {ticket: OPS-40, op: o1}` and then `commit {op: o1}` arrive
 - **THEN** `link.H` SHALL be `closed` after the first signal and `aegis.ticket.closed` SHALL be emitted only with the commit
 
 #### Scenario: Undo reopens a closed link
-- **GIVEN** `link.H` was closed by `close {ticket: SRE-40, op: o1}` and no commit arrived
+- **GIVEN** `link.H` was closed by `close {ticket: OPS-40, op: o1}` and no commit arrived
 - **WHEN** `undo {op: o1}` arrives
-- **THEN** `link.H` SHALL be `open` with SRE-40 in the same episode, no `aegis.ticket.closed` SHALL have been emitted and the answer SHALL be `undo_result undone`
+- **THEN** `link.H` SHALL be `open` with OPS-40 in the same episode, no `aegis.ticket.closed` SHALL have been emitted and the answer SHALL be `undo_result undone`
 
 #### Scenario: Undo moves a relinked link back
-- **GIVEN** `link.A` was relinked from SRE-12 to SRE-40 by `relink {op: o2}`
+- **GIVEN** `link.A` was relinked from OPS-12 to OPS-40 by `relink {op: o2}`
 - **WHEN** `undo {op: o2}` arrives
-- **THEN** `link.A` SHALL carry SRE-12 again and `ticket.SRE-40` SHALL keep its entry for `link.A`
+- **THEN** `link.A` SHALL carry OPS-12 again and `ticket.OPS-40` SHALL keep its entry for `link.A`

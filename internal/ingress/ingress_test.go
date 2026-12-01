@@ -77,8 +77,8 @@ func TestING_1_IngressRoleBoundary(t *testing.T) {
 		s := newTestServer(t, b, noneSources())
 		requests := []struct{ path, body string }{
 			{AlertmanagerPath, `{"alerts":[]}`},
-			{YouTrackPath, `{"issue":"CBR-1","resolved":true,"changed_at":1}`},
-			{CommentPath, `{"issue":"CBR-1","comment_id":"4-1187"}`},
+			{YouTrackPath, `{"issue":"DEMO-1","resolved":true,"changed_at":1}`},
+			{CommentPath, `{"issue":"DEMO-1","comment_id":"4-1187"}`},
 		}
 		for _, request := range requests {
 			w := performRequest(s, http.MethodPost, request.path, []byte(request.body), nil)
@@ -127,7 +127,7 @@ func TestING_2_HookRoutesAndSubjects(t *testing.T) {
 	t.Run("Comment hook", func(t *testing.T) {
 		b := newFakeBus()
 		s := newTestServer(t, b, noneSources())
-		w := performRequest(s, http.MethodPost, CommentPath, []byte(`{"issue":"CBR-1","comment_id":"4-1187"}`), nil)
+		w := performRequest(s, http.MethodPost, CommentPath, []byte(`{"issue":"DEMO-1","comment_id":"4-1187"}`), nil)
 		if w.Code != http.StatusOK {
 			t.Fatalf("status = %d: %s", w.Code, w.Body.String())
 		}
@@ -282,7 +282,7 @@ func TestING_4_HookDeduplicationKeys(t *testing.T) {
 	t.Run("Same comment through two replicas", func(t *testing.T) {
 		b := newFakeBus()
 		a, replicaB := newTestServer(t, b, noneSources()), newTestServer(t, b, noneSources())
-		body := []byte(`{"issue":"CBR-1","comment_id":"4-1187"}`)
+		body := []byte(`{"issue":"DEMO-1","comment_id":"4-1187"}`)
 		for _, replica := range []*Server{a, replicaB} {
 			if w := performRequest(replica, http.MethodPost, CommentPath, body, nil); w.Code != 200 {
 				t.Fatalf("status = %d", w.Code)
@@ -328,8 +328,8 @@ func TestING_4_HookDeduplicationKeys(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		body := []byte(`{"issue":"CBR-1","resolved":true,"changed_at":123}`)
-		want := "in:" + StateDedupKey("CBR-1", true, 123)
+		body := []byte(`{"issue":"DEMO-1","resolved":true,"changed_at":123}`)
+		want := "in:" + StateDedupKey("DEMO-1", true, 123)
 		for i, replica := range []*Server{first, second} {
 			w := performRequest(replica, http.MethodPost, YouTrackPath, body, nil)
 			if w.Code != http.StatusOK {
@@ -347,8 +347,8 @@ func TestING_4_HookDeduplicationKeys(t *testing.T) {
 	})
 
 	t.Run("State and comment key vectors", func(t *testing.T) {
-		state := StateDedupKey("CBR-1", true, 1700000000000)
-		digest := sha256.Sum256([]byte("CBR-1\ntrue\n1700000000000"))
+		state := StateDedupKey("DEMO-1", true, 1700000000000)
+		digest := sha256.Sum256([]byte("DEMO-1\ntrue\n1700000000000"))
 		if want := "yts:" + fmt.Sprintf("%x", digest[:20]); state != want {
 			t.Fatalf("state key = %q, want %q", state, want)
 		}

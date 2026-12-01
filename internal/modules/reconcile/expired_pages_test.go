@@ -21,7 +21,7 @@ func expiredScanCases() []expiredScanCase {
 	return []expiredScanCase{
 		{name: "F-821 links", bucket: "data", prefix: "link.", seed: func(f *testFixtures) {
 			for i := 0; i < 2; i++ {
-				f.put("data", fmt.Sprintf("link.%064d", i), testLink("closed", "1", fmt.Sprintf("SRE-%d", i+1), testBaseTime.Add(-time.Hour)))
+				f.put("data", fmt.Sprintf("link.%064d", i), testLink("closed", "1", fmt.Sprintf("OPS-%d", i+1), testBaseTime.Add(-time.Hour)))
 			}
 		}, check: func(t *testing.T, rig *testRig, double bool) {
 			if !double && len(rig.commandsFor("youtrack.get_issue")) != 2 {
@@ -31,7 +31,7 @@ func expiredScanCases() []expiredScanCase {
 		{name: "F-822 ticket index", bucket: "data", prefix: "ticket.", seed: func(f *testFixtures) {
 			for i := 0; i < 2; i++ {
 				key := fmt.Sprintf("link.%064d", i)
-				f.put("data", fmt.Sprintf("ticket.SRE-%d", i+1), map[string]any{"link": key, "links": []any{key}})
+				f.put("data", fmt.Sprintf("ticket.OPS-%d", i+1), map[string]any{"link": key, "links": []any{key}})
 			}
 		}, check: func(t *testing.T, rig *testRig, double bool) {
 			if !double && len(rig.commandsFor("youtrack.get_issue")) != 2 {
@@ -40,7 +40,7 @@ func expiredScanCases() []expiredScanCase {
 		}},
 		{name: "F-823 sent", bucket: "effects", prefix: "sent.", seed: func(f *testFixtures) {
 			for i := 0; i < 2; i++ {
-				f.put("effects", fmt.Sprintf("sent.c%d", i+1), map[string]any{"target": "youtrack", "op": "comment", "issue": "SRE-1", "sent_at": testBaseTime.Add(-time.Hour).UnixMilli()})
+				f.put("effects", fmt.Sprintf("sent.c%d", i+1), map[string]any{"target": "youtrack", "op": "comment", "issue": "OPS-1", "sent_at": testBaseTime.Add(-time.Hour).UnixMilli()})
 			}
 		}, check: func(t *testing.T, rig *testRig, double bool) {
 			if !double && fmt.Sprint(rig.fixtures.objects[testInitialReportName].content["counts"].(map[string]any)["sent_no_done"]) != "2" {
@@ -49,7 +49,7 @@ func expiredScanCases() []expiredScanCase {
 		}},
 		{name: "F-824 done", bucket: "effects", prefix: "done.", seed: func(f *testFixtures) {
 			for i := 0; i < 2; i++ {
-				f.put("effects", fmt.Sprintf("sent.c%d", i+1), map[string]any{"target": "youtrack", "op": "comment", "issue": "SRE-1", "sent_at": testBaseTime.Add(-time.Hour).UnixMilli()})
+				f.put("effects", fmt.Sprintf("sent.c%d", i+1), map[string]any{"target": "youtrack", "op": "comment", "issue": "OPS-1", "sent_at": testBaseTime.Add(-time.Hour).UnixMilli()})
 				f.put("effects", fmt.Sprintf("done.c%d", i+1), map[string]any{"outcome": "ok"})
 			}
 		}, check: func(t *testing.T, rig *testRig, double bool) {
@@ -60,7 +60,7 @@ func expiredScanCases() []expiredScanCase {
 		{name: "F-825 proc.command", bucket: "proc", prefix: "proc.command.", seed: func(f *testFixtures) {
 			for i := 0; i < 2; i++ {
 				written := map[string]any{"item": fmt.Sprintf("write:%d", i), "target": "youtrack.set_state"}
-				f.put("proc", fmt.Sprintf("proc.command.c%d", i+1), map[string]any{"data": map[string]any{"ticket": "SRE-1"}, "result": map[string]any{"output": map[string]any{"outcome": "compensation_failed", "not_undone": []any{written}}}})
+				f.put("proc", fmt.Sprintf("proc.command.c%d", i+1), map[string]any{"data": map[string]any{"ticket": "OPS-1"}, "result": map[string]any{"output": map[string]any{"outcome": "compensation_failed", "not_undone": []any{written}}}})
 			}
 		}, check: func(t *testing.T, rig *testRig, double bool) {
 			if !double && fmt.Sprint(rig.fixtures.objects[testInitialReportName].content["counts"].(map[string]any)["state_mismatch"]) != "2" {
@@ -192,7 +192,7 @@ func TestF827IssueReadRetriesIdenticalIssue(t *testing.T) {
 		t.Run(fmt.Sprintf("double=%v", double), func(t *testing.T) {
 			fixtures := newTestFixtures()
 			for i, hash := range []string{testHashA, testHashB} {
-				fixtures.put("data", "link."+hash, testLink("open", "1", fmt.Sprintf("SRE-%d", i+1), testBaseTime.Add(-time.Hour)))
+				fixtures.put("data", "link."+hash, testLink("open", "1", fmt.Sprintf("OPS-%d", i+1), testBaseTime.Add(-time.Hour)))
 			}
 			notFound := testEffectResult{output: map[string]any{"outcome": "not_found"}}
 			expired := testEffectResult{status: "expired", err: &effectrt.Error{Class: "expired", Code: "issue_deadline"}}

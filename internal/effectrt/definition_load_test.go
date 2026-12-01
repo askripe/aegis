@@ -889,10 +889,10 @@ func TestCallableArgsAndOutputSchemas(t *testing.T) {
 	if def.ArgsSchema != "args.json" || def.OutputSchema != "output.json" {
 		t.Fatalf("schema paths: %q %q", def.ArgsSchema, def.OutputSchema)
 	}
-	if err := def.ArgsValidator.Validate(map[string]any{"issue": "SRE-12"}); err != nil {
+	if err := def.ArgsValidator.Validate(map[string]any{"issue": "OPS-12"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := def.ArgsValidator.Validate(map[string]any{"issue": "SRE-12", "extra": true}); err == nil {
+	if err := def.ArgsValidator.Validate(map[string]any{"issue": "OPS-12", "extra": true}); err == nil {
 		t.Error("args additional property accepted")
 	}
 	if err := def.OutputValidator.Validate(map[string]any{"ok": true}); err != nil {

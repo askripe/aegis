@@ -12,18 +12,18 @@ import (
 func TestCMD16_CloseVerb(t *testing.T) {
 	t.Run("close_accepted", func(t *testing.T) {
 		h := newCommandHarness(t)
-		h.comment(t, "8-close", "SRE-12", "ivanov", "/aegis close", "")
-		h.finishIndexAndOneLink(t, "SRE-12", "H", "42")
+		h.comment(t, "8-close", "OPS-12", "ivanov", "/aegis close", "")
+		h.finishIndexAndOneLink(t, "OPS-12", "H", "42")
 		stepPublication := h.publisher.pop(t, "aegis.sig.link")
 		step := decodeCommandPublication(t, stepPublication)
-		if step["signal"] != "close" || step["key"] != "H" || step["ticket"] != "SRE-12" || step["episode"] != "42" || step["from"] != "command" || step["reply_key"] != "yt:8-close" || step["op"] != commandGroupOp(t, h.record(t, "8-close")) {
+		if step["signal"] != "close" || step["key"] != "H" || step["ticket"] != "OPS-12" || step["episode"] != "42" || step["from"] != "command" || step["reply_key"] != "yt:8-close" || step["op"] != commandGroupOp(t, h.record(t, "8-close")) {
 			t.Fatalf("close step = %+v", step)
 		}
 		if got := h.publisher.count("aegis.cmd.youtrack.set_state"); got != 0 {
 			t.Fatalf("YouTrack write preceded the link step: %d", got)
 		}
 		group := commandGroupFromRecord(t, h.record(t, "8-close"))
-		if group["kind"] != "close" || group["ticket"] != "SRE-12" || len(group["write"].([]any)) != 1 {
+		if group["kind"] != "close" || group["ticket"] != "OPS-12" || len(group["write"].([]any)) != 1 {
 			t.Fatalf("close group = %+v", group)
 		}
 		write := group["write"].([]any)[0].(map[string]any)
@@ -51,8 +51,8 @@ func TestCMD16_CloseVerb(t *testing.T) {
 	})
 	t.Run("close_refused_by_workflow", func(t *testing.T) {
 		h := newCommandHarness(t)
-		h.comment(t, "8-close-fail", "SRE-12", "ivanov", "/aegis close", "")
-		h.finishIndexAndOneLink(t, "SRE-12", "H", "42")
+		h.comment(t, "8-close-fail", "OPS-12", "ivanov", "/aegis close", "")
+		h.finishIndexAndOneLink(t, "OPS-12", "H", "42")
 		h.publisher.pop(t, "aegis.sig.link")
 		h.answerGroup(t, "8-close-fail", "H", "closed", "")
 		_, finalWrite := h.publisher.popCommand(t, "youtrack.set_state")
@@ -80,8 +80,8 @@ func TestCMD16_CloseVerb(t *testing.T) {
 	})
 	t.Run("close_skipped_names_reason_without_write", func(t *testing.T) {
 		h := newCommandHarness(t)
-		h.comment(t, "8-close-skip", "SRE-12", "ivanov", "/aegis close", "")
-		h.finishIndexAndOneLink(t, "SRE-12", "H", "42")
+		h.comment(t, "8-close-skip", "OPS-12", "ivanov", "/aegis close", "")
+		h.finishIndexAndOneLink(t, "OPS-12", "H", "42")
 		h.publisher.pop(t, "aegis.sig.link")
 		h.answerGroup(t, "8-close-skip", "H", "rejected", "closed")
 		if got := h.publisher.count("aegis.cmd.youtrack.set_state"); got != 0 {
@@ -98,8 +98,8 @@ func TestCMD16_CloseVerb(t *testing.T) {
 	t.Run("repeated_failures_halt_command_type", func(t *testing.T) {
 		h := newCommandHarness(t)
 		for _, id := range []string{"8-halt-1", "8-halt-2", "8-halt-3"} {
-			h.comment(t, id, "SRE-12", "ivanov", "/aegis close", "")
-			h.finishIndexAndOneLink(t, "SRE-12", "H", "42")
+			h.comment(t, id, "OPS-12", "ivanov", "/aegis close", "")
+			h.finishIndexAndOneLink(t, "OPS-12", "H", "42")
 			h.publisher.pop(t, "aegis.sig.link")
 			h.answerGroup(t, id, "H", "closed", "")
 			_, finalWrite := h.publisher.popCommand(t, "youtrack.set_state")
@@ -121,22 +121,22 @@ func TestCMD17_RelinkVerb(t *testing.T) {
 	startTwoLinkRelink := func(t *testing.T, id string) *commandHarness {
 		t.Helper()
 		h := newCommandHarness(t)
-		h.comment(t, id, "SRE-12", "ivanov", "/aegis relink SRE-40", "")
+		h.comment(t, id, "OPS-12", "ivanov", "/aegis relink OPS-40", "")
 		_, index := h.publisher.popCommand(t, "store.get")
 		h.answerStore(t, index, map[string]any{"link": "link.A", "links": []string{"link.A", "link.B"}})
 		_, first := h.publisher.popCommand(t, "store.get")
-		h.answerStore(t, first, commandLinkValue("SRE-12", "42"))
+		h.answerStore(t, first, commandLinkValue("OPS-12", "42"))
 		_, second := h.publisher.popCommand(t, "store.get")
-		h.answerStore(t, second, commandLinkValue("SRE-12", "43"))
+		h.answerStore(t, second, commandLinkValue("OPS-12", "43"))
 		return h
 	}
 	t.Run("relink_accepted", func(t *testing.T) {
 		h := newCommandHarness(t)
-		h.seedTicket(t, "SRE-40", "link.X")
-		h.comment(t, "8-relink", "SRE-12", "ivanov", "/aegis relink SRE-40", "")
-		h.finishIndexAndOneLink(t, "SRE-12", "H", "42")
+		h.seedTicket(t, "OPS-40", "link.X")
+		h.comment(t, "8-relink", "OPS-12", "ivanov", "/aegis relink OPS-40", "")
+		h.finishIndexAndOneLink(t, "OPS-12", "H", "42")
 		step := decodeCommandPublication(t, h.publisher.pop(t, "aegis.sig.link"))
-		if step["signal"] != "relink" || step["key"] != "H" || step["ticket"] != "SRE-12" || step["to"] != "SRE-40" || step["episode"] != "42" || step["by"] != "ivanov" || step["reply_key"] != "yt:8-relink" || step["op"] != commandGroupOp(t, h.record(t, "8-relink")) {
+		if step["signal"] != "relink" || step["key"] != "H" || step["ticket"] != "OPS-12" || step["to"] != "OPS-40" || step["episode"] != "42" || step["by"] != "ivanov" || step["reply_key"] != "yt:8-relink" || step["op"] != commandGroupOp(t, h.record(t, "8-relink")) {
 			t.Fatalf("relink step = %+v", step)
 		}
 		group := commandGroupFromRecord(t, h.record(t, "8-relink"))
@@ -162,7 +162,7 @@ func TestCMD17_RelinkVerb(t *testing.T) {
 			t.Fatalf("relink closure count = %d", got)
 		}
 		_, reply := h.publisher.popCommand(t, "youtrack.comment")
-		if reply.Args["text"] != "relinked to SRE-40" {
+		if reply.Args["text"] != "relinked to OPS-40" {
 			t.Fatalf("relink reply = %+v", reply.Args)
 		}
 	})
@@ -190,11 +190,11 @@ func TestCMD17_RelinkVerb(t *testing.T) {
 			}
 		}
 		body := decodeCommandPublication(t, h.publisher.pop(t, "aegis.in.youtrack.state"))["body"].(map[string]any)
-		if body["issue"] != "SRE-12" || body["state"] != "Duplicate" {
+		if body["issue"] != "OPS-12" || body["state"] != "Duplicate" {
 			t.Fatalf("old-ticket closure = %+v", body)
 		}
 		_, reply := h.publisher.popCommand(t, "youtrack.comment")
-		if reply.Args["text"] != "relinked to SRE-40" {
+		if reply.Args["text"] != "relinked to OPS-40" {
 			t.Fatalf("two-link reply = %+v", reply.Args)
 		}
 	})
@@ -289,8 +289,8 @@ func TestCMD17_RelinkVerb(t *testing.T) {
 func TestCMD18_ClosureTriggerFromCommands(t *testing.T) {
 	t.Run("close_produces_one_closure", func(t *testing.T) {
 		h := newCommandHarness(t)
-		h.comment(t, "8-close-trigger", "SRE-12", "ivanov", "/aegis close", "")
-		h.finishIndexAndOneLink(t, "SRE-12", "H", "42")
+		h.comment(t, "8-close-trigger", "OPS-12", "ivanov", "/aegis close", "")
+		h.finishIndexAndOneLink(t, "OPS-12", "H", "42")
 		if got := h.publisher.count("aegis.sig.link"); got != 1 {
 			t.Fatalf("close steps = %d", got)
 		}
@@ -301,7 +301,7 @@ func TestCMD18_ClosureTriggerFromCommands(t *testing.T) {
 			t.Fatalf("closure envelope = %+v", envelope)
 		}
 		body := envelope["body"].(map[string]any)
-		if body["source"] != "command" || body["by"] != "ivanov" || body["issue"] != "SRE-12" || body["state"] != "Done" || body["changed_at"] != float64(1795430400123) && body["changed_at"] != int64(1795430400123) {
+		if body["source"] != "command" || body["by"] != "ivanov" || body["issue"] != "OPS-12" || body["state"] != "Done" || body["changed_at"] != float64(1795430400123) && body["changed_at"] != int64(1795430400123) {
 			t.Fatalf("closure body = %+v", body)
 		}
 		if !strings.HasPrefix(envelope["dedup_key"].(string), "yts:") || len(envelope["dedup_key"].(string)) != 44 {
@@ -323,12 +323,12 @@ func TestCMD18_ClosureTriggerFromCommands(t *testing.T) {
 	})
 	t.Run("relink_closes_old_ticket_only", func(t *testing.T) {
 		h := newCommandHarness(t)
-		h.comment(t, "8-relink-trigger", "SRE-12", "ivanov", "/aegis relink SRE-40", "")
-		h.finishIndexAndOneLink(t, "SRE-12", "H", "42")
+		h.comment(t, "8-relink-trigger", "OPS-12", "ivanov", "/aegis relink OPS-40", "")
+		h.finishIndexAndOneLink(t, "OPS-12", "H", "42")
 		h.completeGroupAt(t, "8-relink-trigger", "committed", int64(1795430400999))
 		envelope := decodeCommandPublication(t, h.publisher.pop(t, "aegis.in.youtrack.state"))
 		body := envelope["body"].(map[string]any)
-		if body["issue"] != "SRE-12" || body["state"] != "Duplicate" || body["source"] != "command" {
+		if body["issue"] != "OPS-12" || body["state"] != "Duplicate" || body["source"] != "command" {
 			t.Fatalf("relink old-ticket resolution = %+v", body)
 		}
 		if got := h.publisher.count("aegis.sig.closure"); got != 0 {

@@ -1,36 +1,38 @@
 # Docker verification harness
 
-This directory defines the isolated black-box environment used by Phase 2 of [`production-update-plan.md`](../../production-update-plan.md). It does not contact Kubernetes, production NATS, or a real YouTrack installation.
+This Compose project runs the historical v1 workflow with isolated local dependencies. For v2 verification, use the [root test commands](../../README.md#verify-locally).
 
-The environment contains the recorded candidate image, one file-backed NATS JetStream server, a controlled YouTrack double, and an optional nats-box service. Docker Compose gives the project its own network and named NATS volume.
+The environment contains a v1 image built from the historical checkout, one file-backed NATS JetStream server, a controlled YouTrack double, and an optional nats-box service. Docker Compose gives the project its own network and named NATS volume.
 
 ## Inputs
 
 Copy `secrets.env.example` to the ignored `secrets.env`, replace both placeholders with disposable local values, and restrict the file to its owner. The same `YOUTRACK_TOKEN` value is used by aegis and the double; the double never records request headers.
 
-Set these image variables to the immutable references approved in the execution record:
+Tag a locally built v1 image as `aegis-example:v1`. Set the dependency images to fixed references available to Docker:
 
 ```sh
-export NATS_IMAGE='replace-with-approved-nats-reference'
-export NATSBOX_IMAGE='replace-with-approved-nats-box-reference'
-export PYTHON_IMAGE='replace-with-approved-python-reference'
+export NATS_IMAGE='replace-with-your-nats-reference'
+export NATSBOX_IMAGE='replace-with-your-nats-box-reference'
+export PYTHON_IMAGE='replace-with-your-python-reference'
 ```
 
 Go and Python run only inside containers. The Python image uses only its standard library and the script is mounted read-only.
 
 ## Lifecycle
 
+Run each block from the repository root.
+
 Validate the resolved Compose model before creating resources:
 
 ```sh
-cd /Users/akulikov/aegis/verification/docker
+cd verification/docker
 docker compose --env-file secrets.env config --quiet
 ```
 
 Start the isolated dependencies and candidate:
 
 ```sh
-cd /Users/akulikov/aegis/verification/docker
+cd verification/docker
 docker compose --env-file secrets.env up --detach
 docker compose --env-file secrets.env ps
 ```
@@ -38,7 +40,7 @@ docker compose --env-file secrets.env ps
 The candidate is available only on `127.0.0.1:18080`; the double control API is available only on `127.0.0.1:18081`. Inspect candidate startup without printing container environments:
 
 ```sh
-cd /Users/akulikov/aegis/verification/docker
+cd verification/docker
 docker compose --env-file secrets.env logs --no-color aegis
 ```
 
@@ -51,14 +53,14 @@ curl --silent --show-error http://127.0.0.1:18081/__control/state | jq .
 Stop containers while preserving the NATS volume for restart verification:
 
 ```sh
-cd /Users/akulikov/aegis/verification/docker
+cd verification/docker
 docker compose --env-file secrets.env stop
 ```
 
 Destroy all local verification state after evidence capture:
 
 ```sh
-cd /Users/akulikov/aegis/verification/docker
+cd verification/docker
 docker compose --env-file secrets.env down --volumes --remove-orphans
 ```
 
@@ -79,7 +81,7 @@ A fault body has this form:
 ```json
 {
   "method": "GET",
-  "path": "/api/issues/SRE-1?fields=resolved",
+  "path": "/api/issues/OPS-1?fields=resolved",
   "remaining": 1,
   "status": 503,
   "delay_ms": 0,

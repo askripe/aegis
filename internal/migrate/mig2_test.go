@@ -36,15 +36,15 @@ func TestMIG2_InventoryBeforeCutover(t *testing.T) {
 		}
 		for key, value := range map[string]string{
 			"link.a":           `{"state":"open","episode":"1"}`,
-			"link.b":           `{"state":"open","ticket":"CBR-OK","episode":"2"}`,
-			"link.c":           `{"state":"closed","ticket":"CBR-MISSING","episode":"3"}`,
-			"link.d":           `{"state":"open","ticket":"CBR-OTHER","episode":"4"}`,
-			"link.e":           `{"state":"open","ticket":"CBR-MULTI","episode":"5"}`,
-			"link.f":           `{"state":"closed","ticket":"CBR-MULTI","episode":"6"}`,
-			"ticket.CBR-OK":    `{"link":"link.b"}`,
-			"ticket.CBR-WRONG": `{"link":"link.d"}`,
-			"ticket.CBR-9":     `{"link":"link.absent"}`,
-			"ticket.CBR-MULTI": `{"link":"link.e","links":["link.e","link.f"]}`,
+			"link.b":           `{"state":"open","ticket":"DEMO-OK","episode":"2"}`,
+			"link.c":           `{"state":"closed","ticket":"DEMO-MISSING","episode":"3"}`,
+			"link.d":           `{"state":"open","ticket":"DEMO-OTHER","episode":"4"}`,
+			"link.e":           `{"state":"open","ticket":"DEMO-MULTI","episode":"5"}`,
+			"link.f":           `{"state":"closed","ticket":"DEMO-MULTI","episode":"6"}`,
+			"ticket.DEMO-OK":    `{"link":"link.b"}`,
+			"ticket.DEMO-WRONG": `{"link":"link.d"}`,
+			"ticket.DEMO-9":     `{"link":"link.absent"}`,
+			"ticket.DEMO-MULTI": `{"link":"link.e","links":["link.e","link.f"]}`,
 			"member.a.1.R.0":   `{"link":"link.a","episode":"1","record":"R","alert":0}`,
 		} {
 			if _, err := data.Create(ctx, key, []byte(value)); err != nil {
@@ -168,16 +168,16 @@ func TestMIG2_InventoryBeforeCutover(t *testing.T) {
 		if !reflect.DeepEqual(report.LinksByState, map[string]int{"open": 4, "closed": 2}) {
 			t.Fatalf("links by state = %+v", report.LinksByState)
 		}
-		if !slices.Equal(report.IndexWithoutLink, []string{"CBR-9"}) {
+		if !slices.Equal(report.IndexWithoutLink, []string{"DEMO-9"}) {
 			t.Fatalf("index_without_link = %v", report.IndexWithoutLink)
 		}
 		if !slices.Equal(report.TicketedWithoutIndex, []string{"link.c", "link.d"}) || !slices.Equal(report.OpenWithoutTicket, []string{"link.a"}) {
 			t.Fatalf("missing index/open ticket lists = %v/%v", report.TicketedWithoutIndex, report.OpenWithoutTicket)
 		}
-		if len(report.IndexTicketMismatch) != 1 || report.IndexTicketMismatch[0] != (IndexMismatch{Issue: "CBR-WRONG", Link: "link.d", Ticket: "CBR-OTHER"}) {
+		if len(report.IndexTicketMismatch) != 1 || report.IndexTicketMismatch[0] != (IndexMismatch{Issue: "DEMO-WRONG", Link: "link.d", Ticket: "DEMO-OTHER"}) {
 			t.Fatalf("index mismatches = %+v", report.IndexTicketMismatch)
 		}
-		if len(report.MultiLinkIndexes) != 1 || report.MultiLinkIndexes[0].Issue != "CBR-MULTI" || !slices.Equal(report.MultiLinkIndexes[0].Links, []string{"link.e", "link.f"}) {
+		if len(report.MultiLinkIndexes) != 1 || report.MultiLinkIndexes[0].Issue != "DEMO-MULTI" || !slices.Equal(report.MultiLinkIndexes[0].Links, []string{"link.e", "link.f"}) {
 			t.Fatalf("multi-link indexes = %+v", report.MultiLinkIndexes)
 		}
 		wantArmed := []ArmedSlot{
@@ -228,7 +228,7 @@ func TestMIG2_InventoryBeforeCutover(t *testing.T) {
 		if err := json.Unmarshal(bytes.TrimSpace(stdout.Bytes()), &decoded); err != nil {
 			t.Fatalf("stdout is not one clean JSON report: %v\n%s", err, stdout.String())
 		}
-		if !slices.Equal(decoded.IndexWithoutLink, []string{"CBR-9"}) || !bytes.HasSuffix(stdout.Bytes(), []byte("\n")) {
+		if !slices.Equal(decoded.IndexWithoutLink, []string{"DEMO-9"}) || !bytes.HasSuffix(stdout.Bytes(), []byte("\n")) {
 			t.Fatalf("stdout report lost baseline: %s", stdout.String())
 		}
 	})

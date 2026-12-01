@@ -70,9 +70,9 @@ func TestV2CleanInstallBootstrap(t *testing.T) {
 		switch r.URL.Path {
 		case "/api/users/me":
 			_, _ = io.WriteString(w, `{"login":"aegis-bot"}`)
-		case "/api/admin/projects/SRE/customFields":
+		case "/api/admin/projects/OPS/customFields":
 			_, _ = io.WriteString(w, `[{"field":{"name":"Aegis ID"}}]`)
-		case "/api/admin/projects/SRE":
+		case "/api/admin/projects/OPS":
 			_, _ = io.WriteString(w, `{"id":"project-1"}`)
 		default:
 			t.Errorf("unexpected upstream call during bootstrap: %s %s", r.Method, r.URL.Path)
@@ -87,7 +87,7 @@ func TestV2CleanInstallBootstrap(t *testing.T) {
 	cfg.Host.GrafanaBaseURL = "https://grafana.example"
 	cfg.Host.GrafanaDatasources = map[string]string{"vm": "metrics-test", "loki": "logs-test"}
 	cfg.Effector = &config.EffectorConfig{Target: "youtrack", YouTrack: &config.YouTrackConfig{
-		BaseURL: upstream.URL, Token: ytToken, Projects: []string{"SRE"}, CreateGrace: 10 * time.Second, RepeatMax: 1,
+		BaseURL: upstream.URL, Token: ytToken, Projects: []string{"OPS"}, CreateGrace: 10 * time.Second, RepeatMax: 1,
 	}}
 	logger := slog.New(slog.DiscardHandler)
 	platform, err := openV2Host(ctx, cfg, false, logger)

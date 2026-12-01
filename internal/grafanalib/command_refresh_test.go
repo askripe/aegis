@@ -115,12 +115,12 @@ func testCommandRefreshNoDirectLibraryCall(t *testing.T) {
 	r.deliver(t, "aegis.in.youtrack.comment", "in:ytc:8-125", map[string]any{
 		"v": 1, "kind": "hook", "source": "youtrack", "type": "comment", "dedup_key": "ytc:8-125",
 		"received_at": r.now.Format(time.RFC3339Nano), "ingress": "test-ingress", "principal": "youtrack-workflow",
-		"body": map[string]any{"issue": "SRE-12", "comment_id": "8-125", "author_login": "ivanov", "text": "/aegis refresh\n> Aegis-Comment-ID: v2:command:8-124\n> end quote", "created_ms": r.now.UnixMilli()},
+		"body": map[string]any{"issue": "OPS-12", "comment_id": "8-125", "author_login": "ivanov", "text": "/aegis refresh\n> Aegis-Comment-ID: v2:command:8-124\n> end quote", "created_ms": r.now.UnixMilli()},
 	})
 	index := takeStoreGet(t, r.bus)
 	r.answerStore(t, index, map[string]any{"link": "link.H", "links": []string{"link.H"}})
 	link := takeStoreGet(t, r.bus)
-	r.answerStore(t, link, map[string]any{"state": "open", "ticket": "SRE-12", "episode": "4868"})
+	r.answerStore(t, link, map[string]any{"state": "open", "ticket": "OPS-12", "episode": "4868"})
 	enrich := takeStoreGet(t, r.bus)
 	r.answerStore(t, enrich, map[string]any{"status": "running", "state": "open"})
 	refresh := 0
@@ -136,7 +136,7 @@ func testCommandRefreshNoDirectLibraryCall(t *testing.T) {
 		if err := json.Unmarshal(p.Data, &data); err != nil {
 			t.Fatal(err)
 		}
-		if data["ticket"] != "SRE-12" || data["by"] != "ivanov" {
+		if data["ticket"] != "OPS-12" || data["by"] != "ivanov" {
 			t.Fatalf("refresh data = %#v", data)
 		}
 	}

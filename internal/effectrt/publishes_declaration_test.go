@@ -15,12 +15,12 @@ import (
 func TestD27SyntheticPublicationDeclaration(t *testing.T) {
 	t.Run("type without publishes cannot publish the synthetic hook", func(t *testing.T) {
 		r := newRig(t, rootYAML(`  start: '{"state":"working"}'
-  signal: '{"state":"done","result":{},"publish":[{"subject":"aegis.in.youtrack.state","data":{"issue":"SRE-12"},"msg_id":"in:yts:1"}]}'`))
-		startEvent(t, r.engine, "SRE-12", "m1", nil)
-		if err := r.engine.Handle(context.Background(), Delivery{Subject: "aegis.ticket", Data: []byte(`{"ticket":"SRE-12"}`), MsgID: "m2", Seq: 2}); err != nil {
+  signal: '{"state":"done","result":{},"publish":[{"subject":"aegis.in.youtrack.state","data":{"issue":"OPS-12"},"msg_id":"in:yts:1"}]}'`))
+		startEvent(t, r.engine, "OPS-12", "m1", nil)
+		if err := r.engine.Handle(context.Background(), Delivery{Subject: "aegis.ticket", Data: []byte(`{"ticket":"OPS-12"}`), MsgID: "m2", Seq: 2}); err != nil {
 			t.Fatal(err)
 		}
-		record := currentRecord(t, r, "SRE-12")
+		record := currentRecord(t, r, "OPS-12")
 		if record.Class != "transition_error" || len(r.publisher.bySubject("aegis.in.youtrack.state")) != 0 {
 			t.Fatalf("undeclared synthetic publication was allowed: %#v", record)
 		}
@@ -28,18 +28,18 @@ func TestD27SyntheticPublicationDeclaration(t *testing.T) {
 
 	t.Run("declared publishes allows the synthetic publication", func(t *testing.T) {
 		text := strings.Replace(rootYAML(`  start: '{"state":"working"}'
-  signal: '{"state":"done","result":{},"publish":[{"subject":"aegis.in.youtrack.state","data":{"issue":"SRE-12"},"msg_id":"in:yts:1"}]}'`),
+  signal: '{"state":"done","result":{},"publish":[{"subject":"aegis.in.youtrack.state","data":{"issue":"OPS-12"},"msg_id":"in:yts:1"}]}'`),
 			"targets:", "publishes: [aegis.in.youtrack.state]\ntargets:", 1)
 		r := newRig(t, text)
-		startEvent(t, r.engine, "SRE-12", "m1", nil)
-		if err := r.engine.Handle(context.Background(), Delivery{Subject: "aegis.ticket", Data: []byte(`{"ticket":"SRE-12"}`), MsgID: "m2", Seq: 2}); err != nil {
+		startEvent(t, r.engine, "OPS-12", "m1", nil)
+		if err := r.engine.Handle(context.Background(), Delivery{Subject: "aegis.ticket", Data: []byte(`{"ticket":"OPS-12"}`), MsgID: "m2", Seq: 2}); err != nil {
 			t.Fatal(err)
 		}
 		publications := r.publisher.bySubject("aegis.in.youtrack.state")
 		if len(publications) != 1 || publications[0].MsgID != "in:yts:1" {
 			t.Fatalf("declared synthetic publication missing: %+v", publications)
 		}
-		if currentRecord(t, r, "SRE-12").Status != "completed" {
+		if currentRecord(t, r, "OPS-12").Status != "completed" {
 			t.Fatal("declared synthetic publication did not commit")
 		}
 	})

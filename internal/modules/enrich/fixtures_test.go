@@ -38,8 +38,8 @@ func testCreated(ticket string) map[string]any {
 	return map[string]any{
 		"schema_version": 1, "ticket": ticket, "link": "link.abc", "episode": "42",
 		"alertname": "Latency", "labels": map[string]any{
-			"kubernetes_cluster_name": "prod-cluster", "namespace": "prod", "client_id": "a", "team": "cbridge", "category": "latency", "pod": "p-1",
+			"kubernetes_cluster_name": "prod-cluster", "namespace": "prod", "client_id": "a", "team": "example", "category": "latency", "pod": "p-1",
 		},
-		"starts_at": "2026-11-22T10:00:00Z", "created_at": "2026-11-22T10:00:00Z", "runbook_url": "https://yt.example/articles/ITI-A-449",
+		"starts_at": "2026-11-22T10:00:00Z", "created_at": "2026-11-22T10:00:00Z", "runbook_url": "https://yt.example/articles/example-latency",
 	}
 }

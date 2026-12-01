@@ -43,9 +43,9 @@ func (yt *cleanWorkflowYouTrack) ServeHTTP(w http.ResponseWriter, r *http.Reques
 	switch r.URL.Path {
 	case "/api/users/me":
 		response = map[string]any{"login": "aegis-bot"}
-	case "/api/admin/projects/SRE/customFields":
+	case "/api/admin/projects/OPS/customFields":
 		response = []any{map[string]any{"field": map[string]any{"name": "Aegis ID"}}}
-	case "/api/admin/projects/SRE":
+	case "/api/admin/projects/OPS":
 		response = map[string]any{"id": "project-1"}
 	case "/api/issues":
 		if r.Method == http.MethodPost {
@@ -55,11 +55,11 @@ func (yt *cleanWorkflowYouTrack) ServeHTTP(w http.ResponseWriter, r *http.Reques
 				return
 			}
 			yt.creates++
-			name := fmt.Sprintf("SRE-%d", yt.creates)
+			name := fmt.Sprintf("OPS-%d", yt.creates)
 			issue["id"] = fmt.Sprintf("1-%d", yt.creates)
 			issue["idReadable"] = name
 			issue["created"] = time.Now().UnixMilli()
-			issue["project"] = map[string]any{"shortName": "SRE"}
+			issue["project"] = map[string]any{"shortName": "OPS"}
 			issue["reporter"] = map[string]any{"login": "aegis-bot"}
 			yt.issues[name] = issue
 			if yt.creates == 1 && !yt.respondToFirstCreate {
@@ -207,7 +207,7 @@ func TestV2CleanInstallWorkflow(t *testing.T) {
 		AuthKind: "header", AuthHeader: "X-Aegis-Token", Secrets: map[string]string{"workflow": "test-workflow"},
 	}
 	cfg.Effector = &config.EffectorConfig{Target: "youtrack", YouTrack: &config.YouTrackConfig{
-		BaseURL: upstream.URL, Token: ytToken, Projects: []string{"SRE"}, CreateGrace: 10 * time.Second, RepeatMax: 1,
+		BaseURL: upstream.URL, Token: ytToken, Projects: []string{"OPS"}, CreateGrace: 10 * time.Second, RepeatMax: 1,
 	}}
 	cfg.Effectors = make(map[string]*config.EffectorConfig)
 	for _, target := range []string{"grafana", "metrics", "logs", "alerts"} {
@@ -351,7 +351,7 @@ func TestV2CleanInstallWorkflow(t *testing.T) {
 	stopA()
 	waitFor("first issue did not attach", func() bool {
 		link := readLink()
-		return link.State == "open" && link.Ticket == "SRE-1"
+		return link.State == "open" && link.Ticket == "OPS-1"
 	})
 	first := readLink()
 	yt.mu.Lock()
@@ -374,13 +374,13 @@ func TestV2CleanInstallWorkflow(t *testing.T) {
 			return false
 		})
 	}
-	waitForEnrichment("SRE-1", 1)
+	waitForEnrichment("OPS-1", 1)
 
 	post(b, ingress.AlertmanagerPath, alert(2), http.StatusOK)
 	waitFor("repeat comment was not sent", func() bool {
 		yt.mu.Lock()
 		defer yt.mu.Unlock()
-		comments := yt.comments["SRE-1"]
+		comments := yt.comments["OPS-1"]
 		return len(comments) == 2 && strings.Contains(comments[1]["text"].(string), "yt_repeat") && strings.Contains(comments[1]["text"].(string), "CleanInstallAlert")
 	})
 	if link := readLink(); link != first {
@@ -388,14 +388,14 @@ func TestV2CleanInstallWorkflow(t *testing.T) {
 	}
 	changedAt := time.Now().UnixMilli()
 	stateBody := func(stamp int64) string {
-		return fmt.Sprintf(`{"issue":"SRE-1","resolved":true,"changed_at":%d}`, stamp)
+		return fmt.Sprintf(`{"issue":"OPS-1","resolved":true,"changed_at":%d}`, stamp)
 	}
 	stream, err := conn.JetStream().Stream(ctx, "AEGIS")
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, invalid := range []string{
-		`{"issue":"SRE-1","resolved":true}`,
+		`{"issue":"OPS-1","resolved":true}`,
 		fmt.Sprintf(`{"issue":"","resolved":true,"changed_at":%d}`, changedAt),
 	} {
 		post(b, ingress.YouTrackPath, invalid, http.StatusBadRequest)
@@ -404,7 +404,7 @@ func TestV2CleanInstallWorkflow(t *testing.T) {
 		}
 	}
 	yt.mu.Lock()
-	yt.issues["SRE-1"]["resolved"] = changedAt
+	yt.issues["OPS-1"]["resolved"] = changedAt
 	yt.mu.Unlock()
 	post(b, ingress.YouTrackPath, stateBody(changedAt), http.StatusOK)
 	waitFor("resolution did not close the original episode", func() bool {
@@ -432,15 +432,15 @@ func TestV2CleanInstallWorkflow(t *testing.T) {
 	if compacted := memberEntries("memberc." + hash + "."); len(compacted) != 0 {
 		t.Fatalf("clean install compacted membership: %+v", compacted)
 	}
-	checkTicketIndex("SRE-1")
+	checkTicketIndex("OPS-1")
 
 	post(b, ingress.AlertmanagerPath, alert(3), http.StatusOK)
 	waitFor("new firing did not open a new episode", func() bool {
 		link := readLink()
-		return link.State == "open" && link.Ticket == "SRE-2" && link.Episode != first.Episode
+		return link.State == "open" && link.Ticket == "OPS-2" && link.Episode != first.Episode
 	})
 	newEpisode := readLink()
-	waitForEnrichment("SRE-2", 2)
+	waitForEnrichment("OPS-2", 2)
 	if !post(b, ingress.YouTrackPath, stateBody(changedAt), http.StatusOK) {
 		t.Fatal("same close event was not deduplicated")
 	}
@@ -467,11 +467,11 @@ func TestV2CleanInstallWorkflow(t *testing.T) {
 	if link := readLink(); link != newEpisode {
 		t.Fatalf("stale callback changed the new episode: %+v -> %+v", newEpisode, link)
 	}
-	checkTicketIndex("SRE-1")
-	checkTicketIndex("SRE-2")
+	checkTicketIndex("OPS-1")
+	checkTicketIndex("OPS-2")
 	yt.mu.Lock()
 	created = yt.creates
-	comments := len(yt.comments["SRE-1"]) + len(yt.comments["SRE-2"])
+	comments := len(yt.comments["OPS-1"]) + len(yt.comments["OPS-2"])
 	yt.mu.Unlock()
 	if created != 2 || comments != 3 || countRecords() != 3 {
 		t.Fatalf("final counts: issues=%d comments=%d records=%d", created, comments, countRecords())

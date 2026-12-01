@@ -86,9 +86,9 @@ listen: {subject: aegis.link}
 steps:
   - do: emit
     name: emitted
-    key: '"ticket_created.SRE-12"'
+    key: '"ticket_created.OPS-12"'
     subject: aegis.ticket
-    msg_id: '"ticket-created:SRE-12"'
+    msg_id: '"ticket-created:OPS-12"'
     data: '{"link":"link.H","labels":{"small":"x","large":"REPLACE"}}'
     bound: {member: labels, value_max_bytes: 1024, total_max_bytes: 16384}
 `
@@ -110,7 +110,7 @@ func TestPRC9CurrentStepSetAndEmit(t *testing.T) {
 			strings.Replace(emitProcedure, "value_max_bytes: 1024", "value_max_bytes: 0", 1),
 			strings.Replace(emitProcedure, "value_max_bytes: 1024", "value_max_bytes: 'size(\"x\")'", 1),
 			strings.Replace(emitProcedure, "subject: aegis.ticket", "subject: other.ticket", 1),
-			strings.Replace(emitProcedure, "    msg_id: '\"ticket-created:SRE-12\"'\n", "", 1),
+			strings.Replace(emitProcedure, "    msg_id: '\"ticket-created:OPS-12\"'\n", "", 1),
 		}
 		for _, text := range cases {
 			if err := loadProcedureFailure(t, text); !errors.Is(err, procedure.ErrInvalid) {
@@ -126,7 +126,7 @@ func TestPRC9CurrentStepSetAndEmit(t *testing.T) {
 		if _, err := e.run("ticket", `{}`, 7); err != nil {
 			t.Fatal(err)
 		}
-		entry := outbox.entries["ticket_created.SRE-12"]
+		entry := outbox.entries["ticket_created.OPS-12"]
 		var data map[string]any
 		if err := json.Unmarshal(entry.Data, &data); err != nil {
 			t.Fatal(err)
@@ -138,7 +138,7 @@ func TestPRC9CurrentStepSetAndEmit(t *testing.T) {
 		if labels["small"] != "x" || data["labels_truncated"] != true || data["created_at"] != "2026-11-22T10:00:00.123Z" {
 			t.Fatalf("stored data: %s", entry.Data)
 		}
-		if entry.CreatedAt != "2026-11-22T10:00:00.123Z" || entry.State != OutboxReady || entry.MsgID != "ticket-created:SRE-12" {
+		if entry.CreatedAt != "2026-11-22T10:00:00.123Z" || entry.State != OutboxReady || entry.MsgID != "ticket-created:OPS-12" {
 			t.Fatalf("entry: %+v", entry)
 		}
 	})
@@ -231,7 +231,7 @@ func TestPRC10OrderedRunAndRestart(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		want := []string{"stage:ticket_created.SRE-12", "ready:ticket_created.SRE-12", "flush:ticket_created.SRE-12"}
+		want := []string{"stage:ticket_created.OPS-12", "ready:ticket_created.OPS-12", "flush:ticket_created.OPS-12"}
 		if strings.Join(outbox.calls, ",") != strings.Join(want, ",") {
 			t.Fatalf("calls: %v", outbox.calls)
 		}
@@ -308,7 +308,7 @@ steps:
 		if _, err := e.run("ticket", `{}`, 7); err == nil {
 			t.Fatal("failure after staging did not request redelivery")
 		}
-		stored, err := memory.Get(context.Background(), "ticket_created.SRE-12")
+		stored, err := memory.Get(context.Background(), "ticket_created.OPS-12")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -326,13 +326,13 @@ steps:
 			t.Fatal(err)
 		}
 		published := e.bus.published()
-		if len(published) != 2 || published[1].id != "ticket-created:SRE-12" {
+		if len(published) != 2 || published[1].id != "ticket-created:OPS-12" {
 			t.Fatalf("fixed-ID publication: %+v", published)
 		}
 		if !strings.Contains(published[1].data, `"created_at":"2026-11-22T10:00:00.123Z"`) || strings.Contains(published[1].data, "11:00:00") {
 			t.Fatalf("replay changed first creation time: %s", published[1].data)
 		}
-		if _, err := memory.Get(context.Background(), "ticket_created.SRE-12"); !errors.Is(err, store.ErrNotFound) {
+		if _, err := memory.Get(context.Background(), "ticket_created.OPS-12"); !errors.Is(err, store.ErrNotFound) {
 			t.Fatalf("flushed replay entry was not deleted: %v", err)
 		}
 	})
@@ -448,32 +448,32 @@ func TestStoreOutboxReplayCASAndTrace(t *testing.T) {
 	eventBus := &extendedFakeBus{fakeBus: &fakeBus{r: recorder}}
 	outbox := NewStoreOutbox(memory, eventBus, newLogger(&logBuf{}))
 	entry := OutboxEntry{
-		Subject: "aegis.ticket", MsgID: "ticket-created:SRE-12", Data: json.RawMessage(`{"ticket":"SRE-12"}`),
+		Subject: "aegis.ticket", MsgID: "ticket-created:OPS-12", Data: json.RawMessage(`{"ticket":"OPS-12"}`),
 		CreatedAt: "2026-11-22T10:00:00.000Z", State: OutboxStaged,
 		Traceparent: "00-0123456789abcdef0123456789abcdef-0123456789abcdef-01", Tracestate: "vendor=value",
 	}
-	if err := outbox.Stage(context.Background(), "ticket_created.SRE-12", entry); err != nil {
+	if err := outbox.Stage(context.Background(), "ticket_created.OPS-12", entry); err != nil {
 		t.Fatal(err)
 	}
 	replay := entry
 	replay.Data = json.RawMessage(`{"changed":true}`)
-	if err := outbox.Stage(context.Background(), "ticket_created.SRE-12", replay); err != nil {
+	if err := outbox.Stage(context.Background(), "ticket_created.OPS-12", replay); err != nil {
 		t.Fatal(err)
 	}
-	if err := outbox.MarkReady(context.Background(), "ticket_created.SRE-12"); err != nil {
+	if err := outbox.MarkReady(context.Background(), "ticket_created.OPS-12"); err != nil {
 		t.Fatal(err)
 	}
-	if err := outbox.MarkReady(context.Background(), "ticket_created.SRE-12"); err != nil {
+	if err := outbox.MarkReady(context.Background(), "ticket_created.OPS-12"); err != nil {
 		t.Fatal(err)
 	}
-	if err := outbox.Flush(context.Background(), "ticket_created.SRE-12"); err != nil {
+	if err := outbox.Flush(context.Background(), "ticket_created.OPS-12"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := memory.Get(context.Background(), "ticket_created.SRE-12"); !errors.Is(err, store.ErrNotFound) {
+	if _, err := memory.Get(context.Background(), "ticket_created.OPS-12"); !errors.Is(err, store.ErrNotFound) {
 		t.Fatalf("published entry was not deleted: %v", err)
 	}
 	published := eventBus.published()
-	if len(published) != 1 || published[0].id != entry.MsgID || published[0].data != `{"ticket":"SRE-12"}` {
+	if len(published) != 1 || published[0].id != entry.MsgID || published[0].data != `{"ticket":"OPS-12"}` {
 		t.Fatalf("publication: %+v", published)
 	}
 	if eventBus.trace.Traceparent != entry.Traceparent || eventBus.trace.Tracestate != entry.Tracestate {

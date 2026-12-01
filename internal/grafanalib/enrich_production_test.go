@@ -152,7 +152,7 @@ func TestWFProductionEnrichSettingsPath(t *testing.T) {
 
 	t.Run("two-kinds item is rejected by the production schema naming the item", func(t *testing.T) {
 		broken := strings.Replace(shipped, "- {id: alerts, active_alerts: {}}",
-			"- {id: alerts, active_alerts: {}, panel: {dashboard: cbridge-v2-orders, title: Two}}", 1)
+			"- {id: alerts, active_alerts: {}, panel: {dashboard: example-v2-orders, title: Two}}", 1)
 		if broken == shipped {
 			t.Fatal("patch did not apply")
 		}
@@ -163,7 +163,7 @@ func TestWFProductionEnrichSettingsPath(t *testing.T) {
 	})
 
 	t.Run("literal dashboard outside the uid grammar disables enrich", func(t *testing.T) {
-		broken := strings.Replace(shipped, "- {id: l-logs, link: {dashboard: cbridge-v2-logs}}",
+		broken := strings.Replace(shipped, "- {id: l-logs, link: {dashboard: example-v2-logs}}",
 			"- {id: l-logs, link: {dashboard: 'bad uid!'}}", 1)
 		if broken == shipped {
 			t.Fatal("patch did not apply")
@@ -214,8 +214,8 @@ func TestWFProductionEnrichSettingsPath(t *testing.T) {
 	})
 
 	t.Run("duplicate item id disables enrich naming the item", func(t *testing.T) {
-		broken := strings.Replace(shipped, "- {id: l-logs, link: {dashboard: cbridge-v2-logs}}",
-			"- {id: l-svc, link: {dashboard: cbridge-v2-logs}}", 1)
+		broken := strings.Replace(shipped, "- {id: l-logs, link: {dashboard: example-v2-logs}}",
+			"- {id: l-svc, link: {dashboard: example-v2-logs}}", 1)
 		if broken == shipped {
 			t.Fatal("patch did not apply")
 		}

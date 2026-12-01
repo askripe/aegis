@@ -36,9 +36,9 @@ func TestF673YouTrackPreflightCheckReportsLoggedAtStartupAndPeriodically(t *test
 		switch r.URL.Path {
 		case "/api/users/me":
 			_, _ = io.WriteString(w, `{"login":"aegis-bot"}`)
-		case "/api/admin/projects/SRE":
+		case "/api/admin/projects/OPS":
 			_, _ = io.WriteString(w, `{"id":"project-1"}`)
-		case "/api/admin/projects/SRE/customFields":
+		case "/api/admin/projects/OPS/customFields":
 			_, _ = io.WriteString(w, `[{"field":{"name":"Other"}}]`)
 		default:
 			w.WriteHeader(http.StatusNotFound)
@@ -49,13 +49,13 @@ func TestF673YouTrackPreflightCheckReportsLoggedAtStartupAndPeriodically(t *test
 	cfg := roleTestConfig(t, server.URL(), t.TempDir())
 	cfg.Effector = &config.EffectorConfig{
 		Target: "youtrack", Operations: map[string]config.OperationConfig{},
-		YouTrack:  &config.YouTrackConfig{BaseURL: upstream.URL, Token: token, Projects: []string{"SRE"}, CreateGrace: 10 * time.Second, RepeatMax: 1},
+		YouTrack:  &config.YouTrackConfig{BaseURL: upstream.URL, Token: token, Projects: []string{"OPS"}, CreateGrace: 10 * time.Second, RepeatMax: 1},
 		Preflight: config.PreflightConfig{Interval: 40 * time.Millisecond},
 	}
 	var output lockedBuf
 	startPreflightLogRole(t, cfg, "youtrack", &output)
 	awaitTwoPreflightCheckSets(t, &output, "youtrack", token, []expectedPreflightCheck{
-		{name: "aegis_id_field.SRE", state: "failed", reason: "create_gate_closed"},
+		{name: "aegis_id_field.OPS", state: "failed", reason: "create_gate_closed"},
 		{name: "own_user", state: "passed"},
 		{name: "read", state: "not configured"},
 	})

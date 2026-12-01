@@ -23,7 +23,7 @@ func TestRenderSizePresets(t *testing.T) {
 // TestRenderValidationAcceptsOnlyPresets proves validateRender takes the GRL
 // default size l and refuses the removed wide/tall aliases with bad_args.
 func TestRenderValidationAcceptsOnlyPresets(t *testing.T) {
-	args := RenderArgs{UID: "cbridge-v2-orders", Size: "l", Theme: "light", FromMS: 1000, ToMS: 2000}
+	args := RenderArgs{UID: "example-v2-orders", Size: "l", Theme: "light", FromMS: 1000, ToMS: 2000}
 	args.PanelID = 17
 	_, size, failure := validateRender(args)
 	if failure != nil || size != [2]int{1600, 800} {

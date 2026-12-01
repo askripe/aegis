@@ -181,14 +181,14 @@ func TestWFEnrichSettingsProductionChecks(t *testing.T) {
 				if strings.Contains(encoded, "${profile.") {
 					t.Fatalf("profile %s keeps an unexpanded reference: %s", profile["name"], encoded)
 				}
-				if query, ok := item["query"].(map[string]any); ok && item["id"] == "q-latency" && profile["name"] == "cb-rt-order-exec-latency" {
-					sawTemplate = strings.HasPrefix(query["template"].(string), "cbridge:rt_order_execution_duration_ms:mean5m")
+				if query, ok := item["query"].(map[string]any); ok && item["id"] == "q-latency" && profile["name"] == "example-rt-order-exec-latency" {
+					sawTemplate = strings.HasPrefix(query["template"].(string), "example:rt_order_execution_duration_ms:mean5m")
 				}
-				if panel, ok := item["panel"].(map[string]any); ok && item["id"] == "p-flow" && profile["name"] == "cb-rt-order-exec-latency" {
+				if panel, ok := item["panel"].(map[string]any); ok && item["id"] == "p-flow" && profile["name"] == "example-rt-order-exec-latency" {
 					sawTitle = panel["title"] == "Mean order execution latency / 5m"
 				}
-				if link, ok := item["link"].(map[string]any); ok && item["id"] == "l-svc" && profile["name"] == "cb-rt-order-exec-latency" {
-					sawLink = link["dashboard"] == "cbridge-v2-svc-router"
+				if link, ok := item["link"].(map[string]any); ok && item["id"] == "l-svc" && profile["name"] == "example-rt-order-exec-latency" {
+					sawLink = link["dashboard"] == "example-v2-svc-router"
 				}
 			}
 		}
@@ -221,7 +221,7 @@ func TestWFEnrichSettingsProductionChecks(t *testing.T) {
 		}
 	})
 	t.Run("nested profile placeholder disables enrich", func(t *testing.T) {
-		broken := strings.Replace(shippedSettings(t), "cbridge:${profile.c}_order_${profile.kind}_duration_ms", "cbridge:${profile.${profile.c}}_order_${profile.kind}_duration_ms", 1)
+		broken := strings.Replace(shippedSettings(t), "example:${profile.c}_order_${profile.kind}_duration_ms", "example:${profile.${profile.c}}_order_${profile.kind}_duration_ms", 1)
 		loaded := loadEnrich(t, enrichLoaderRoot(t, broken, ""))
 		reason, disabled := loaded.Disabled["enrich"]
 		if !disabled || !strings.Contains(reason, "query.template") {
@@ -232,12 +232,12 @@ func TestWFEnrichSettingsProductionChecks(t *testing.T) {
 		broken := strings.Replace(shippedSettings(t), "up{ {{selector}} }", "up{ {{matchers}} }", 1)
 		loaded := loadEnrich(t, enrichLoaderRoot(t, broken, ""))
 		reason, disabled := loaded.Disabled["enrich"]
-		if !disabled || !strings.Contains(reason, "enrich.cb-rt-order-exec-latency.q-up") {
+		if !disabled || !strings.Contains(reason, "enrich.example-rt-order-exec-latency.q-up") {
 			t.Fatalf("grammar break must disable enrich naming the template id: %q", reason)
 		}
 	})
 	t.Run("two-kinds item disables enrich naming the item", func(t *testing.T) {
-		broken := strings.Replace(shippedSettings(t), "- {id: alerts, active_alerts: {}}", "- {id: alerts, active_alerts: {}, panel: {dashboard: cbridge-v2-orders, title: Two}}", 1)
+		broken := strings.Replace(shippedSettings(t), "- {id: alerts, active_alerts: {}}", "- {id: alerts, active_alerts: {}, panel: {dashboard: example-v2-orders, title: Two}}", 1)
 		loaded := loadEnrich(t, enrichLoaderRoot(t, broken, ""))
 		reason, disabled := loaded.Disabled["enrich"]
 		if !disabled || !strings.Contains(reason, "$.families.order-latency.items[3]") {
@@ -256,7 +256,7 @@ func TestWFEnrichSettingsProductionChecks(t *testing.T) {
 		}
 	})
 	t.Run("installation ledger loads independently of the reference profile", func(t *testing.T) {
-		const row = "  - {runbook: ITI-A-449, catalog_id: CB-RT-05, alertnames: [cBridgeRouterOrderExecutionLatencyMajor], profile: cb-rt-order-exec-latency}   # F1\n"
+		const row = "  - {runbook: example-latency, catalog_id: sample-01, alertnames: [ExampleRouterOrderExecutionLatencyMajor], profile: example-rt-order-exec-latency}\n"
 		settings := shippedSettings(t)
 		local := strings.Replace(settings, row, "", 1)
 		if local == settings {

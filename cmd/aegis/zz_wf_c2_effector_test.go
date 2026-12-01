@@ -39,9 +39,9 @@ func TestWFC2_EffectorSIGTERMSettlesInFlightAttempt(t *testing.T) {
 		switch {
 		case r.URL.Path == "/api/users/me":
 			_, _ = io.WriteString(w, `{"login":"aegis-bot"}`)
-		case r.URL.Path == "/api/admin/projects/SRE/customFields":
+		case r.URL.Path == "/api/admin/projects/OPS/customFields":
 			_, _ = io.WriteString(w, `[{"field":{"name":"Aegis ID"}}]`)
-		case r.URL.Path == "/api/admin/projects/SRE":
+		case r.URL.Path == "/api/admin/projects/OPS":
 			_, _ = io.WriteString(w, `{"id":"project-1"}`)
 		case r.URL.Path == "/api/issues" && r.Method == http.MethodGet:
 			_, _ = io.WriteString(w, `[]`)
@@ -59,7 +59,7 @@ func TestWFC2_EffectorSIGTERMSettlesInFlightAttempt(t *testing.T) {
 				}
 				<-release
 			}
-			_, _ = io.WriteString(w, `{"id":"1","idReadable":"SRE-1"}`)
+			_, _ = io.WriteString(w, `{"id":"1","idReadable":"OPS-1"}`)
 		default:
 			w.WriteHeader(http.StatusNotFound)
 		}
@@ -67,7 +67,7 @@ func TestWFC2_EffectorSIGTERMSettlesInFlightAttempt(t *testing.T) {
 	defer upstream.Close()
 	server := testnats.Start(t)
 	cfg := roleTestConfig(t, server.URL(), t.TempDir())
-	cfg.Effector = &config.EffectorConfig{Target: "youtrack", Operations: map[string]config.OperationConfig{}, YouTrack: &config.YouTrackConfig{BaseURL: upstream.URL, Token: ytToken, Projects: []string{"SRE"}, CreateGrace: 10 * time.Second, RepeatMax: 1}}
+	cfg.Effector = &config.EffectorConfig{Target: "youtrack", Operations: map[string]config.OperationConfig{}, YouTrack: &config.YouTrackConfig{BaseURL: upstream.URL, Token: ytToken, Projects: []string{"OPS"}, CreateGrace: 10 * time.Second, RepeatMax: 1}}
 	checkConn, err := openV2Host(context.Background(), cfg, false, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
@@ -106,7 +106,7 @@ func TestWFC2_EffectorSIGTERMSettlesInFlightAttempt(t *testing.T) {
 		V: 1, Kind: "command", CmdID: "wfc2-sigterm-create", EffectKey: "wfc2-sigterm-effect", Corr: "wfc2-sigterm-corr",
 		Target: "youtrack", Op: "create_issue", Caller: effector.Caller{Type: "ticket", PID: "wfc2-pid", Slot: "create", Gen: 1},
 		ReplyTo: "aegis.res.ticket", Args: map[string]any{
-			"project": "SRE", "summary": "sigterm", "description": "sigterm", "marker": "aegis2i0000000000000000000000000000000000000000000000000000000000000001e42",
+			"project": "OPS", "summary": "sigterm", "description": "sigterm", "marker": "aegis2i0000000000000000000000000000000000000000000000000000000000000001e42",
 		},
 		IssuedAt: now, NotAfter: now.Add(time.Hour), Retry: effector.Retry{MaxAttempts: 2, Backoff: 20 * time.Millisecond, BackoffMax: 100 * time.Millisecond},
 	}

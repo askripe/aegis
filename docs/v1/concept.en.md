@@ -168,7 +168,7 @@ For an alert accepted into an open link, the procedure creates membership and pu
 Consumer `ticket` re-reads the current link, record, and alert. If the link is open and has no ticket id, the procedure:
 
 1. builds the summary and description;
-2. resolves the internal id of project `SRE`, caching only a successful result;
+2. resolves the internal id of project `OPS`, caching only a successful result;
 3. creates an issue in YouTrack;
 4. writes `ticket.<readable-id>`;
 5. updates the link with the ticket id.

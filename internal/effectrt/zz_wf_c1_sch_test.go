@@ -55,7 +55,7 @@ func TestWFSCH4DeadlineAfterCompletion(t *testing.T) {
 		r := newRig(t, rootYAML(`  start: '{"state":"working","calls":[{"slot":"q","target":"grafana.render_panel","args":{},"timeout":"10m"}]}'
   result: '{"state":"working"}'`))
 		commitAt := r.clock.Now()
-		startEvent(t, r.engine, "SRE-12", "m1", nil)
+		startEvent(t, r.engine, "OPS-12", "m1", nil)
 		timers, _ := r.scheduler.snapshot()
 		var deadline Timer
 		for _, timer := range timers {
@@ -68,7 +68,7 @@ func TestWFSCH4DeadlineAfterCompletion(t *testing.T) {
 		}
 		// SCH-4 / F-309: the data of the slot deadline timer the engine hands
 		// to Scheduler.Arm is exactly the eight-member timer event.
-		pid := currentRecord(t, r, "SRE-12").PID
+		pid := currentRecord(t, r, "OPS-12").PID
 		wantDue := commitAt.Add(10 * time.Minute).UTC().Format("2006-01-02T15:04:05.000Z")
 		var fields map[string]any
 		if err := json.Unmarshal(deadline.Data, &fields); err != nil {
@@ -92,7 +92,7 @@ func TestWFSCH4DeadlineAfterCompletion(t *testing.T) {
 		if err := respondToCommand(t, r.engine, latestCommand(t, r), "ok", 2); err != nil {
 			t.Fatal(err)
 		}
-		record := currentRecord(t, r, "SRE-12")
+		record := currentRecord(t, r, "OPS-12")
 		if record.Slots["q"].Status != "completed" {
 			t.Fatalf("slot did not complete: %#v", record.Slots["q"])
 		}
@@ -101,7 +101,7 @@ func TestWFSCH4DeadlineAfterCompletion(t *testing.T) {
 		if err := r.engine.Handle(context.Background(), rawTimerDelivery(r, deadline)); err != nil {
 			t.Fatal(err)
 		}
-		after := currentRecord(t, r, "SRE-12")
+		after := currentRecord(t, r, "OPS-12")
 		if after.Revision() != revision || after.Transitions != record.Transitions {
 			t.Fatalf("completed-slot deadline changed the record: revision %d -> %d", revision, after.Revision())
 		}
@@ -114,7 +114,7 @@ func TestWFSCH4DeadlineAfterCompletion(t *testing.T) {
 	t.Run("Armed_slot_deadline_still_times_the_slot_out", func(t *testing.T) {
 		r := newRig(t, rootYAML(`  start: '{"state":"working","calls":[{"slot":"q","target":"grafana.render_panel","args":{},"timeout":"10m"}]}'
   result: '{"state":"working"}'`))
-		startEvent(t, r.engine, "SRE-12", "m1", nil)
+		startEvent(t, r.engine, "OPS-12", "m1", nil)
 		deadline := armedDomainTimer(r, "slot:q")
 		if deadline.TimerID == "" {
 			t.Fatal("slot deadline timer absent")
@@ -123,7 +123,7 @@ func TestWFSCH4DeadlineAfterCompletion(t *testing.T) {
 		if err := r.engine.Handle(context.Background(), timerDelivery(t, r, deadline)); err != nil {
 			t.Fatal(err)
 		}
-		record := currentRecord(t, r, "SRE-12")
+		record := currentRecord(t, r, "OPS-12")
 		if record.Slots["q"].Status != "timed_out" {
 			t.Fatalf("deadline did not time out the armed slot: %#v", record.Slots["q"])
 		}
@@ -132,23 +132,23 @@ func TestWFSCH4DeadlineAfterCompletion(t *testing.T) {
 	t.Run("Stale_and_duplicate_domain_timers_are_dropped", func(t *testing.T) {
 		r := newRig(t, rootYAML(`  start: '{"state":"working","timers":[{"name":"repeat","after":"1h"}]}'
   signal: '{"state":"working","timers":[{"name":"repeat","after":"1h"}]}'`))
-		startEvent(t, r.engine, "SRE-12", "m1", nil)
+		startEvent(t, r.engine, "OPS-12", "m1", nil)
 		stale := armedDomainTimer(r, "repeat")
 		if stale.TimerID == "" || stale.Gen != 1 {
 			t.Fatalf("first generation absent: %#v", stale)
 		}
-		if err := signalEvent(r.engine, "aegis.ticket", "SRE-12", "m2", 2); err != nil {
+		if err := signalEvent(r.engine, "aegis.ticket", "OPS-12", "m2", 2); err != nil {
 			t.Fatal(err)
 		}
-		if armed := currentRecord(t, r, "SRE-12").Timers["repeat"]; armed == nil || armed.Gen != 2 {
+		if armed := currentRecord(t, r, "OPS-12").Timers["repeat"]; armed == nil || armed.Gen != 2 {
 			t.Fatalf("re-arm did not advance the generation: %#v", armed)
 		}
-		revision := recordRevision(t, r, "SRE-12")
+		revision := recordRevision(t, r, "OPS-12")
 		// The stale generation arrives after its timer was superseded.
 		if err := r.engine.Handle(context.Background(), rawTimerDelivery(r, stale)); err != nil {
 			t.Fatal(err)
 		}
-		if currentRecord(t, r, "SRE-12").Revision() != revision {
+		if currentRecord(t, r, "OPS-12").Revision() != revision {
 			t.Fatal("stale generation changed the record")
 		}
 		assertLogContains(t, r, "event dropped", "stale_timer")
@@ -160,14 +160,14 @@ func TestWFSCH4DeadlineAfterCompletion(t *testing.T) {
 		if err := r.engine.Handle(context.Background(), timerDelivery(t, r, fired)); err != nil {
 			t.Fatal(err)
 		}
-		afterFire := recordRevision(t, r, "SRE-12")
+		afterFire := recordRevision(t, r, "OPS-12")
 		if afterFire == revision {
 			t.Fatal("matching timer did not transition")
 		}
 		if err := r.engine.Handle(context.Background(), rawTimerDelivery(r, fired)); err != nil {
 			t.Fatal(err)
 		}
-		if currentRecord(t, r, "SRE-12").Revision() != afterFire {
+		if currentRecord(t, r, "OPS-12").Revision() != afterFire {
 			t.Fatal("duplicate timer changed the record")
 		}
 		assertLogContains(t, r, "event dropped", "stale_timer")
@@ -178,7 +178,7 @@ func TestWFSCH5DomainTimerDueAndBounds(t *testing.T) {
 	commit := time.Date(2026, 11, 22, 10, 0, 0, 0, time.UTC)
 	t.Run("Due_is_commit_plus_after", func(t *testing.T) {
 		r := newRig(t, rootYAML(`  start: '{"state":"working","timers":[{"name":"repeat","after":"10m"}]}'`))
-		startEvent(t, r.engine, "SRE-12", "m1", nil)
+		startEvent(t, r.engine, "OPS-12", "m1", nil)
 		stored := armedDomainTimer(r, "repeat")
 		if stored.TimerID == "" {
 			t.Fatal("domain timer absent")
@@ -186,7 +186,7 @@ func TestWFSCH5DomainTimerDueAndBounds(t *testing.T) {
 		if want := commit.Add(10 * time.Minute); !stored.Due.Equal(want) {
 			t.Fatalf("timer due %s, want commit+10m %s", stored.Due, want)
 		}
-		record := currentRecord(t, r, "SRE-12")
+		record := currentRecord(t, r, "OPS-12")
 		if timer := record.Timers["repeat"]; timer == nil || !timer.Due.Equal(commit.Add(10*time.Minute)) {
 			t.Fatalf("record timer due %#v", timer)
 		}
@@ -204,8 +204,8 @@ func TestWFSCH5DomainTimerDueAndBounds(t *testing.T) {
 
 	t.Run("Delay_below_one_second_is_a_transition_error", func(t *testing.T) {
 		r := newRig(t, rootYAML(`  start: '{"state":"working","timers":[{"name":"repeat","after":"999ms"}]}'`))
-		startEvent(t, r.engine, "SRE-12", "m1", nil)
-		record := currentRecord(t, r, "SRE-12")
+		startEvent(t, r.engine, "OPS-12", "m1", nil)
+		record := currentRecord(t, r, "OPS-12")
 		if record.Status != "failed" || record.Class != "transition_error" {
 			t.Fatalf("sub-second delay was not a transition error: %#v", record)
 		}
@@ -221,8 +221,8 @@ func TestWFSCH5DomainTimerDueAndBounds(t *testing.T) {
 	t.Run("Delay_above_max_lifetime_is_a_transition_error", func(t *testing.T) {
 		// rootYAML declares max_lifetime: 1h; 90m exceeds the bounded bound.
 		r := newRig(t, rootYAML(`  start: '{"state":"working","timers":[{"name":"repeat","after":"90m"}]}'`))
-		startEvent(t, r.engine, "SRE-12", "m1", nil)
-		record := currentRecord(t, r, "SRE-12")
+		startEvent(t, r.engine, "OPS-12", "m1", nil)
+		record := currentRecord(t, r, "OPS-12")
 		if record.Status != "failed" || record.Class != "transition_error" {
 			t.Fatalf("over-bound delay was not a transition error: %#v", record)
 		}
@@ -231,14 +231,14 @@ func TestWFSCH5DomainTimerDueAndBounds(t *testing.T) {
 	t.Run("Open_lifetime_bounds_at_six_days", func(t *testing.T) {
 		text := strings.Replace(rootYAML(`  start: '{"state":"working","timers":[{"name":"repeat","after":"144h"}]}'`), "max_slots: 8\nmax_lifetime: 1h\nmax_transitions: 1000", "lifetime: open\nmax_slots: 8", 1)
 		r := newRig(t, text)
-		startEvent(t, r.engine, "SRE-12", "m1", nil)
+		startEvent(t, r.engine, "OPS-12", "m1", nil)
 		if stored := armedDomainTimer(r, "repeat"); stored.TimerID == "" {
 			t.Fatal("six-day open delay was rejected")
 		}
 		over := strings.Replace(rootYAML(`  start: '{"state":"working","timers":[{"name":"repeat","after":"144h1s"}]}'`), "max_slots: 8\nmax_lifetime: 1h\nmax_transitions: 1000", "lifetime: open\nmax_slots: 8", 1)
 		r2 := newRig(t, over)
-		startEvent(t, r2.engine, "SRE-12", "m1", nil)
-		if record := currentRecord(t, r2, "SRE-12"); record.Status != "failed" || record.Class != "transition_error" {
+		startEvent(t, r2.engine, "OPS-12", "m1", nil)
+		if record := currentRecord(t, r2, "OPS-12"); record.Status != "failed" || record.Class != "transition_error" {
 			t.Fatalf("open delay above six days was accepted: %#v", record)
 		}
 	})
@@ -246,8 +246,8 @@ func TestWFSCH5DomainTimerDueAndBounds(t *testing.T) {
 	t.Run("Reserved_names_are_rejected_at_load", func(t *testing.T) {
 		for _, name := range []string{"slot:q", "sys:idle"} {
 			r := newRig(t, rootYAML(`  start: '{"state":"working","timers":[{"name":"`+name+`","after":"1h"}]}'`))
-			startEvent(t, r.engine, "SRE-12", "m1", nil)
-			record := currentRecord(t, r, "SRE-12")
+			startEvent(t, r.engine, "OPS-12", "m1", nil)
+			record := currentRecord(t, r, "OPS-12")
 			if record.Status != "failed" || record.Class != "transition_error" {
 				t.Fatalf("reserved name %q was accepted: %#v", name, record)
 			}

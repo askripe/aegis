@@ -112,9 +112,9 @@ states:
 		if err != nil {
 			t.Fatal(err)
 		}
-		startEvent(t, engine, "SRE-12", "m1", nil)
-		if currentRecord(t, r, "SRE-12").Status != "completed" {
-			t.Fatalf("loaded definition's transition did not execute: %#v logs=%s", currentRecord(t, r, "SRE-12"), r.logger.String())
+		startEvent(t, engine, "OPS-12", "m1", nil)
+		if currentRecord(t, r, "OPS-12").Status != "completed" {
+			t.Fatalf("loaded definition's transition did not execute: %#v logs=%s", currentRecord(t, r, "OPS-12"), r.logger.String())
 		}
 	})
 	t.Run("Closed fields names and CEL are validated", func(t *testing.T) {
@@ -236,12 +236,12 @@ func TestEFR03PureTransitionInput(t *testing.T) {
 	t.Run("Redelivered event sees the same time", func(t *testing.T) {
 		r := newRig(t, rootYAML(`  start: '{"state":"working","data":{"first":event.at,"start":start_at}}'
   signal: '{"state":"working","data":{"first":data.first,"start":data.start,"again":event.at}}'`))
-		startEvent(t, r.engine, "SRE-12", "m1", nil)
+		startEvent(t, r.engine, "OPS-12", "m1", nil)
 		r.clock.Advance(5 * time.Minute)
-		if err := r.engine.Handle(context.Background(), Delivery{Subject: "aegis.ticket", Data: []byte(`{"ticket":"SRE-12"}`), MsgID: "m2", Seq: 2, StreamTime: time.Date(2026, 11, 22, 10, 0, 0, 0, time.UTC)}); err != nil {
+		if err := r.engine.Handle(context.Background(), Delivery{Subject: "aegis.ticket", Data: []byte(`{"ticket":"OPS-12"}`), MsgID: "m2", Seq: 2, StreamTime: time.Date(2026, 11, 22, 10, 0, 0, 0, time.UTC)}); err != nil {
 			t.Fatal(err)
 		}
-		record := currentRecord(t, r, "SRE-12")
+		record := currentRecord(t, r, "OPS-12")
 		if record.Data["first"] != record.Data["again"] || record.Data["first"] != "2026-11-22T10:00:00Z" {
 			t.Fatalf("event time changed: %#v", record.Data)
 		}
@@ -254,11 +254,11 @@ func TestEFR03PureTransitionInput(t *testing.T) {
   signal: '{"state":"working","data":{"r1":data.r1,"value":data.value,"r2":settings_revision}}'`))
 		r.def.Settings = map[string]any{"value": "immutable"}
 		r.def.SettingsRevision = "revision-R"
-		startEvent(t, r.engine, "SRE-12", "m1", nil)
-		if err := r.engine.Handle(context.Background(), Delivery{Subject: "aegis.ticket", Data: []byte(`{"ticket":"SRE-12"}`), MsgID: "m2", Seq: 2}); err != nil {
+		startEvent(t, r.engine, "OPS-12", "m1", nil)
+		if err := r.engine.Handle(context.Background(), Delivery{Subject: "aegis.ticket", Data: []byte(`{"ticket":"OPS-12"}`), MsgID: "m2", Seq: 2}); err != nil {
 			t.Fatal(err)
 		}
-		record := currentRecord(t, r, "SRE-12")
+		record := currentRecord(t, r, "OPS-12")
 		if record.Data["r1"] != "revision-R" || record.Data["r2"] != "revision-R" || record.Data["value"] != "immutable" {
 			t.Fatalf("settings changed: %#v", record.Data)
 		}
@@ -266,7 +266,7 @@ func TestEFR03PureTransitionInput(t *testing.T) {
 	t.Run("Deferred work retains trace and hook headers", func(t *testing.T) {
 		r := newRig(t, rootYAML(`  start: '{"state":"working","calls":[{"slot":"q","target":"grafana.render_panel","args":{},"timeout":"1m"}],"timers":[{"name":"repeat","after":"1s"}]}'`))
 		headers := map[string]string{"traceparent": "00-0123456789abcdef0123456789abcdef-0123456789abcdef-01", "tracestate": "vendor=value", "Aegis-Hook-At": "2026-11-22T10:00:00.000Z"}
-		if err := r.engine.Handle(context.Background(), Delivery{Subject: "aegis.ticket", Data: []byte(`{"ticket":"SRE-12"}`), MsgID: "m1", Seq: 1, Headers: headers}); err != nil {
+		if err := r.engine.Handle(context.Background(), Delivery{Subject: "aegis.ticket", Data: []byte(`{"ticket":"OPS-12"}`), MsgID: "m1", Seq: 1, Headers: headers}); err != nil {
 			t.Fatal(err)
 		}
 		command := latestCommand(t, r)
@@ -303,8 +303,8 @@ func TestEFR03PureTransitionInput(t *testing.T) {
 func TestEFR04TransitionOutput(t *testing.T) {
 	t.Run("Call list is not a list", func(t *testing.T) {
 		r := newRig(t, rootYAML("  start: '{\"state\":\"working\",\"calls\":{\"slot\":\"x\"}}'"))
-		startEvent(t, r.engine, "SRE-12", "m1", nil)
-		record := currentRecord(t, r, "SRE-12")
+		startEvent(t, r.engine, "OPS-12", "m1", nil)
+		record := currentRecord(t, r, "OPS-12")
 		if record.Status != "failed" || record.Class != "transition_error" || len(r.publisher.bySubject("aegis.cmd.grafana.render_panel")) != 0 {
 			t.Fatalf("invalid calls committed side effects: %#v", record)
 		}
@@ -312,11 +312,11 @@ func TestEFR04TransitionOutput(t *testing.T) {
 	t.Run("Transition explains a suppressed repeat", func(t *testing.T) {
 		r := newRig(t, rootYAML(`  start: '{"state":"working","data":{}}'
   signal: '{"state":"idle","note":"repeat_suppressed_interval"}'`))
-		startEvent(t, r.engine, "SRE-12", "m1", nil)
-		if err := r.engine.Handle(context.Background(), Delivery{Subject: "aegis.ticket.repeat", Data: []byte(`{"ticket":"SRE-12"}`), MsgID: "m2", Seq: 2}); err != nil {
+		startEvent(t, r.engine, "OPS-12", "m1", nil)
+		if err := r.engine.Handle(context.Background(), Delivery{Subject: "aegis.ticket.repeat", Data: []byte(`{"ticket":"OPS-12"}`), MsgID: "m2", Seq: 2}); err != nil {
 			t.Fatal(err)
 		}
-		record := currentRecord(t, r, "SRE-12")
+		record := currentRecord(t, r, "OPS-12")
 		if _, stored := record.Data["note"]; stored {
 			t.Fatal("note was stored in data")
 		}
@@ -328,8 +328,8 @@ func TestEFR04TransitionOutput(t *testing.T) {
 	})
 	t.Run("Declined start", func(t *testing.T) {
 		r := newRig(t, rootYAML("  start: '{\"decline\":\"not_firing\"}'"))
-		startEvent(t, r.engine, "SRE-12", "m1", map[string]any{"status": "resolved"})
-		location, _ := r.engine.locationFor("SRE-12", ProcessID("enrich", "SRE-12"))
+		startEvent(t, r.engine, "OPS-12", "m1", map[string]any{"status": "resolved"})
+		location, _ := r.engine.locationFor("OPS-12", ProcessID("enrich", "OPS-12"))
 		record, err := r.engine.loadAt(context.Background(), location)
 		if err != nil || record != nil {
 			t.Fatalf("declined record exists: %#v %v", record, err)
@@ -352,8 +352,8 @@ func TestEFR04TransitionOutput(t *testing.T) {
 			}
 			return nil
 		}
-		startEventNoFail(t, r.engine, "SRE-12", "m1")
-		if err := r.engine.Handle(context.Background(), Delivery{Subject: "aegis.ticket", Data: []byte(`{"ticket":"SRE-12"}`), MsgID: "m2", Seq: 2}); err != nil {
+		startEventNoFail(t, r.engine, "OPS-12", "m1")
+		if err := r.engine.Handle(context.Background(), Delivery{Subject: "aegis.ticket", Data: []byte(`{"ticket":"OPS-12"}`), MsgID: "m2", Seq: 2}); err != nil {
 			t.Fatal(err)
 		}
 		if fmt.Sprint(attempts) != "[linking:42 linking:42]" {
@@ -363,34 +363,34 @@ func TestEFR04TransitionOutput(t *testing.T) {
 	t.Run("Publish on reserved subject is refused", func(t *testing.T) {
 		r := newRig(t, rootYAML(`  start: '{"state":"working"}'
   signal: '{"state":"done","result":{},"publish":[{"subject":"aegis.cmd.youtrack.comment","data":{},"msg_id":"x:1"}]}'`))
-		startEvent(t, r.engine, "SRE-12", "m1", nil)
-		if err := r.engine.Handle(context.Background(), Delivery{Subject: "aegis.ticket", Data: []byte(`{"ticket":"SRE-12"}`), MsgID: "m2", Seq: 2}); err != nil {
+		startEvent(t, r.engine, "OPS-12", "m1", nil)
+		if err := r.engine.Handle(context.Background(), Delivery{Subject: "aegis.ticket", Data: []byte(`{"ticket":"OPS-12"}`), MsgID: "m2", Seq: 2}); err != nil {
 			t.Fatal(err)
 		}
-		record := currentRecord(t, r, "SRE-12")
+		record := currentRecord(t, r, "OPS-12")
 		if record.State != "working" || record.Class != "transition_error" || len(r.publisher.bySubject("aegis.cmd.youtrack.comment")) != 0 {
 			t.Fatalf("forbidden publish changed intended state: %#v", record)
 		}
 	})
 	t.Run("Side write outside allowed keys is refused", func(t *testing.T) {
 		r := newRig(t, rootYAML(`  start: '{"state":"working","puts":[{"bucket_alias":"proc","key":"proc.link.H2","value":{},"mode":"put"}]}'`))
-		startEvent(t, r.engine, "SRE-12", "m1", nil)
-		if currentRecord(t, r, "SRE-12").Class != "transition_error" || len(r.data.entries)+len(r.proc.entries) != 1 {
+		startEvent(t, r.engine, "OPS-12", "m1", nil)
+		if currentRecord(t, r, "OPS-12").Class != "transition_error" || len(r.data.entries)+len(r.proc.entries) != 1 {
 			t.Fatal("invalid side write escaped the process record")
 		}
 	})
 	t.Run("Ticket index gains a second link", func(t *testing.T) {
 		r := newRig(t, rootYAML("  start: '{\"state\":\"idle\"}'"))
-		if _, err := r.data.Create(context.Background(), "ticket.SRE-40", []byte(`{"link":"link.K","links":["link.K"]}`)); err != nil {
+		if _, err := r.data.Create(context.Background(), "ticket.OPS-40", []byte(`{"link":"link.K","links":["link.K"]}`)); err != nil {
 			t.Fatal(err)
 		}
-		put := Put{BucketAlias: "data", Key: "ticket.SRE-40", Mode: "add_link", Value: map[string]any{"link": "link.H"}}
+		put := Put{BucketAlias: "data", Key: "ticket.OPS-40", Mode: "add_link", Value: map[string]any{"link": "link.H"}}
 		for i := 0; i < 2; i++ {
 			if err := r.engine.applyPut(context.Background(), put); err != nil {
 				t.Fatal(err)
 			}
 		}
-		entry, _ := r.data.Get(context.Background(), "ticket.SRE-40")
+		entry, _ := r.data.Get(context.Background(), "ticket.OPS-40")
 		var value map[string]any
 		_ = json.Unmarshal(entry.Value, &value)
 		if value["link"] != "link.K" || fmt.Sprint(value["links"]) != "[link.K link.H]" {
@@ -400,34 +400,34 @@ func TestEFR04TransitionOutput(t *testing.T) {
 	t.Run("v1 ticket index without links keeps its link", func(t *testing.T) {
 		// YT-5/MIG-1: a v1 value {"link": X} reads as links = [X], so adding Y
 		// through a committed transition never loses X.
-		r := newRig(t, rootYAML(`  start: '{"state":"idle","puts":[{"bucket_alias":"data","key":"ticket.SRE-41","value":{"link":"link.H"},"mode":"add_link"}]}'
-  signal: '{"state":"idle","puts":[{"bucket_alias":"data","key":"ticket.SRE-41","value":{"link":"link.H"},"mode":"add_link"}]}'`))
-		if _, err := r.data.Create(context.Background(), "ticket.SRE-41", []byte(`{"link":"link.K"}`)); err != nil {
+		r := newRig(t, rootYAML(`  start: '{"state":"idle","puts":[{"bucket_alias":"data","key":"ticket.OPS-41","value":{"link":"link.H"},"mode":"add_link"}]}'
+  signal: '{"state":"idle","puts":[{"bucket_alias":"data","key":"ticket.OPS-41","value":{"link":"link.H"},"mode":"add_link"}]}'`))
+		if _, err := r.data.Create(context.Background(), "ticket.OPS-41", []byte(`{"link":"link.K"}`)); err != nil {
 			t.Fatal(err)
 		}
-		startEvent(t, r.engine, "SRE-41", "m1", nil)
-		entry, _ := r.data.Get(context.Background(), "ticket.SRE-41")
+		startEvent(t, r.engine, "OPS-41", "m1", nil)
+		entry, _ := r.data.Get(context.Background(), "ticket.OPS-41")
 		var value map[string]any
 		_ = json.Unmarshal(entry.Value, &value)
 		if value["link"] != "link.K" || fmt.Sprint(value["links"]) != "[link.K link.H]" {
 			t.Fatalf("v1 ticket index lost its link: %s", entry.Value)
 		}
 		// A replay of the same link is a no-op.
-		if err := signalEvent(r.engine, "aegis.ticket", "SRE-41", "m2", 2); err != nil {
+		if err := signalEvent(r.engine, "aegis.ticket", "OPS-41", "m2", 2); err != nil {
 			t.Fatal(err)
 		}
-		again, _ := r.data.Get(context.Background(), "ticket.SRE-41")
+		again, _ := r.data.Get(context.Background(), "ticket.OPS-41")
 		if again.Revision != entry.Revision || string(again.Value) != string(entry.Value) {
 			t.Fatalf("replayed add_link changed the index: %s", again.Value)
 		}
 		// Adding the v1 link itself to a v1 value leaves it unchanged: it already reads as [link].
-		if _, err := r.data.Create(context.Background(), "ticket.SRE-42", []byte(`{"link":"link.K"}`)); err != nil {
+		if _, err := r.data.Create(context.Background(), "ticket.OPS-42", []byte(`{"link":"link.K"}`)); err != nil {
 			t.Fatal(err)
 		}
-		if err := r.engine.applyPut(context.Background(), Put{BucketAlias: "data", Key: "ticket.SRE-42", Mode: "add_link", Value: map[string]any{"link": "link.K"}}); err != nil {
+		if err := r.engine.applyPut(context.Background(), Put{BucketAlias: "data", Key: "ticket.OPS-42", Mode: "add_link", Value: map[string]any{"link": "link.K"}}); err != nil {
 			t.Fatal(err)
 		}
-		same, _ := r.data.Get(context.Background(), "ticket.SRE-42")
+		same, _ := r.data.Get(context.Background(), "ticket.OPS-42")
 		if string(same.Value) != `{"link":"link.K"}` {
 			t.Fatalf("v1 value with its own link rewritten: %s", same.Value)
 		}
@@ -484,10 +484,10 @@ func TestEFR05ProcessIdentity(t *testing.T) {
 	t.Run("Duplicate start event", func(t *testing.T) {
 		r := newRig(t, rootYAML(`  start: '{"state":"working","data":{"n":1}}'
   signal: '{"state":"working","data":{"n":2}}'`))
-		startEvent(t, r.engine, "SRE-12", "m1", nil)
-		startEvent(t, r.engine, "SRE-12", "different-message", nil)
+		startEvent(t, r.engine, "OPS-12", "m1", nil)
+		startEvent(t, r.engine, "OPS-12", "different-message", nil)
 		entries, _ := r.proc.List(context.Background(), "proc.enrich.")
-		n, _ := asInt(currentRecord(t, r, "SRE-12").Data["n"])
+		n, _ := asInt(currentRecord(t, r, "OPS-12").Data["n"])
 		if len(entries) != 1 || n != 2 {
 			t.Fatalf("duplicate start created another process: %#v", entries)
 		}
@@ -582,8 +582,8 @@ func TestEFR05ProcessIdentity(t *testing.T) {
 		if _, err := RecordKey(&RecordRef{Bucket: "data", Key: "tkr.{key.0}"}, "abc:42"); err == nil {
 			t.Fatal("single-part template accepted a composite key with an extra component")
 		}
-		wantPID := fmt.Sprintf("%x", sha256.Sum256([]byte("enrich\nSRE-12")))[:32]
-		if got := ProcessID("enrich", "SRE-12"); got != wantPID {
+		wantPID := fmt.Sprintf("%x", sha256.Sum256([]byte("enrich\nOPS-12")))[:32]
+		if got := ProcessID("enrich", "OPS-12"); got != wantPID {
 			t.Fatalf("pid %s, want %s", got, wantPID)
 		}
 		if got := KeyedModuleID("aggregate", "yt_repeat:ITI-42"); got != fmt.Sprintf("%x", sha256.Sum256([]byte("aggregate\nyt_repeat:ITI-42")))[:32] {
@@ -646,7 +646,7 @@ func TestEFR20ProcessOutcomeRecords(t *testing.T) {
 	t.Run("Stale result is logged", func(t *testing.T) {
 		r := newRig(t, rootYAML(`  start: '{"state":"working","calls":[{"slot":"render","target":"grafana.render_panel","args":{},"timeout":"1m"}]}'
   result: '{"state":"working"}'`))
-		startEvent(t, r.engine, "SRE-12", "m1", nil)
+		startEvent(t, r.engine, "OPS-12", "m1", nil)
 		command := latestCommand(t, r)
 		command.Caller.Gen--
 		result := Result{V: 1, Kind: "result", CmdID: command.CmdID, Corr: command.Corr, Caller: command.Caller, Status: "ok", FinishedAt: formatTime(r.clock.Now())}
@@ -661,7 +661,7 @@ func TestEFR20ProcessOutcomeRecords(t *testing.T) {
 	t.Run("Result transition names slot, generation and command", func(t *testing.T) {
 		r := newRig(t, rootYAML(`  start: '{"state":"working","calls":[{"slot":"render","target":"grafana.render_panel","args":{},"timeout":"1m"}]}'
   result: '{"state":"working"}'`))
-		startEvent(t, r.engine, "SRE-12", "m1", nil)
+		startEvent(t, r.engine, "OPS-12", "m1", nil)
 		command := latestCommand(t, r)
 		if err := respondToCommand(t, r.engine, command, "ok", 3); err != nil {
 			t.Fatal(err)
@@ -675,7 +675,7 @@ func TestEFR20ProcessOutcomeRecords(t *testing.T) {
 			t.Fatalf("start transition record %v", start.Fields)
 		}
 		result := lines[1]
-		if result.String("type") != "enrich" || result.String("pid") != ProcessID("enrich", "SRE-12") || result.String("state") != "working" ||
+		if result.String("type") != "enrich" || result.String("pid") != ProcessID("enrich", "OPS-12") || result.String("state") != "working" ||
 			result.String("slot") != "render" || result.String("gen") != fmt.Sprint(command.Caller.Gen) || result.String("cmd_id") != command.CmdID {
 			t.Fatalf("result transition record %v, command %s gen %d", result.Fields, command.CmdID, command.Caller.Gen)
 		}
@@ -685,7 +685,7 @@ func TestEFR20ProcessOutcomeRecords(t *testing.T) {
   result: '{"state":"working"}'`)
 		text = strings.Replace(text, "max_slots: 8", "on_waiting: '{\"state\":\"working\",\"note\":\"waiting_seen\"}'\nmax_slots: 8", 1)
 		r := newRig(t, text)
-		startEvent(t, r.engine, "SRE-12", "m1", nil)
+		startEvent(t, r.engine, "OPS-12", "m1", nil)
 		command := latestCommand(t, r)
 		payload := map[string]any{"v": 1, "kind": "waiting", "cmd_id": command.CmdID, "corr": command.Corr,
 			"target": command.Target, "op": command.Op, "caller": command.Caller, "seq": 1,
@@ -707,7 +707,7 @@ func TestEFR20ProcessOutcomeRecords(t *testing.T) {
 	t.Run("Slot expiry transition names slot, generation and command", func(t *testing.T) {
 		r := newRig(t, rootYAML(`  start: '{"state":"working","calls":[{"slot":"render","target":"grafana.render_panel","args":{},"timeout":"1m"}]}'
   result: '{"state":"working"}'`))
-		startEvent(t, r.engine, "SRE-12", "m1", nil)
+		startEvent(t, r.engine, "OPS-12", "m1", nil)
 		command := latestCommand(t, r)
 		timers, _ := r.scheduler.snapshot()
 		var deadline Timer
@@ -755,7 +755,7 @@ func TestEFR20ProcessOutcomeRecords(t *testing.T) {
 	})
 	t.Run("Transition note is logged and values stay secret", func(t *testing.T) {
 		r := newRig(t, rootYAML(`  start: '{"state":"working","data":{"secret":"canary-token"},"note":"cap_reached"}'`))
-		startEvent(t, r.engine, "SRE-12", "m1", nil)
+		startEvent(t, r.engine, "OPS-12", "m1", nil)
 		assertLogContains(t, r, "process transition", "cap_reached")
 		if strings.Contains(r.logger.String(), "canary-token") || strings.Contains(r.logger.String(), `"data"`) {
 			t.Fatalf("secret/data leaked: %s", r.logger.String())
@@ -859,13 +859,13 @@ func TestEFR23ProcessRecordSizeCap(t *testing.T) {
 		r := newRig(t, rootYAML(`  start: '{"state":"working","data":{"blob":event.data.chunk}}'
   signal: '{"state":"working","data":{"blob":data.blob+event.data.chunk},"calls":size(data.blob) > 500000 ? [{"slot":"render","target":"grafana.render_panel","args":{},"timeout":"1m"}] : []}'`))
 		chunk := strings.Repeat("x", 200*1024)
-		startEvent(t, r.engine, "SRE-12", "m1", map[string]any{"chunk": chunk})
+		startEvent(t, r.engine, "OPS-12", "m1", map[string]any{"chunk": chunk})
 		for i := 0; i < 3; i++ {
-			if err := r.engine.Handle(context.Background(), Delivery{Subject: "aegis.ticket", Data: mustJSON(t, map[string]any{"ticket": "SRE-12", "chunk": chunk}), MsgID: fmt.Sprintf("m%d", i+2), Seq: uint64(i + 2)}); err != nil {
+			if err := r.engine.Handle(context.Background(), Delivery{Subject: "aegis.ticket", Data: mustJSON(t, map[string]any{"ticket": "OPS-12", "chunk": chunk}), MsgID: fmt.Sprintf("m%d", i+2), Seq: uint64(i + 2)}); err != nil {
 				t.Fatal(err)
 			}
 		}
-		record := currentRecord(t, r, "SRE-12")
+		record := currentRecord(t, r, "OPS-12")
 		if record.Status != "failed" || record.Class != "transition_error" {
 			t.Fatalf("oversize record did not fail safely: status=%s class=%s", record.Status, record.Class)
 		}
@@ -879,7 +879,7 @@ func TestEFR23ProcessRecordSizeCap(t *testing.T) {
 	})
 	t.Run("Exact encoded cap", func(t *testing.T) {
 		r := newRig(t, rootYAML("  start: '{\"state\":\"idle\"}'"))
-		record := eRecordForSize(r, "SRE-12")
+		record := eRecordForSize(r, "OPS-12")
 		record.Data["blob"] = ""
 		encoded, _ := json.Marshal(record)
 		record.Data["blob"] = strings.Repeat("x", MaxRecordBytes-len(encoded))
@@ -895,18 +895,18 @@ func TestEFR23ProcessRecordSizeCap(t *testing.T) {
 	t.Run("Failure record fits when prior record is at exact cap", func(t *testing.T) {
 		r := newRig(t, rootYAML(`  start: '{"state":"working"}'
   signal: '{"state":"working","calls":{"slot":"invalid"}}'`))
-		startEvent(t, r.engine, "SRE-12", "m1", nil)
-		record := currentRecord(t, r, "SRE-12")
+		startEvent(t, r.engine, "OPS-12", "m1", nil)
+		record := currentRecord(t, r, "OPS-12")
 		record.Data["blob"] = ""
 		encoded, _ := json.Marshal(record)
 		record.Data["blob"] = strings.Repeat("x", MaxRecordBytes-len(encoded))
 		if err := r.engine.saveRecord(context.Background(), record); err != nil {
 			t.Fatalf("save exact-cap running record: %v", err)
 		}
-		if err := signalEvent(r.engine, "aegis.ticket", "SRE-12", "m2", 2); err != nil {
+		if err := signalEvent(r.engine, "aegis.ticket", "OPS-12", "m2", 2); err != nil {
 			t.Fatalf("transition error at cap was not acknowledged: %v", err)
 		}
-		failed := currentRecord(t, r, "SRE-12")
+		failed := currentRecord(t, r, "OPS-12")
 		encoded, err := r.engine.encodeRecord(failed)
 		if err != nil || len(encoded) > MaxRecordBytes || failed.Class != "transition_error" {
 			t.Fatalf("failure record does not fit: len=%d err=%v class=%s", len(encoded), err, failed.Class)
@@ -928,7 +928,7 @@ func TestEFR26DynamicCallByName(t *testing.T) {
 			t.Fatal(err)
 		}
 		r.modules["lost_check"] = module
-		startEvent(t, r.engine, "SRE-12", "m1", nil)
+		startEvent(t, r.engine, "OPS-12", "m1", nil)
 		commands := r.publisher.bySubject("aegis.cmd.proc.lost_check")
 		if len(commands) != 1 {
 			t.Fatalf("dynamic command was not published: %#v", r.publisher.snapshot())
@@ -937,8 +937,8 @@ func TestEFR26DynamicCallByName(t *testing.T) {
 	t.Run("Name outside patterns", func(t *testing.T) {
 		text := strings.Replace(rootYAML(`  start: '{"state":"working","calls":[{"slot":"render","target":"grafana.render_panel","args":{},"timeout":"1m"}]}'`), "targets: [grafana.render_panel]", "dynamic_targets: [youtrack.*]\ntargets: []", 1)
 		r := newRig(t, text)
-		startEvent(t, r.engine, "SRE-12", "m1", nil)
-		if currentRecord(t, r, "SRE-12").Class != "transition_error" || len(r.publisher.snapshot()) != 0 {
+		startEvent(t, r.engine, "OPS-12", "m1", nil)
+		if currentRecord(t, r, "OPS-12").Class != "transition_error" || len(r.publisher.snapshot()) != 0 {
 			t.Fatal("target outside dynamic patterns was published")
 		}
 	})

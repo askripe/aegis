@@ -321,25 +321,35 @@ func TestLNK12_LinkingFailureBoundary(t *testing.T) {
 		if keys := rig.data.keys(t, "link."); len(keys) != 0 {
 			t.Fatalf("malformed event wrote links: %v", keys)
 		}
+		if members, publications := rig.data.keys(t, "member."), rig.publisher.all(); len(members) != 0 || len(publications) != 0 {
+			t.Fatalf("malformed event produced membership or publications: %v, %v", members, publications)
+		}
 		requireLogContains(t, rig.logs, "event dropped")
 		requireLogContains(t, rig.logs, "declined:bad_payload")
 	})
 
-	t.Run("record does not exist", func(t *testing.T) {
+	t.Run("missing record field declines a new link", func(t *testing.T) {
 		rig := newLinkRig(t)
+		engine := rig.engine(t)
 		payload := alertEvent("AegisRoute", "firing", 0)
 		delete(payload, "record")
-		if err := rig.alert(t, rig.engine(t), "bad-record-42", 42, payload); err != nil {
+		if err := rig.alert(t, engine, "bad-record-42", 42, payload); err != nil {
 			t.Fatal(err)
 		}
 		if keys := rig.data.keys(t, "link."); len(keys) != 0 {
 			t.Fatalf("malformed event wrote links: %v", keys)
 		}
+		if members, publications := rig.data.keys(t, "member."), rig.publisher.all(); len(members) != 0 || len(publications) != 0 {
+			t.Fatalf("declined start produced membership or publications: %v, %v", members, publications)
+		}
+		requireLogContains(t, rig.logs, "declined:bad_payload")
 		payload["record"] = "record.R"
-		if err := rig.alert(t, rig.engine(t), "good-record-43", 43, payload); err != nil {
+		if err := rig.alert(t, engine, "good-record-43", 43, payload); err != nil {
 			t.Fatal(err)
 		}
 		requireRecordState(t, rig.data, "link."+aegisRouteHash, "open", "43")
+		requireMember(t, rig.data, aegisRouteHash, "43", "record.R", 0)
+		requireSubjects(t, rig.publisher, "aegis.link", 1)
 	})
 
 	t.Run("malformed signal keeps an existing link unchanged", func(t *testing.T) {
@@ -347,21 +357,25 @@ func TestLNK12_LinkingFailureBoundary(t *testing.T) {
 		engine := rig.engine(t)
 		key := rig.open(t, engine, "AegisRoute", 42)
 		before := rig.data.getJSON(t, key)
+		membersBefore := rig.data.keys(t, "member.")
+		publicationCount := len(rig.publisher.all())
 		payload := alertEvent("AegisRoute", "firing", 1)
 		delete(payload, "record")
 		if err := rig.alert(t, engine, "bad-existing-43", 43, payload); err != nil {
 			t.Fatal(err)
 		}
 		record := requireRecordState(t, rig.data, key, "open", "42")
-		if record["status"] != "running" || !reflect.DeepEqual(record["data"], before["data"]) {
+		if record["status"] != "running" || record["ticket"] != before["ticket"] || !reflect.DeepEqual(record["data"], before["data"]) {
 			t.Fatalf("malformed existing-link event changed data: before=%+v after=%+v", before, record)
 		}
-		requireSubjects(t, rig.publisher, "aegis.link", 1)
-		requireNoKey(t, rig.data, "member."+aegisRouteHash+".42.record.R.1")
+		if !reflect.DeepEqual(rig.data.keys(t, "member."), membersBefore) || len(rig.publisher.all()) != publicationCount {
+			t.Fatal("malformed signal produced a membership write or publication")
+		}
+		if reflect.DeepEqual(record["event_ids"], before["event_ids"]) {
+			t.Fatal("malformed signal did not pass through event accounting")
+		}
 		requireLogContains(t, rig.logs, "alert not linked")
-		requireLogContains(t, rig.logs, "bad_payload")
-		// A later valid alert can still link on the unchanged record. GAP-3 tracks the LNK-12
-		// discrepancy for an invalid payload on an existing link.
+		requireLogContains(t, rig.logs, "reason=bad_payload")
 		if err := rig.alert(t, engine, "good-44", 44, alertEvent("AegisRoute", "firing", 2)); err != nil {
 			t.Fatal(err)
 		}
@@ -370,7 +384,35 @@ func TestLNK12_LinkingFailureBoundary(t *testing.T) {
 			t.Fatalf("valid alert after the malformed one was not linked: %+v", linked)
 		}
 		requireMember(t, rig.data, aegisRouteHash, "42", "record.R", 2)
+		requireSubjects(t, rig.publisher, "aegis.link", 2)
 		requireNoLabelsOrBodies(t, map[string]any{"log": rig.logs.String()})
+	})
+
+	t.Run("malformed firing does not reopen a closed link", func(t *testing.T) {
+		rig := newLinkRig(t)
+		engine := rig.engine(t)
+		key := "link." + aegisRouteHash
+		rig.seedLink(t, aegisRouteHash, "closed", "42", "SRE-12", 42, 1)
+		before := rig.data.getJSON(t, key)
+		payload := alertEvent("AegisRoute", "firing", 1)
+		payload["labels"] = map[string]any{"severity": 1}
+		if err := rig.alert(t, engine, "bad-closed-43", 43, payload); err != nil {
+			t.Fatal(err)
+		}
+		record := requireRecordState(t, rig.data, key, "closed", "42")
+		if record["status"] != "running" || record["ticket"] != "SRE-12" || !reflect.DeepEqual(record["data"], before["data"]) {
+			t.Fatalf("malformed firing changed the closed link: before=%+v after=%+v", before, record)
+		}
+		if members, publications := rig.data.keys(t, "member."), rig.publisher.all(); len(members) != 0 || len(publications) != 0 {
+			t.Fatalf("malformed firing produced membership or publications: %v, %v", members, publications)
+		}
+		requireLogContains(t, rig.logs, "reason=bad_payload")
+		if err := rig.alert(t, engine, "good-44", 44, alertEvent("AegisRoute", "firing", 1)); err != nil {
+			t.Fatal(err)
+		}
+		requireRecordState(t, rig.data, key, "open", "44")
+		requireMember(t, rig.data, aegisRouteHash, "44", "record.R", 1)
+		requireSubjects(t, rig.publisher, "aegis.link", 1)
 	})
 }
 
@@ -525,7 +567,9 @@ func TestLNM2_DecisionTable(t *testing.T) {
 			t.Fatalf("unknown state did not fail without a domain mutation: before=%+v after=%+v", before, record)
 		}
 		requireNoKey(t, rig.data, "member."+hash+".42.record.R.0")
-		requireSubjects(t, rig.publisher, "aegis.link", 0)
+		if publications := rig.publisher.all(); len(publications) != 0 {
+			t.Fatalf("failed transition published effects: %v", publications)
+		}
 		requireLogContains(t, rig.logs, "msg=\"process failed\"")
 		requireLogContains(t, rig.logs, "reason=transition_error")
 	})

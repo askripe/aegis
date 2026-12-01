@@ -142,19 +142,23 @@ and the event published only after the commit succeeded. (Was: link write → me
 
 ### Requirement: LNK-12 — Linking failure boundary
 
-**Open contract gap (`GAP-3`).** See [traceability](../../../docs/v2/traceability.md) for the outcome of an invalid alert on an existing link and the decision still required.
+When a decoded `aegis.alert` object fails the linking field checks, the link process SHALL handle the delivery as `bad_payload`. For an absent link it SHALL decline the start, log `event dropped` with reason `declined:bad_payload`, and create no record. For a running link in `open` or `closed` it SHALL keep the process running with the same state and domain data, and log outcome `alert not linked` with reason `bad_payload`. The existing process record MAY advance its runtime event accounting (`EFR-13`). Both paths SHALL acknowledge the delivery without adding membership or emitting publications for it. A later valid alert SHALL follow the normal linking rules.
 
-A malformed `aegis.alert` payload SHALL be a transition error for that event only (EFR-14 for an existing record; a
-declined start for an absent one) and SHALL NOT change the link. Store and bus failures SHALL be retried by the
-runtime (IF-11) without a partial commit.
+A CEL evaluation failure or invalid transition output SHALL follow `EFR-14`. Store and bus failures SHALL follow the runtime's retry rules (`IF-11`, `EFR-8`), with effects applied only after a successful state commit (`LNK-10`).
 
 #### Scenario: Missing alertname
 - **WHEN** an `aegis.alert` payload lacks `alertname`
 - **THEN** no link SHALL be written and `event dropped` SHALL be logged with reason `declined:bad_payload`
 
-#### Scenario: Record does not exist
-- **WHEN** an `aegis.alert` payload lacks `record`
-- **THEN** the transition SHALL fail for that event only and SHALL NOT write a link
+#### Scenario: Missing record field for an absent link
+- **GIVEN** the alert identity has no link
+- **WHEN** the payload lacks the `record` field
+- **THEN** the start SHALL decline with `bad_payload` without writing a link, and the next valid firing SHALL be able to open it
+
+#### Scenario: Invalid alert for an existing link
+- **GIVEN** the identity has a running link in `open` or `closed`
+- **WHEN** the alert lacks a required field or has a non-string label value
+- **THEN** the state, episode, ticket and membership SHALL remain unchanged, no publication SHALL be emitted for the delivery, and the next valid alert SHALL still be processed
 
 ### Requirement: LNK-13 — Linking redelivery safety
 

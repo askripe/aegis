@@ -880,3 +880,24 @@ docker run --rm --pull=never --mount type=bind,source="$PWD",target=/src,readonl
 ```
 
 Все три команды завершились с кодом 0. Проверены компиляция всего корневого модуля, неизменность существующей записи, невозможность `Put` для отсутствующего ключа, отказ общей конфигурации records и outbox, сохранение ревизионного удаления для других бакетов и сквозные сценарии ingestion. GAP-2 закрыт. Следующий пункт не начат.
+
+## Y-3-1764 — граница bad_payload и transition_error
+
+| Сценарий | Результат |
+|---|---|
+| У нового alert отсутствует `alertname` или `record` | Старт отклонён с `declined:bad_payload`. Никаких записей link, membership или публикаций. Корректный alert с тем же известным именем может открыть link. |
+| У существующего open link alert лишён поля `record` | Исходный эпизод, ticket, состояние, статус и доменные данные сохранены. Служебная история события обновилась. В логах `alert not linked`, причина `bad_payload`. Новых membership и публикаций нет. Следующий alert добавил member и выпустил `aegis.link` в том же эпизоде. |
+| У closed link приходит firing с нестроковым значением label | Состояние `closed`, прежний эпизод и ticket сохранены, эффектов нет. Следующий корректный firing открыл новый эпизод. |
+| Некорректный результат перехода link или ошибка вычисления CEL | Рантайм зафиксировал статус `failed` и `transition_error`. Тест EFR-14 также проверил отмену slot и завершение обработки без повторной доставки. |
+
+Защитный отказ относится к декодированному JSON-объекту с неподходящими полями. Декодирование на транспортной границе в этом шаге не менялось. Поведение CEL и Go-рантайма сохранено. [LNK-12](openspec/specs/linking/spec.md) · [EFR-14](openspec/specs/effect-runtime/spec.md) · [Трассировка](docs/v2/traceability.md)
+
+```sh
+docker run --rm --pull=never --mount type=bind,source="$PWD",target=/src,readonly \
+  -w /src golang:1.26.10 sh -ec '
+    go test -count=1 -v -run "Test(LNK12_LinkingFailureBoundary|LNM2_|EFR14TransitionErrorsTerminal)" ./internal/modules/link ./internal/effectrt
+    go test -count=1 ./internal/modules/link ./internal/effectrt
+  '
+```
+
+Целевой и полный прогоны обоих пакетов завершились с кодом 0. GAP-3 закрыт. Остановились перед Y-3-1765.

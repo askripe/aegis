@@ -277,6 +277,8 @@ The record SHALL keep `timers` as a map from domain timer name to `{gen, due, ti
 
 A CEL evaluation error, a cost-limit violation (`PRC-25`), an invalid output shape, a slot rule violation, a call to an undeclared target (`EFR-15`), a size violation (`EFR-23`, `EFC-2`) or a limit violation (`EFR-16`) SHALL commit the process to status `failed` with `result.error.class == "transition_error"` and a secret-free message, SHALL cancel its armed slots and timers with the side effects of `EFR-18`, SHALL return the error result to the caller of a process module, and SHALL acknowledge the event. It SHALL NOT cause redelivery.
 
+A valid transition output that handles invalid domain input follows the normal output rules (`EFR-4`). For example, `LNK-12` defines a declined start or a state-preserving outcome for `bad_payload`.
+
 #### Scenario: CEL error in result handler
 
 - **GIVEN** a running process with a matching result event

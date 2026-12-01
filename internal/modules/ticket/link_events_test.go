@@ -113,7 +113,7 @@ func TestTEV_1_TicketCreatedEvent(t *testing.T) {
 	t.Run("Oversized label set is cut to 16 KiB of UTF-8 JSON", func(t *testing.T) {
 		r := newLinkRig(t, "")
 		signal := attachSignal("OPS-12")
-		labels := map[string]any{"alertname": "CbRtOrderExecLatency", "a_owner": "\u043a\u0431\u0440\u0438\u0434\u0436", "team": "example"}
+		labels := map[string]any{"alertname": "CbRtOrderExecLatency", "a_owner": "\u043f\u0440\u0438\u043c\u0435\u0440", "team": "example"}
 		for i := 0; i < 20; i++ {
 			labels[fmt.Sprintf("l%02d", i)] = strings.Repeat("v", 1000)
 		}
@@ -126,8 +126,8 @@ func TestTEV_1_TicketCreatedEvent(t *testing.T) {
 		// 23 labels of about 20 KiB: the largest prefix in ascending key
 		// order that fits 16384 bytes is kept, l14 being the last one.
 		// The Cyrillic value travels as raw UTF-8, not as \u escapes.
-		if size := len(pubs[0].Data); size != 15547 || !utf8.Valid(pubs[0].Data) || !strings.Contains(string(pubs[0].Data), "\"a_owner\":\"\u043a\u0431\u0440\u0438\u0434\u0436\"") {
-			t.Fatalf("created event is %d bytes (valid UTF-8 %v): %.80s; want 15547 bytes of valid UTF-8", size, utf8.Valid(pubs[0].Data), pubs[0].Data)
+		if size := len(pubs[0].Data); size != 15553 || !utf8.Valid(pubs[0].Data) || !strings.Contains(string(pubs[0].Data), "\"a_owner\":\"\u043f\u0440\u0438\u043c\u0435\u0440\"") {
+			t.Fatalf("created event is %d bytes (valid UTF-8 %v): %.80s; want 15553 bytes of valid UTF-8", size, utf8.Valid(pubs[0].Data), pubs[0].Data)
 		}
 		var event map[string]any
 		if err := json.Unmarshal(pubs[0].Data, &event); err != nil {
@@ -140,7 +140,7 @@ func TestTEV_1_TicketCreatedEvent(t *testing.T) {
 		}
 		sort.Strings(keys)
 		want := []string{"a_owner", "alertname", "l00", "l01", "l02", "l03", "l04", "l05", "l06", "l07", "l08", "l09", "l10", "l11", "l12", "l13", "l14"}
-		if !reflect.DeepEqual(keys, want) || event["labels_truncated"] != true || kept["a_owner"] != "\u043a\u0431\u0440\u0438\u0434\u0436" {
+		if !reflect.DeepEqual(keys, want) || event["labels_truncated"] != true || kept["a_owner"] != "\u043f\u0440\u0438\u043c\u0435\u0440" {
 			t.Fatalf("kept labels = %v (a_owner %q), labels_truncated %v; want %v", keys, kept["a_owner"], event["labels_truncated"], want)
 		}
 	})

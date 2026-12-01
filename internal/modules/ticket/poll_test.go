@@ -196,24 +196,24 @@ func TestRV_17_PollResultClassification(t *testing.T) {
 		msgID               string
 	}{
 		{
-			name: "Minimum accepted value", raw: "946684800000", msgID: "in:yts:dc11ad025151afb6cc56d33f1764ef4423169b03",
-			envelope: `{"body":{"changed_at":946684800000,"issue":"OPS-12","resolved":true},"dedup_key":"yts:dc11ad025151afb6cc56d33f1764ef4423169b03","ingress":"host-test-1","kind":"hook","principal":"aegis","received_at":"2026-11-22T10:00:02.000Z","source":"youtrack","type":"state","v":1}`,
+			name: "Minimum accepted value", raw: "946684800000", msgID: "in:yts:5598efeb5d96f76637a20c0f9305d2c3503b8628",
+			envelope: `{"body":{"changed_at":946684800000,"issue":"OPS-12","resolved":true},"dedup_key":"yts:5598efeb5d96f76637a20c0f9305d2c3503b8628","ingress":"host-test-1","kind":"hook","principal":"aegis","received_at":"2026-11-22T10:00:02.000Z","source":"youtrack","type":"state","v":1}`,
 		},
 		{
-			name: "Typical value", raw: "1795430400123", msgID: "in:yts:9bdcb46547fb0120d2520626ca970db610bb08ba",
-			envelope: `{"body":{"changed_at":1795430400123,"issue":"OPS-12","resolved":true},"dedup_key":"yts:9bdcb46547fb0120d2520626ca970db610bb08ba","ingress":"host-test-1","kind":"hook","principal":"aegis","received_at":"2026-11-22T10:00:02.000Z","source":"youtrack","type":"state","v":1}`,
+			name: "Typical value", raw: "1795430400123", msgID: "in:yts:9b386acbd92a40a868a82a0913e3ef9eb1241b62",
+			envelope: `{"body":{"changed_at":1795430400123,"issue":"OPS-12","resolved":true},"dedup_key":"yts:9b386acbd92a40a868a82a0913e3ef9eb1241b62","ingress":"host-test-1","kind":"hook","principal":"aegis","received_at":"2026-11-22T10:00:02.000Z","source":"youtrack","type":"state","v":1}`,
 		},
 		{
-			name: "Whole number written with a fraction part", raw: "1795430400123.0", msgID: "in:yts:9bdcb46547fb0120d2520626ca970db610bb08ba",
-			envelope: `{"body":{"changed_at":1795430400123,"issue":"OPS-12","resolved":true},"dedup_key":"yts:9bdcb46547fb0120d2520626ca970db610bb08ba","ingress":"host-test-1","kind":"hook","principal":"aegis","received_at":"2026-11-22T10:00:02.000Z","source":"youtrack","type":"state","v":1}`,
+			name: "Whole number written with a fraction part", raw: "1795430400123.0", msgID: "in:yts:9b386acbd92a40a868a82a0913e3ef9eb1241b62",
+			envelope: `{"body":{"changed_at":1795430400123,"issue":"OPS-12","resolved":true},"dedup_key":"yts:9b386acbd92a40a868a82a0913e3ef9eb1241b62","ingress":"host-test-1","kind":"hook","principal":"aegis","received_at":"2026-11-22T10:00:02.000Z","source":"youtrack","type":"state","v":1}`,
 		},
 		{
-			name: "Whole number in exponent form", raw: "1.795430400123e12", msgID: "in:yts:9bdcb46547fb0120d2520626ca970db610bb08ba",
-			envelope: `{"body":{"changed_at":1795430400123,"issue":"OPS-12","resolved":true},"dedup_key":"yts:9bdcb46547fb0120d2520626ca970db610bb08ba","ingress":"host-test-1","kind":"hook","principal":"aegis","received_at":"2026-11-22T10:00:02.000Z","source":"youtrack","type":"state","v":1}`,
+			name: "Whole number in exponent form", raw: "1.795430400123e12", msgID: "in:yts:9b386acbd92a40a868a82a0913e3ef9eb1241b62",
+			envelope: `{"body":{"changed_at":1795430400123,"issue":"OPS-12","resolved":true},"dedup_key":"yts:9b386acbd92a40a868a82a0913e3ef9eb1241b62","ingress":"host-test-1","kind":"hook","principal":"aegis","received_at":"2026-11-22T10:00:02.000Z","source":"youtrack","type":"state","v":1}`,
 		},
 		{
-			name: "Largest accepted value", raw: "4102444799999", msgID: "in:yts:22bc14ab3338c0ca6df002162f2e4f12468351c8",
-			envelope: `{"body":{"changed_at":4102444799999,"issue":"OPS-12","resolved":true},"dedup_key":"yts:22bc14ab3338c0ca6df002162f2e4f12468351c8","ingress":"host-test-1","kind":"hook","principal":"aegis","received_at":"2026-11-22T10:00:02.000Z","source":"youtrack","type":"state","v":1}`,
+			name: "Largest accepted value", raw: "4102444799999", msgID: "in:yts:3c8e799d9f39cd1d1ad6df606e20e5e75f71d8fd",
+			envelope: `{"body":{"changed_at":4102444799999,"issue":"OPS-12","resolved":true},"dedup_key":"yts:3c8e799d9f39cd1d1ad6df606e20e5e75f71d8fd","ingress":"host-test-1","kind":"hook","principal":"aegis","received_at":"2026-11-22T10:00:02.000Z","source":"youtrack","type":"state","v":1}`,
 		},
 	} {
 		t.Run("Resolved/"+tc.name, func(t *testing.T) {
@@ -356,10 +356,10 @@ func TestRV_18_CommentUnresolvedTicket(t *testing.T) {
 	})
 }
 
-// syntheticSRE12MsgID is the RV-19 message id of OPS-12 resolved at epoch ms
+// syntheticOPS12MsgID is the RV-19 message id of OPS-12 resolved at epoch ms
 // 1795430400123: "in:yts:" plus the first 40 hex characters of the SHA-256 of
 // "OPS-12\ntrue\n1795430400123" (ING-4), written out as a literal.
-const syntheticSRE12MsgID = "in:yts:9bdcb46547fb0120d2520626ca970db610bb08ba"
+const syntheticOPS12MsgID = "in:yts:9b386acbd92a40a868a82a0913e3ef9eb1241b62"
 
 func TestRV_19_SyntheticClosureEvent(t *testing.T) {
 	t.Run("Poll says resolved", func(t *testing.T) {
@@ -370,15 +370,15 @@ func TestRV_19_SyntheticClosureEvent(t *testing.T) {
 		if len(pubs) != 1 || !noCommand(r, "proc", "aggregate") || len(r.publications("aegis.youtrack")) != 0 {
 			t.Fatal("resolved poll used the wrong output path")
 		}
-		if pubs[0].MsgID != syntheticSRE12MsgID {
-			t.Fatalf("message id = %s, want %s", pubs[0].MsgID, syntheticSRE12MsgID)
+		if pubs[0].MsgID != syntheticOPS12MsgID {
+			t.Fatalf("message id = %s, want %s", pubs[0].MsgID, syntheticOPS12MsgID)
 		}
 		// The whole ING-3 envelope, member by member: received_at is the
 		// ingress millisecond RFC 3339 UTC form (ING-3) of the delivery that
 		// committed the poll result, stamped by the runtime, not the
 		// zero-trimming CEL string form (F-99); ingress is the publishing host
 		// instance (ING-10).
-		const want = `{"body":{"changed_at":1795430400123,"issue":"OPS-12","resolved":true},"dedup_key":"yts:9bdcb46547fb0120d2520626ca970db610bb08ba","ingress":"host-test-1","kind":"hook","principal":"aegis","received_at":"2026-11-22T10:00:02.000Z","source":"youtrack","type":"state","v":1}`
+		const want = `{"body":{"changed_at":1795430400123,"issue":"OPS-12","resolved":true},"dedup_key":"yts:9b386acbd92a40a868a82a0913e3ef9eb1241b62","ingress":"host-test-1","kind":"hook","principal":"aegis","received_at":"2026-11-22T10:00:02.000Z","source":"youtrack","type":"state","v":1}`
 		if string(pubs[0].Data) != want {
 			t.Fatalf("synthetic envelope = %s, want %s", pubs[0].Data, want)
 		}
@@ -399,14 +399,14 @@ func TestRV_19_SyntheticClosureEvent(t *testing.T) {
 			if err := json.Unmarshal(pubs[i].Data, &event); err != nil {
 				t.Fatal(err)
 			}
-			if pubs[i].MsgID != syntheticSRE12MsgID || event["dedup_key"] != "yts:9bdcb46547fb0120d2520626ca970db610bb08ba" || event["ingress"] != "host-b" || event["received_at"] != wantAt {
+			if pubs[i].MsgID != syntheticOPS12MsgID || event["dedup_key"] != "yts:9b386acbd92a40a868a82a0913e3ef9eb1241b62" || event["ingress"] != "host-b" || event["received_at"] != wantAt {
 				t.Fatalf("poll %d on another host and time: msg id %s, envelope %s", i, pubs[i].MsgID, pubs[i].Data)
 			}
 		}
 	})
 	t.Run("Real hook already arrived", func(t *testing.T) {
 		r := newTicketRig(t)
-		const dedup = "yts:9bdcb46547fb0120d2520626ca970db610bb08ba"
+		const dedup = "yts:9b386acbd92a40a868a82a0913e3ef9eb1241b62"
 		realHook := map[string]any{
 			"v": 1, "kind": "hook", "source": "youtrack", "type": "state",
 			"dedup_key": dedup, "received_at": "2026-11-22T10:00:00Z", "ingress": "ingress-a", "principal": "aegis",
@@ -576,7 +576,7 @@ func TestTKM_6_CommentResultDuringArmedPoll(t *testing.T) {
 				case "resolved":
 					r.result(held, "ok", effectorGetIssueOutput(t, "OPS-12", int64(1795430400123), false), nil)
 					pubs := r.publications("aegis.in.youtrack.state")
-					if len(pubs) != 1 || pubs[0].MsgID != syntheticSRE12MsgID {
+					if len(pubs) != 1 || pubs[0].MsgID != syntheticOPS12MsgID {
 						t.Fatalf("resolved held poll published %+v, want one synthetic resolution", pubs)
 					}
 				case "failed":

@@ -147,8 +147,8 @@ func TestWFC2_RuntimeCommandPublication(t *testing.T) {
 // runtime derives, EFR-11), so the message id of the second publication
 // equals the first.
 func TestWFC2_RuntimeCommandIdentityIgnoresOpts(t *testing.T) {
-	const wantCmdID = "88a4ddfdb68ad47c23ec2e4ff9077c790feccf43"
-	const wantEffectKey = "5438b2741abcf213c779114c997bd179eab510d5"
+	const wantCmdID = "afac64085ca78fcfa90bed54e516bfa115467cc5"
+	const wantEffectKey = "f7715ddfd85a07b783b0338e7d0ac8f21c73d621"
 	build := func(opts map[string]any) (string, string, string) {
 		bus := &captureBus{}
 		engine := newCallEngine(t, bus, ResolverFunc(func(context.Context, string) (effectrt.TargetResolution, error) {

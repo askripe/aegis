@@ -33,12 +33,12 @@ func TestING_10_YouTrackHookConsumers(t *testing.T) {
 			t.Fatalf("closure messages = %d attempts = %d", len(stored), len(attempts))
 		}
 		for _, attempt := range attempts {
-			if attempt.Subject != "aegis.in.youtrack.state" || attempt.MsgID != "in:yts:9bdcb46547fb0120d2520626ca970db610bb08ba" {
+			if attempt.Subject != "aegis.in.youtrack.state" || attempt.MsgID != "in:yts:9b386acbd92a40a868a82a0913e3ef9eb1241b62" {
 				t.Fatalf("workflow hook subject/id = %s %s", attempt.Subject, attempt.MsgID)
 			}
 		}
 		envelope := decodeStoredHook(t, stored[0])
-		if envelope.DedupKey != "yts:9bdcb46547fb0120d2520626ca970db610bb08ba" || envelope.Source != "youtrack" || envelope.Type != "state" {
+		if envelope.DedupKey != "yts:9b386acbd92a40a868a82a0913e3ef9eb1241b62" || envelope.Source != "youtrack" || envelope.Type != "state" {
 			t.Fatalf("workflow envelope = %+v", envelope)
 		}
 		// Ingress keeps the workflow body bytes as received.

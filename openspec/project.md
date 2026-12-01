@@ -11,7 +11,7 @@ Aegis processes Alertmanager webhooks through NATS JetStream. Native v2 hosts re
 3. The [enrichment proposal](changes/add-alert-enrichment/proposal.md) and [architecture proposal](changes/add-aegis-v2/proposal.md) are historical inputs already consolidated into the maintained specifications. Their deltas have already been applied.
 4. For v1, read the [v1 guide](../docs/v1/README.md) and its relative specification links in the `v1.0.0` checkout. The same relative paths in a v2 checkout lead to v2 specifications.
 
-The migration capability applies to installations migrating v1 data. The v2.0 clean path starts with isolated, empty resources. The ordered workflow runtime and compatibility code remain available for v2.0. Legacy removal is planned for v2.1.
+The supported v2.0.0 deployment profile is a clean installation on isolated, empty JetStream resources. Native startup follows [`IF-15`](specs/process-lifecycle/spec.md). The [migration capability](specs/migration/spec.md) documents the separate v1 cutover path for reference. Import of v1 state, v1 payload compatibility, consumer takeover, replay, and v1/v2 equivalence are outside the v2.0.0 release contract. Legacy helpers and compatibility code remain in the tree for review and removal in v2.1. Shared workflow and recovery code stays in scope wherever the native v2 profile uses it.
 
 Specifications are maintained as Markdown and can be reviewed without installing OpenSpec tooling.
 

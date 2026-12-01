@@ -1,17 +1,17 @@
-# Aegis v2.0 clean installation profile
+# Aegis v2.0.0 clean installation profile
 
-This profile describes the release path for a new installation. It selects the native v2 roles, stores and integration contracts from the existing OpenSpec. The [migration specification](../../openspec/specs/migration/spec.md) describes an installation that already has v1 data and consumers. Its transfer, takeover, v1 comparison and cleanup steps apply to that migration path.
+The supported v2.0.0 release path starts with isolated, empty JetStream resources and uses the native v2 roles and integration contracts. Inventory of v1 resources, takeover of v1 consumers, replay of v1 traffic or state, and comparison against v1 are outside this profile. The [migration specification](../../openspec/specs/migration/spec.md) records the historical path separately.
 
-This is an installation and acceptance profile. The shipped definitions and manifests still need to pass the clean-start rehearsal below before the profile is confirmed. Use the [v2 runbook](runbook.md) for role configuration, readiness and routine operations.
+The bootstrap sequence and integration checks below apply to the target installation. Local Docker tests cover bootstrap and the alert-to-ticket workflow with JetStream and test integrations. Use the [v2 runbook](runbook.md) for role configuration, readiness and routine operations. See [traceability](traceability.md) for the Docker test scope.
 
-## What v2.0 supports
+## What v2.0.0 supports
 
 - An isolated JetStream stream, KV buckets and Object Store with no imported v1 data or consumer state. They may share a NATS cluster with another installation only when their account and resources are isolated.
 - The `ingress`, `host` and `effector:<target>` roles, selected explicitly. Aegis recovers using its own durable consumers and state.
 - Alertmanager and YouTrack ingress. The YouTrack workflow sends `changed_at` as an integer epoch-millisecond timestamp of the issue change. Ingress rejects a missing or invalid value with HTTP 400 before publication. Verify the installed workflow sends it before connecting YouTrack.
 - Grafana enrichment as a separately verified profile. Prepare a base configuration with enrichment disabled or excluded from the active host definitions. The shipped example settings currently enable it. Choose the effective settings before starting the hosts.
 
-Existing v1 launch and migration helpers may remain in the source tree for v2.0. They are outside this installation profile. Removal is deferred to v2.1 after checking for v2 callers. In particular, ordered procedures and shared recovery code are not classified as legacy solely because v1 also used them.
+Existing v1 launch and migration helpers remain in the source tree for v2.0.0. Removal is deferred to v2.1 after checking for v2 callers. Native v2 keeps using its ordered procedures and shared recovery code.
 
 ## Configure the roles
 
@@ -67,4 +67,4 @@ Keep the shipped `linking.compact_membership: false` for the clean v2.0 profile.
 | Membership retention | Check the effective data-bucket per-message TTL support and the membership key TTL after a firing. Closing the episode preserves its individual membership keys until expiry and produces no `memberc.*` key with compaction disabled. Link and ticket records remain readable. |
 | Optional enrichment | Explicitly enable one test profile after satisfying [GRL-24](../../openspec/specs/grafana-library/spec.md#requirement-grl-24--acceptance-probes-before-enabling-a-profile). Check the selected datasource, registrations, resulting context and renderer behavior against the configured mode. |
 
-Record the candidate commit, toolchain, stream and consumer inventory before opening ingress, role and registry state, and the observed states and effect counts after the test. A local YAML render covers object shape. The later clean-start rehearsal covers actual startup and delivery.
+Record the candidate commit, toolchain, stream and consumer state before opening ingress, role and registry state, and the observed states and effect counts after the test. Rehearse startup and delivery against the target installation's configuration and integrations before opening traffic.

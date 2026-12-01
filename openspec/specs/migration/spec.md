@@ -4,7 +4,9 @@
 
 Define the move from the single v1 `aegis` process to the three v2 roles: what happens to the v1 link data and open links, the rollout order (including the move of the v1 streams and buckets from the `aegis-nats` release to the platform NATS instance `nats-aegis` of SRE-1258), the cutover of consumers without double or lost processing, the equivalence check with three ingress replicas, the controlled production run after cutover, rollback within a 7-day window and cleanup with membership compaction. Backup and restore of NATS are out of this change (SRE-1258).
 
-The cutover, replay, v1/v2 equivalence and rollback requirements apply when migrating existing v1 state. A [clean v2.0 installation](../../../docs/v2/clean-install.md) uses platform-provided empty stores. `aegis provision` checks those stores and prepares the applicable consumers; hosts ensure the remaining native consumers (`IF-15`). This path does not use takeover, closure replay or a v1 inventory. Shared storage and process contracts still apply to that profile.
+The supported v2.0.0 profile is a [clean installation](../../../docs/v2/clean-install.md) on isolated, platform-provided empty stores. `aegis provision` checks those stores and prepares the applicable consumers. Normal hosts ensure the remaining native consumers under [`IF-15`](../process-lifecycle/spec.md). Shared storage and process contracts apply to this profile.
+
+The `MIG-*` requirements below describe the historical v1 migration path. Inventory, takeover, replay, v1/v2 equivalence and production verification after cutover, rollback to v1, and migration cleanup are outside the supported v2.0.0 installation contract. The retained legacy tooling is scheduled for review and removal in v2.1. The `MIG-6` test uses a native v2 alert to establish delivery at F + 1 and processing of that alert; processing a historical v1 payload and `MIG-5`/`MIG-9` equivalence remain unverified. [Traceability](../../../docs/v2/traceability.md)
 
 ## Requirements
 

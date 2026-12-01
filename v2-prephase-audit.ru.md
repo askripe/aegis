@@ -993,3 +993,29 @@ docker run --rm --pull=never --mount type=bind,source="$PWD",target=/src,readonl
 ```
 
 Целевые тесты, полные наборы Go-тестов `internal/modules/enrich` и `internal/modules/ticket` и отдельная проверка генератора прошли в Docker. GAP-10 закрыт. Остановились перед Y-3-1769.
+
+## Y-3-1769 — граница чистой установки v2.0.0
+
+Поддерживаемый путь начинается с изолированных пустых ресурсов JetStream. Последовательность для оператора: `aegis provision`, effectors, обычные hosts, ingress. Перед подключением источников проверяются необходимые durables и ожидающие pull. Инвентаризация v1, takeover, replay, сравнение v1/v2 и контрольный прогон после cutover относятся к историческому пути. Legacy-код сохранён до v2.1. При его удалении нужно учитывать общие зависимости, в том числе то, что штатный `provision` использует `migrate.Provision`. [Индекс OpenSpec](openspec/project.md) · [Чистая установка](docs/v2/clean-install.md) · [Runbook](docs/v2/runbook.md)
+
+Сверены `Dockerfile`, base `deploy/kustomization.yaml` и подключённые Deployment-манифесты, разбор CLI и обработчики запуска. Образ вызывает `aegis`, манифесты передают `--roles` для каждой роли. В CLI штатный запуск и `provision` имеют собственные ветки. Исторические команды `migrate inventory`, `migrate takeover` и `migrate replay-*` выполняются по отдельному вызову.
+
+Тест `MIG-6` проверяет позицию F + 1 и однократное применение нативного alert v2 при повторной доставке. Обработка исторического alert v1, эквивалентность на боевом корпусе с тремя репликами ingress и прогон после cutover остаются непроверенными для миграционного пути. [Migration](openspec/specs/migration/spec.md) · [Трассировка](docs/v2/traceability.md)
+
+```sh
+docker run --rm --pull=missing --mount type=bind,source="$PWD",target=/src,readonly \
+  -w /src golang:1.26.10-alpine \
+  go test -count=1 -v -run '^TestV2CleanInstall(Bootstrap|Workflow)$' ./cmd/aegis
+
+docker run --rm --pull=never --mount type=bind,source="$PWD",target=/src,readonly \
+  -w /src golang:1.26.10-alpine \
+  go test -count=1 -run 'Test(Runbook|DeliveredText|BaseLaunchSet|Dockerfile|MIG6_ConsumerCutover)' ./deploy ./internal/migrate
+```
+
+| Проверка | Результат |
+|---|---|
+| `TestV2CleanInstallBootstrap` | PASS, 62,81 с. Перед запуском ролей `provision` создал `stage-ingest` и `proc-closure`, оставив `proc-link` и `proc-ticket` для обычного host. Повторный `provision` и рестарт host сохранили durables и настройки хранилищ. Подтверждены готовность ролей, live-операции YouTrack в registry, pull нужных consumers и фильтр `aegis.in.youtrack.state` без legacy `closure`. |
+| `TestV2CleanInstallWorkflow` | PASS, 97,60 с. Повтор webhook на второй реплике дедуплицирован. После остановки первой реплики восстановлена привязка уже созданного тикета. Следующий firing использовал тот же тикет. Callback закрыл первый эпизод, новый firing открыл второй, старый callback его не изменил. Итог: два тикета, два enrichment-комментария, один repeat-комментарий и три hook records. |
+| Тесты `deploy` и `internal/migrate` | PASS, 0,085 с и 0,342 с. Проверены команды runbook, состав base, точка входа образа и сценарий F + 1. |
+
+Bootstrap и workflow использовали локальный JetStream и HTTP-двойники YouTrack и Grafana. Проверка охватывает нативный v2 lifecycle, контракт миграции проверяется отдельно. GAP-5 и GAP-6 закрыты для v2.0.0. Остановились перед Y-3-1770.

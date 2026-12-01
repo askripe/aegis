@@ -27,11 +27,12 @@ import (
 )
 
 type cleanWorkflowYouTrack struct {
-	mu              sync.Mutex
-	issues          map[string]map[string]any
-	comments        map[string][]map[string]any
-	creates         int
-	recoveredSearch bool
+	mu                   sync.Mutex
+	issues               map[string]map[string]any
+	comments             map[string][]map[string]any
+	creates              int
+	recoveredSearch      bool
+	respondToFirstCreate bool
 }
 
 func (yt *cleanWorkflowYouTrack) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -61,7 +62,7 @@ func (yt *cleanWorkflowYouTrack) ServeHTTP(w http.ResponseWriter, r *http.Reques
 			issue["project"] = map[string]any{"shortName": "SRE"}
 			issue["reporter"] = map[string]any{"login": "aegis-bot"}
 			yt.issues[name] = issue
-			if yt.creates == 1 {
+			if yt.creates == 1 && !yt.respondToFirstCreate {
 				w.WriteHeader(http.StatusServiceUnavailable)
 				return
 			}

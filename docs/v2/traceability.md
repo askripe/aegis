@@ -12,7 +12,7 @@ The `ING-4`, `RV-3`, `RV-8` and `CLM-12` timestamp rules are covered by `interna
 
 | ID | Requirements | Open question and observed behavior |
 |---|---|---|
-| GAP-1 | ING-9, IF-7, LNK-13 | JetStream suppresses a repeated message ID within the configured window. After expiry the same record/index may publish with a new sequence, which the open-link transition can accept as a new alert. End-to-end replay after expiry remains unverified. The guarantee beyond the window is open. |
+| GAP-1 | ING-9, IF-7, LNK-13 | `TestReproduceGAP1AfterDuplicateWindow` reproduced two stored `aegis.alert` messages with the same message ID and record/index after partial fan-out and durable redelivery outside the window. Linking suppressed the repeat while the event ID was retained. A fresh HTTP notification with the same body produced a different record and a normal repeat. Replay after eviction from the link event history was not tested. ING-9 remains unmet at the publication boundary. |
 | GAP-2 | MOD-6, STR-2 | The shipped stage uses Create-only persistence. The internal records adapter rejects Delete but permits Put and Update on allowed keys. Whether the adapter must enforce immutability remains open. |
 | GAP-3 | LNK-12, EFR-14 | An invalid alert for an existing link produces the bad_payload outcome and preserves the previous state. The specification refers to transition error handling. Which outcome is normative remains open. |
 | GAP-4 | RV-3, RV-8, CLM-12 | HTTP currently accepts an empty string for issue; the closure process rejects it. The contract still needs a decision on whether the rejection occurs at HTTP ingress or after publication. This does not change validation of changed_at. |

@@ -371,6 +371,7 @@ func TestING_4_HookDeduplicationKeys(t *testing.T) {
 			{YouTrackPath, `{"issue":"I","resolved":true,"updated_ms":123}`},
 			{YouTrackPath, `{"issue":1,"resolved":true,"changed_at":1}`},
 			{YouTrackPath, `{"issue":null,"resolved":true,"changed_at":1}`},
+			{YouTrackPath, `{"issue":"","resolved":true,"changed_at":1}`},
 			{YouTrackPath, `{"issue":"I","resolved":"yes","changed_at":1}`},
 			{YouTrackPath, `{"issue":"I","resolved":null,"changed_at":1}`},
 			{YouTrackPath, `{"issue":"I","resolved":true,"changed_at":null}`},

@@ -390,13 +390,18 @@ func TestV2CleanInstallWorkflow(t *testing.T) {
 	stateBody := func(stamp int64) string {
 		return fmt.Sprintf(`{"issue":"SRE-1","resolved":true,"changed_at":%d}`, stamp)
 	}
-	post(b, ingress.YouTrackPath, `{"issue":"SRE-1","resolved":true}`, http.StatusBadRequest)
 	stream, err := conn.JetStream().Stream(ctx, "AEGIS")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := stream.GetLastMsgForSubject(ctx, ingress.YouTrackSubject); !errors.Is(err, jetstream.ErrMsgNotFound) {
-		t.Fatalf("invalid callback must leave the state subject empty: %v", err)
+	for _, invalid := range []string{
+		`{"issue":"SRE-1","resolved":true}`,
+		fmt.Sprintf(`{"issue":"","resolved":true,"changed_at":%d}`, changedAt),
+	} {
+		post(b, ingress.YouTrackPath, invalid, http.StatusBadRequest)
+		if _, err := stream.GetLastMsgForSubject(ctx, ingress.YouTrackSubject); !errors.Is(err, jetstream.ErrMsgNotFound) {
+			t.Fatalf("invalid callback must leave the state subject empty: %v", err)
+		}
 	}
 	yt.mu.Lock()
 	yt.issues["SRE-1"]["resolved"] = changedAt

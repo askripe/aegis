@@ -108,6 +108,7 @@ func TestRV8_ClosurePayloadGate(t *testing.T) {
 		bodies := []any{
 			map[string]any{"resolved": true},
 			map[string]any{"issue": 12, "resolved": true},
+			resolutionBody("", true, int64(1000)),
 			map[string]any{"issue": "SRE-12"},
 			map[string]any{"issue": "SRE-12", "resolved": "true"},
 			map[string]any{"issue": "SRE-12", "resolved": true},
@@ -118,7 +119,7 @@ func TestRV8_ClosurePayloadGate(t *testing.T) {
 		for i, body := range bodies {
 			h := newClosureHarness(t)
 			h.deliver(t, "aegis.in.youtrack.state", "bad:"+strconv.Itoa(i), stateHook(body, "workflow", "youtrack"))
-			if h.recordExists("SRE-12") || h.publisher.count("aegis.sig.link") != 0 || h.publisher.count("aegis.cmd.store.get") != 0 {
+			if h.recordExists("SRE-12") || h.recordExists("__bad_payload__") || h.publisher.count("aegis.sig.link") != 0 || h.publisher.count("aegis.cmd.store.get") != 0 {
 				t.Fatalf("malformed body %#v was accepted", body)
 			}
 		}

@@ -20,9 +20,14 @@ In v2, ingress SHALL serve `POST /v1/youtrack`. After source authentication (`IN
 - **WHEN** it posts the JSON value `null` to `/v1/youtrack`
 - **THEN** ingress SHALL respond `400` and SHALL NOT publish a state message
 
+#### Scenario: Empty issue
+- **GIVEN** the YouTrack workflow is authenticated
+- **WHEN** it posts `{"issue":"","resolved":true,"changed_at":1795430400000}` to `/v1/youtrack`
+- **THEN** ingress SHALL respond `400` without publishing a state message under `ING-4`
+
 ### Requirement: RV-8 — Closure payload gate
 
-For a message on `aegis.in.youtrack.state`, `closure` SHALL require a body object with string `issue`, boolean `resolved` and valid integer `changed_at` (`ING-4`, `ING-10`). Invalid state messages SHALL decline the start or drop the signal with reason `bad_payload`. They SHALL NOT change closure or link state or emit `close`. A valid state message SHALL be ordered by `changed_at` under `CLM-12`. A valid `resolved:false` may record `reopen_seen` on an existing record under `CLM-12` or decline the start if no record exists.
+For a message on `aegis.in.youtrack.state`, `closure` SHALL require a body object with non-empty string `issue`, boolean `resolved` and valid integer `changed_at` (`ING-4`, `ING-10`). Invalid state messages SHALL decline the start or drop the signal with reason `bad_payload`. They SHALL NOT change closure or link state or emit `close`. A valid state message SHALL be ordered by `changed_at` under `CLM-12`. A valid `resolved:false` may record `reopen_seen` on an existing record under `CLM-12` or decline the start if no record exists.
 
 #### Scenario: Reopened notification
 - **GIVEN** an existing closure record for SRE-12 in state `known`
@@ -33,6 +38,11 @@ For a message on `aegis.in.youtrack.state`, `closure` SHALL require a body objec
 - **GIVEN** a state message bypasses ingress and provides no valid `changed_at`
 - **WHEN** `closure` receives it as a start or signal
 - **THEN** `closure` SHALL decline the start or drop the signal as `bad_payload`, leaving closure and link state unchanged and sending no `close`
+
+#### Scenario: Empty issue on the bus
+- **GIVEN** a state message bypasses ingress and has `issue: ""`
+- **WHEN** `closure` receives it
+- **THEN** `closure` SHALL reject it as `bad_payload` without creating a closure record or issuing a close request
 
 ### Requirement: RV-9 — Indexed closure decision
 

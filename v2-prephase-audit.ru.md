@@ -901,3 +901,17 @@ docker run --rm --pull=never --mount type=bind,source="$PWD",target=/src,readonl
 ```
 
 Целевой и полный прогоны обоих пакетов завершились с кодом 0. GAP-3 закрыт. Остановились перед Y-3-1765.
+
+## Y-3-1765 — пустой issue в YouTrack state webhook
+
+Вызов `POST /v1/youtrack` с `issue: ""` теперь останавливается при проверке полей для dedup key. Ingress отвечает HTTP 400 до создания конверта и вызова publisher. Изменение ограничено state callback и проверяет точную пустую строку. Формула дедупликации, правила `changed_at` и обработка comment webhook сохранены. Для сообщения, отправленного напрямую в `aegis.in.youtrack.state`, `closure` уже отклонял пустой `issue`; тест закрепляет отсутствие записи и команд для такого сообщения. [ING-4](openspec/specs/ingress/spec.md) · [RV-3 и RV-8](openspec/specs/reverse-channel/spec.md)
+
+```sh
+docker run --rm --pull=never --mount type=bind,source="$PWD",target=/src,readonly \
+  -w /src golang:1.26.10-alpine sh -ec '
+    go test -count=1 ./internal/ingress ./internal/modules/closure
+    go test -count=1 -v -run "^TestV2CleanInstallWorkflow$" ./cmd/aegis
+  '
+```
+
+Пакеты ingress и closure прошли. Сквозной lifecycle прошёл за 89,71 с. После запроса без `changed_at` и после запроса с `issue: ""` и валидным `changed_at` получен HTTP 400, чтение `aegis.in.youtrack.state` оба раза вернуло `ErrMsgNotFound`. Следующий корректный callback вернул 200 и закрыл исходный link. В прогоне использованы локальный JetStream и HTTP-двойники. GAP-4 закрыт. Остановились перед Y-3-1766.

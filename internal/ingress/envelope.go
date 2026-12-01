@@ -90,6 +90,9 @@ func youTrackDedupKey(hookType string, body []byte) (string, error) {
 		}
 		return CommentDedupKey(commentID), nil
 	}
+	if issue == "" {
+		return "", fmt.Errorf("YouTrack state issue is empty")
+	}
 	resolved, ok := rawBool(object, "resolved")
 	if !ok {
 		return "", fmt.Errorf("YouTrack state resolved is missing or not a boolean")

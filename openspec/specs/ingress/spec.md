@@ -63,7 +63,7 @@ The `dedup_key` SHALL be computed by every instance identically from the request
 | Source / type | `dedup_key` | Basis |
 |---|---|---|
 | Alertmanager notification | `am:<h40>` with `h40` the first 40 lowercase hex characters of SHA-256 of the canonical JSON (`EFR-11` canonical rules) of the body | Alertmanager retries resend the same notification content; no idempotency header exists; window rule in `ING-12` |
-| YouTrack state, payload with string `issue`, boolean `resolved` and integer `changed_at` (epoch ms of the issue change) | `yts:<h40>` of `<issue>\n<resolved>\n<changed_at>` | the change, not the request |
+| YouTrack state, payload with non-empty string `issue`, boolean `resolved` and integer `changed_at` (epoch ms of the issue change) | `yts:<h40>` of `<issue>\n<resolved>\n<changed_at>` | the change, not the request |
 | YouTrack comment, payload with string `issue` and string `comment_id` | `ytc:<h40>` of `<comment_id>` | one comment, one hook |
 
 An authenticated state or comment hook whose body is not a JSON object or whose key fields are missing or invalid SHALL receive HTTP `400` and SHALL NOT be published. For a state callback, `changed_at` SHALL be a JSON integer literal in signed 64-bit range representing the epoch millisecond time of the issue change. Decimal and exponent notation SHALL be rejected. An absent field, a non-integer value or an alternative field such as `updated_ms` SHALL NOT qualify. Every producer of `aegis.in.youtrack.state`, including synthetic resolutions under `ING-10`, SHALL carry `changed_at`. The ingress deduplication keys SHALL NOT depend on the instance, receive time or request id. `ING-2` and this table own the ingress subjects and keys.
@@ -83,6 +83,12 @@ An authenticated state or comment hook whose body is not a JSON object or whose 
 #### Scenario: State hook with missing or invalid change time
 
 - **GIVEN** an authenticated state callback with a string `issue` and boolean `resolved`, and `changed_at` either absent, `null`, a string, a non-integer number, or supplied only as `updated_ms`
+- **WHEN** it arrives on `/v1/youtrack`
+- **THEN** ingress SHALL return HTTP `400` and SHALL NOT publish a hook message
+
+#### Scenario: State hook with an empty issue
+
+- **GIVEN** an authenticated state callback with `issue: ""`, a boolean `resolved` and a valid `changed_at`
 - **WHEN** it arrives on `/v1/youtrack`
 - **THEN** ingress SHALL return HTTP `400` and SHALL NOT publish a hook message
 

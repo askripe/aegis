@@ -9,7 +9,6 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -24,20 +23,18 @@ import (
 	"github.com/nats-io/nats.go/jetstream"
 )
 
-var errGAP1SecondPublication = errors.New("test interruption before publishing alert index 1")
+var errGAP1LostPubAck = errors.New("test interruption after storing alert index 0")
 
 type gap1PartialPublisher struct {
-	bus.V2
+	bus.StreamPublisher
 	first bus.PublishResult
 }
 
 func (p *gap1PartialPublisher) PublishMessage(ctx context.Context, publication bus.Publication) (bus.PublishResult, error) {
-	if publication.Subject == "aegis.alert" && strings.HasSuffix(publication.MsgID, ":1") {
-		return bus.PublishResult{}, errGAP1SecondPublication
-	}
-	result, err := p.V2.PublishMessage(ctx, publication)
+	result, err := p.StreamPublisher.PublishMessage(ctx, publication)
 	if err == nil && publication.Subject == "aegis.alert" {
 		p.first = result
+		return bus.PublishResult{}, errGAP1LostPubAck
 	}
 	return result, err
 }
@@ -51,10 +48,7 @@ func (m gap1HookDelivery) Seq() uint64                      { return m.metadata.
 func (m gap1HookDelivery) NumDelivered() uint64             { return m.metadata.NumDelivered }
 func (m gap1HookDelivery) InProgress(context.Context) error { return m.Msg.InProgress() }
 
-func TestReproduceGAP1AfterDuplicateWindow(t *testing.T) {
-	if os.Getenv("AEGIS_REPRO_GAP1") != "1" {
-		t.Skip("set AEGIS_REPRO_GAP1=1 to observe the current ING-9 discrepancy")
-	}
+func TestING9FanoutAfterDuplicateWindow(t *testing.T) {
 	const window = 250 * time.Millisecond
 	server := testnats.Start(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
@@ -134,12 +128,12 @@ func TestReproduceGAP1AfterDuplicateWindow(t *testing.T) {
 	if err := message.InProgress(); err != nil {
 		t.Fatal(err)
 	}
-	publisher := &gap1PartialPublisher{V2: conn.BusV2()}
-	stage, err := ingest.New(conn.Records(), publisher, ingest.Options{}, logger)
+	publisher := &gap1PartialPublisher{StreamPublisher: conn.StreamPublisher()}
+	stage, err := ingest.New(conn.Records(), conn.Data(), publisher, ingest.Options{}, logger)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := stage.Handle(ctx, gap1HookDelivery{Msg: message, metadata: metadata}); !errors.Is(err, errGAP1SecondPublication) || publisher.first.Sequence == 0 || publisher.first.Duplicate {
+	if err := stage.Handle(ctx, gap1HookDelivery{Msg: message, metadata: metadata}); !errors.Is(err, errGAP1LostPubAck) || publisher.first.Sequence == 0 || publisher.first.Duplicate {
 		t.Fatalf("partial fan-out: returned %v, first PubAck %+v", err, publisher.first)
 	}
 	first, err := stream.GetMsg(ctx, publisher.first.Sequence)
@@ -269,6 +263,9 @@ func verifyGAP1Stream(t *testing.T, ctx context.Context, stream jetstream.Stream
 			}
 			if msg.Subject == "aegis.link" {
 				if payload == original {
+					if msg.Header.Get("Nats-Expected-Last-Sequence") != "" || msg.Header.Get("Nats-Expected-Stream") != "" {
+						t.Fatal("link publication inherited alert publish conditions")
+					}
 					originalLinks = append(originalLinks, msg.Sequence)
 				}
 				continue
@@ -295,7 +292,7 @@ func verifyGAP1Stream(t *testing.T, ctx context.Context, stream jetstream.Stream
 		wantHooks, wantControl, wantControlRecords = 2, 2, 1
 	}
 	if len(hooks) != wantHooks || hooks[0] != hookSequence || len(stored) != wantHooks ||
-		len(repeats) != 2 || repeats[0] != first.Sequence || repeats[1] <= repeats[0] || len(originalLinks) != 1 ||
+		len(repeats) != 1 || repeats[0] != first.Sequence || len(originalLinks) != 1 ||
 		originalSecond != 1 || controlAlerts != wantControl || len(controlRecords) != wantControlRecords {
 		t.Fatalf("hooks=%v records=%d original alert sequences=%v original links=%v original index 1=%d control alerts=%d control records=%v", hooks, len(stored), repeats, originalLinks, originalSecond, controlAlerts, controlRecords)
 	}

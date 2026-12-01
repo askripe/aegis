@@ -158,15 +158,13 @@ An ingress instance SHALL report ready on `GET /readyz` only while its NATS conn
 
 ### Requirement: ING-9 — Alertmanager fan-out stage
 
-The hook message on `aegis.in.alertmanager.notification` SHALL be consumed by the core stage `ingest`, which runs in module hosts (`HST-1`) on the shared durable consumer `stage-ingest` (`IF-8`, `MaxAckPending` 32). `stage-ingest` SHALL exist before the first ingress instance accepts a hook. `aegis provision` SHALL create it on the platform-provided stream (`IF-14`, `IF-15`), and hosts SHALL ensure it idempotently. Hook traffic for a fresh installation SHALL follow the consumer readiness checks in IF-15. For each message the stage SHALL create the record of `MOD-3`, then publish one `aegis.alert` event per alert under `MOD-13`, `MOD-14`, `MOD-16`, `MOD-18` and [MOD-24](../ingestion/spec.md#requirement-mod-24--v2-alert-event-payload), and acknowledge only after all publications are acknowledged. A record or publish failure SHALL negatively acknowledge with delay under `IF-11`; a redelivery SHALL derive the same record id and the same event message ids, so it SHALL produce no second record and no second event. The stage SHALL NOT call outside NATS.
-
-**Open contract gap (`GAP-1`).** The [traceability record](../../../docs/v2/traceability.md) identifies the boundary between the proven JetStream window and the unresolved guarantee after it.
+The hook message on `aegis.in.alertmanager.notification` SHALL be consumed by the core stage `ingest`, which runs in module hosts (`HST-1`) on the shared durable consumer `stage-ingest` (`IF-8`, `MaxAckPending` 32). `stage-ingest` SHALL exist before the first ingress instance accepts a hook. `aegis provision` SHALL create it on the platform-provided stream (`IF-14`, `IF-15`), and hosts SHALL ensure it idempotently. Hook traffic for a fresh installation SHALL follow the consumer readiness checks in IF-15. For each message the stage SHALL create or verify the record of `MOD-3`, then publish one `aegis.alert` event per alert in index order under `MOD-13`, `MOD-14`, `MOD-16`, `MOD-18` and [MOD-24](../ingestion/spec.md#requirement-mod-24--v2-alert-event-payload). The stage SHALL acknowledge the hook only after all events have durable confirmation under `MOD-20`. A record or publish failure SHALL negatively acknowledge with delay under `IF-11`. Redelivery SHALL reuse the same record key and event message ids and SHALL create no second alert event, including outside `IF-7`'s duplicate window. A separate ingress message stored with a new stream sequence SHALL have its own record and events. The stage SHALL NOT call outside NATS.
 
 #### Scenario: Host crashes after the record write
 
 - **GIVEN** host A created `record.<id>` and published alert event 0 of 2, then crashed
-- **WHEN** host B receives the redelivery
-- **THEN** `Create` SHALL report the record exists with equal content, event 0 SHALL be deduplicated by its message id, event 1 SHALL be published and the message acknowledged
+- **WHEN** host B receives the redelivery after the duplicate window
+- **THEN** host B SHALL use the same record key, verify the existing record if retained, confirm event 0 from its journal or the stream, publish event 1 and then acknowledge the hook
 
 ### Requirement: ING-10 — YouTrack hook consumers
 

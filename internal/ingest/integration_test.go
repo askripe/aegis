@@ -49,7 +49,7 @@ func TestMOD_11_OversizedRecord(t *testing.T) {
 	t.Run("Record exceeds maximum payload", func(t *testing.T) {
 		var logs bytes.Buffer
 		records, publisher := newMemoryStore(), newStageBus()
-		stage, err := New(records, publisher, Options{}, slog.New(slog.NewJSONHandler(&logs, nil)))
+		stage, err := New(records, newMemoryStore(), publisher, Options{}, slog.New(slog.NewJSONHandler(&logs, nil)))
 		if err != nil {
 			t.Fatal(err)
 		}

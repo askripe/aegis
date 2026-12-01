@@ -85,7 +85,7 @@ func (b *natsBus) PublishMessage(ctx context.Context, publication bus.Publicatio
 	m.Data = publication.Data
 	for key, value := range publication.Headers {
 		switch {
-		case strings.EqualFold(key, jetstream.MsgIDHeader), strings.EqualFold(key, "traceparent"), strings.EqualFold(key, "tracestate"):
+		case bus.IsPublishConditionHeader(key), strings.EqualFold(key, jetstream.MsgIDHeader), strings.EqualFold(key, "traceparent"), strings.EqualFold(key, "tracestate"):
 			return bus.PublishResult{}, fmt.Errorf("natsx: publish on %s: header %s is owned by the bus", publication.Subject, key)
 		default:
 			m.Header.Set(key, value)
@@ -107,7 +107,11 @@ func (b *natsBus) PublishMessage(ctx context.Context, publication bus.Publicatio
 			b.trace.Inject(ctx, m.Header)
 		}
 	}
-	ack, err := b.conn.js.PublishMsg(ctx, m, jetstream.WithMsgID(publication.MsgID))
+	options := []jetstream.PublishOpt{jetstream.WithMsgID(publication.MsgID)}
+	if publication.ExpectedLastSequence != nil {
+		options = append(options, jetstream.WithExpectStream(b.stream), jetstream.WithExpectLastSequence(*publication.ExpectedLastSequence))
+	}
+	ack, err := b.conn.js.PublishMsg(ctx, m, options...)
 	if span != nil {
 		b.finishPublishSpan(span, err)
 	}
@@ -142,6 +146,41 @@ func mapPublishErr(subject string, err error) error {
 		}
 	}
 	return fmt.Errorf("natsx: publish on %s: %w", subject, err)
+}
+
+func (b *natsBus) StreamHead(ctx context.Context) (bus.StreamHead, error) {
+	ctx, cancel := callCtx(ctx)
+	defer cancel()
+	stream, err := b.conn.js.Stream(ctx, b.stream)
+	if err != nil {
+		return bus.StreamHead{}, err
+	}
+	info := stream.CachedInfo()
+	if info.Config.Retention != jetstream.LimitsPolicy || info.Config.Discard != jetstream.DiscardNew || info.Config.MaxAge != StreamTTL ||
+		info.Config.MaxMsgsPerSubject > 0 || info.Config.AllowRollup || info.Config.AllowMsgTTL || info.Config.AllowDirect || info.Config.SubjectTransform != nil {
+		return bus.StreamHead{}, fmt.Errorf("natsx: stream %s settings do not preserve fan-out evidence", b.stream)
+	}
+	return bus.StreamHead{Name: b.stream, Created: info.Created, LastSequence: info.State.LastSeq}, nil
+}
+
+func (b *natsBus) StoredMessage(ctx context.Context, sequence uint64) (bus.StoredMessage, bool, error) {
+	ctx, cancel := callCtx(ctx)
+	defer cancel()
+	stream, err := b.conn.js.Stream(ctx, b.stream)
+	if err != nil {
+		return bus.StoredMessage{}, false, err
+	}
+	if stream.CachedInfo().Config.AllowDirect {
+		return bus.StoredMessage{}, false, fmt.Errorf("natsx: stream %s requires leader reads for ingestion", b.stream)
+	}
+	message, err := stream.GetMsg(ctx, sequence)
+	if errors.Is(err, jetstream.ErrMsgNotFound) {
+		return bus.StoredMessage{}, false, nil
+	}
+	if err != nil {
+		return bus.StoredMessage{}, false, err
+	}
+	return bus.StoredMessage{Subject: message.Subject, MsgID: message.Header.Get(jetstream.MsgIDHeader), Data: message.Data}, true, nil
 }
 
 // Saturation returns actual stream state for the 70-percent saturation metric

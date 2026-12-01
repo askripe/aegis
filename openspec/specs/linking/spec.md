@@ -158,7 +158,7 @@ runtime (IF-11) without a partial commit.
 
 ### Requirement: LNK-13 — Linking redelivery safety
 
-**Open contract gap (`GAP-1`).** See [traceability](../../../docs/v2/traceability.md) for the distinct case of the same record and index published with a new stream sequence.
+`ING-9` and `MOD-20` preserve the original alert stream sequence when the same stored hook is retried. The following rules protect the link transition when its alert delivery is itself retried.
 
 Redelivery SHALL be deduplicated by `event.id` (EFR-13); an event already applied SHALL not open, count or emit again.
 Because EFR-13 retains only a bounded window of event ids, the transition SHALL also drop by sequence: an `aegis.alert`

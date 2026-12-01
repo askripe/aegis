@@ -269,6 +269,8 @@ func (c *Conn) ServerTime() time.Time { return c.clock.Now() }
 // BusV2 returns duplicate-aware publication and saturation capabilities.
 func (c *Conn) BusV2() bus.V2 { return c.bus }
 
+func (c *Conn) StreamPublisher() bus.StreamPublisher { return c.bus }
+
 // Bus returns the acknowledged JetStream event bus.
 // See openspec/specs/event-bus/spec.md, IF-6 through IF-13.
 func (c *Conn) Bus() bus.Bus { return c.bus }

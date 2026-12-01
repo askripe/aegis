@@ -106,7 +106,7 @@ func TestING_9_AlertmanagerFanoutStage(t *testing.T) {
 		if records.count() != 1 || len(publisher.alerts()) != 1 {
 			t.Fatalf("durable handler is not Stage.Handle: records %d events %d", records.count(), len(publisher.alerts()))
 		}
-		shadow, err := New(records, publisher, Options{SubjectPrefix: "aegis.shadow.", Concurrency: 2, NakDelay: time.Millisecond}, nil)
+		shadow, err := New(records, newMemoryStore(), publisher, Options{SubjectPrefix: "aegis.shadow.", Concurrency: 2, NakDelay: time.Millisecond}, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -351,7 +351,7 @@ func TestMOD_4_CollisionRetry(t *testing.T) {
 			t.Run(tc.name, func(t *testing.T) {
 				var logs bytes.Buffer
 				records, publisher := newMemoryStore(), newStageBus()
-				stage, err := New(records, publisher, Options{}, slog.New(slog.NewJSONHandler(&logs, nil)))
+				stage, err := New(records, newMemoryStore(), publisher, Options{}, slog.New(slog.NewJSONHandler(&logs, nil)))
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -729,8 +729,8 @@ func TestMOD_20_EventPublicationFailure(t *testing.T) {
 			t.Fatalf("redelivery after stored event acknowledgement loss: %v", err)
 		}
 		stored, attempts := publisher.snapshot()
-		if len(stored) != 3 || len(attempts) != 5 {
-			t.Fatalf("recovered event set/attempts = %d/%d, want 3/5", len(stored), len(attempts))
+		if len(stored) != 3 || len(attempts) != 3 {
+			t.Fatalf("recovered event set/attempts = %d/%d, want 3/3", len(stored), len(attempts))
 		}
 		if stored[1].Trace.Traceparent != firstAttempts[1].Trace.Traceparent {
 			t.Fatal("deduplicated event 1 replaced its first trace")
@@ -780,7 +780,7 @@ func TestMOD_23_TraceContextThroughIngestStage(t *testing.T) {
 		}
 		t.Cleanup(func() { _ = runtime.Shutdown(context.Background()) })
 		records, publisher := newMemoryStore(), newStageBus()
-		stage, err := New(records, publisher, Options{Telemetry: runtime}, nil)
+		stage, err := New(records, newMemoryStore(), publisher, Options{Telemetry: runtime}, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -840,7 +840,7 @@ func TestMOD_23_TraceContextThroughIngestStage(t *testing.T) {
 	t.Run("Malformed stored trace is replaced without rejection or disclosure", func(t *testing.T) {
 		var logs bytes.Buffer
 		records, publisher := newMemoryStore(), newStageBus()
-		stage, err := New(records, publisher, Options{}, slog.New(slog.NewJSONHandler(&logs, nil)))
+		stage, err := New(records, newMemoryStore(), publisher, Options{}, slog.New(slog.NewJSONHandler(&logs, nil)))
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -36,7 +36,7 @@ type KeyPolicy struct {
 func PolicyForKind(kind string) (KeyPolicy, bool) {
 	p, ok := map[string]KeyPolicy{
 		KindData: {
-			Prefixes:   []string{"link.", "member.", "memberc.", "ticket.", "tkr."},
+			Prefixes:   []string{"link.", "member.", "memberc.", "ticket.", "tkr.", "ingest."},
 			CreateOnly: []string{"member.", "memberc."},
 			CASOnly:    true,
 		},

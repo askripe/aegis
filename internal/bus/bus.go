@@ -6,6 +6,7 @@ package bus
 import (
 	"context"
 	"errors"
+	"strings"
 	"time"
 )
 
@@ -38,16 +39,39 @@ type V2 interface {
 	Saturation(ctx context.Context) (Saturation, error)
 }
 
+type StreamPublisher interface {
+	PublishMessage(context.Context, Publication) (PublishResult, error)
+	StreamHead(context.Context) (StreamHead, error)
+	StoredMessage(context.Context, uint64) (StoredMessage, bool, error)
+}
+
+type StreamHead struct {
+	Name         string
+	Created      time.Time
+	LastSequence uint64
+}
+
+type StoredMessage struct {
+	Subject string
+	MsgID   string
+	Data    []byte
+}
+
 // Publication is one acknowledged bus publication. Trace is optional: when it
 // is zero, the publisher uses trace context from ctx or starts a new trace.
 // Headers may carry additional application headers but cannot override
 // Nats-Msg-Id, traceparent, or tracestate.
 type Publication struct {
-	Subject string
-	MsgID   string
-	Data    []byte
-	Headers map[string]string
-	Trace   TraceContext
+	Subject              string
+	MsgID                string
+	Data                 []byte
+	Headers              map[string]string
+	Trace                TraceContext
+	ExpectedLastSequence *uint64
+}
+
+func IsPublishConditionHeader(name string) bool {
+	return strings.HasPrefix(strings.ToLower(name), "nats-expected-")
 }
 
 // PublishResult is the JetStream PubAck needed by ingress and redelivery-safe

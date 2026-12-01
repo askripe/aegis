@@ -214,21 +214,27 @@ A hook message whose body has zero alerts (`MOD-9`) SHALL create one record, pub
 
 ### Requirement: MOD-20 — Event-publication failure
 
-Change: a publish failure negatively acknowledges the hook message instead of answering 500.
+Before publishing an alert, the stage SHALL use a create-only or revision-conditioned journal entry in `IF-14` for the stage, record and index. The entry SHALL identify the stream by name and creation time, bind the alert payload to its digest and store the expected stream tail. Hosts SHALL use the stored tail as a broker-enforced `Nats-Expected-Last-Sequence` predicate on the configured stream. Publish conditions SHALL apply to that alert publication only. A normal PubAck for the expected next sequence SHALL confirm the publication. A duplicate PubAck SHALL be verified against a stored message with the same subject, message id and payload.
 
-On a publish failure the stage SHALL stop later publications and negatively acknowledge; the record and acknowledged events SHALL remain and the redelivery SHALL attempt the full event list from index zero with the same message ids (`MOD-16`). JetStream suppresses already stored publications within the duplicate window (`IF-7`).
+On a publish failure the stage SHALL stop later publications and negatively acknowledge with delay. A redelivery SHALL skip confirmed entries and recover a pending attempt from the stream leader. If the tail is unchanged, it MAY retry with the same predicate. If the tail advanced, it SHALL read exactly the next sequence after the stored tail. A matching message confirms the publication. A different message at that position proves the previous predicate can no longer succeed, allowing a revision-conditioned update to a new tail. A missing position, an identity conflict or an inconsistent stream and journal SHALL leave the hook unacknowledged for recovery. When a publication is confirmed, the stage SHALL record its sequence durably before processing the next index.
 
 #### Scenario: Second event fails
 
-- **GIVEN** a record with three alerts, event 0 acknowledged, and redelivery within the duplicate window
-- **WHEN** event 1 of 3 fails to publish
-- **THEN** the redelivery SHALL deduplicate event 0 and publish events 1 and 2
+- **GIVEN** a record with three alerts, event 0 confirmed and a publication failure at event 1
+- **WHEN** the delivery is retried after the duplicate window
+- **THEN** it SHALL skip event 0 and complete events 1 and 2 in order
 
 #### Scenario: Middle event fails
 
 - **GIVEN** an earlier event for the record was acknowledged
 - **WHEN** the next event publish fails
 - **THEN** the stage SHALL negatively acknowledge, retain prior writes and publish no later event in that execution
+
+#### Scenario: Confirmed storage with lost PubAck
+
+- **GIVEN** the stream stored event 0 at the expected next sequence and its PubAck was lost before the journal was confirmed
+- **WHEN** another host handles the hook after the duplicate window
+- **THEN** the host SHALL confirm event 0 from the stored message, without a second publication, and finish the remaining events before acknowledging the hook
 
 ### Requirement: MOD-21 — Success response
 

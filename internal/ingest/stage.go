@@ -42,18 +42,21 @@ type Options struct {
 // and a serial, deterministic sequence of alert events.
 type Stage struct {
 	records   store.Store
-	publisher bus.V2
+	journal   store.Store
+	publisher bus.StreamPublisher
 	log       *slog.Logger
 	opts      Options
 }
 
-// New constructs a stage over the host's records bucket and v2 bus.
-func New(records store.Store, publisher bus.V2, options Options, logger *slog.Logger) (*Stage, error) {
+func New(records, journal store.Store, publisher bus.StreamPublisher, options Options, logger *slog.Logger) (*Stage, error) {
 	if records == nil {
 		return nil, fmt.Errorf("ingest: nil record store")
 	}
 	if publisher == nil {
 		return nil, fmt.Errorf("ingest: nil bus")
+	}
+	if journal == nil {
+		return nil, fmt.Errorf("ingest: nil fan-out journal")
 	}
 	if logger == nil {
 		logger = slog.Default()
@@ -82,7 +85,7 @@ func New(records store.Store, publisher bus.V2, options Options, logger *slog.Lo
 	if options.NakDelay < 0 {
 		return nil, fmt.Errorf("ingest: negative retry delay")
 	}
-	return &Stage{records: records, publisher: publisher, log: logger, opts: options}, nil
+	return &Stage{records: records, journal: journal, publisher: publisher, log: logger, opts: options}, nil
 }
 
 // NotificationSubject is the declared stage input subject. The host maps it to
@@ -205,7 +208,7 @@ func (s *Stage) Handle(ctx context.Context, message bus.Message) error {
 		return fmt.Errorf("ingest: encode alert events: %w", err)
 	}
 	for index, payload := range events {
-		_, err := s.publisher.PublishMessage(ctx, bus.Publication{
+		err := s.publishAlert(ctx, key, index, bus.Publication{
 			Subject: s.opts.SubjectPrefix + "alert", MsgID: "alertmanager:" + id + ":" + strconv.Itoa(index),
 			Data: payload, Trace: trace, Headers: hookHeaders(receivedAt, hook.Source),
 		})

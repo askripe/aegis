@@ -58,7 +58,7 @@ func stageTraceID(t *testing.T, traceparent string) string {
 func TestOBS6StageIngestSpanExported(t *testing.T) {
 	records, publisher := newMemoryStore(), newStageBus()
 	traceRuntime, exporter := newStageTelemetry(t)
-	stage, err := New(records, publisher, Options{Concurrency: 2, NakDelay: time.Millisecond, Telemetry: traceRuntime}, nil)
+	stage, err := New(records, newMemoryStore(), publisher, Options{Concurrency: 2, NakDelay: time.Millisecond, Telemetry: traceRuntime}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

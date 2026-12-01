@@ -205,7 +205,7 @@ func buildV2Host(ctx context.Context, cfg config.V2Config, instance string, logg
 	if mapper.Mode() == host.ShadowMode {
 		subjectPrefix = "aegis.shadow."
 	}
-	stage, err := ingest.New(conn.Records(), conn.BusV2(), ingest.Options{
+	stage, err := ingest.New(conn.Records(), conn.Data(), conn.StreamPublisher(), ingest.Options{
 		SubjectPrefix: subjectPrefix, ConsumerName: mapper.IngestConsumer(), Concurrency: 4,
 		Telemetry: trace,
 	}, logger)

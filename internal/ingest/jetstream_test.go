@@ -50,7 +50,7 @@ func TestJetStreamHookStageEndToEnd(t *testing.T) {
 	if err != nil {
 		t.Fatalf("open host: %v", err)
 	}
-	stage, err := New(host.Records(), host.BusV2(), Options{Concurrency: 2, NakDelay: 10 * time.Millisecond}, logger)
+	stage, err := New(host.Records(), host.Data(), host.StreamPublisher(), Options{Concurrency: 2, NakDelay: 10 * time.Millisecond}, logger)
 	if err != nil {
 		host.Close()
 		t.Fatal(err)

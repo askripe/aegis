@@ -188,6 +188,8 @@ func (s *Server) run(o server.Options) *server.Server {
 // URL is the client URL of the server, nats://127.0.0.1:<port>.
 func (s *Server) URL() string { return "nats://127.0.0.1:" + strconv.Itoa(s.opts.Port) }
 
+func (s *Server) Name() string { return s.opts.ServerName }
+
 // Stop shuts the server down and waits until it has stopped; a second Stop is a no-op.
 func (s *Server) Stop() {
 	if s.srv == nil {

@@ -418,6 +418,9 @@ func (c *Conn) ensureV2Bucket(ctx context.Context, cfg Config, spec bucketSpec) 
 	if have.MaxAge != spec.ttl {
 		return nil, mismatch(spec.name, "TTL", spec.ttl.String(), have.MaxAge.String())
 	}
+	if spec.kind == store.KindData && (have.Retention != jetstream.LimitsPolicy || have.Discard != jetstream.DiscardNew) {
+		return nil, fmt.Errorf("natsx: bucket %s requires limits retention and discard new for the fan-out journal", spec.name)
+	}
 	if spec.kind == store.KindData && !have.AllowMsgTTL {
 		return nil, mismatch(spec.name, "per-message TTL", "allowed", "not allowed")
 	}

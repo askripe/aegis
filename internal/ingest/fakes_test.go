@@ -175,16 +175,23 @@ func (b *stageBus) PublishMessage(ctx context.Context, p bus.Publication) (bus.P
 			return result, err
 		}
 	}
-	result := b.persist(p)
 	b.mu.Lock()
+	defer b.mu.Unlock()
+	if p.ExpectedLastSequence != nil && *p.ExpectedLastSequence != uint64(len(b.stored)) {
+		return bus.PublishResult{}, errors.New("test stream tail changed")
+	}
+	result := b.persistLocked(p)
 	b.operations = append(b.operations, "publish:ack:"+p.MsgID)
-	b.mu.Unlock()
 	return result, nil
 }
 
 func (b *stageBus) persist(p bus.Publication) bus.PublishResult {
 	b.mu.Lock()
 	defer b.mu.Unlock()
+	return b.persistLocked(p)
+}
+
+func (b *stageBus) persistLocked(p bus.Publication) bus.PublishResult {
 	if sequence, exists := b.sequences[p.MsgID]; exists {
 		return bus.PublishResult{Sequence: sequence, Duplicate: true}
 	}
@@ -192,6 +199,22 @@ func (b *stageBus) persist(p bus.Publication) bus.PublishResult {
 	sequence := uint64(len(b.stored))
 	b.sequences[p.MsgID] = sequence
 	return bus.PublishResult{Sequence: sequence}
+}
+
+func (b *stageBus) StreamHead(context.Context) (bus.StreamHead, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return bus.StreamHead{Name: "AEGIS", Created: time.Unix(1, 0), LastSequence: uint64(len(b.stored))}, nil
+}
+
+func (b *stageBus) StoredMessage(_ context.Context, sequence uint64) (bus.StoredMessage, bool, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if sequence == 0 || sequence > uint64(len(b.stored)) {
+		return bus.StoredMessage{}, false, nil
+	}
+	p := b.stored[sequence-1]
+	return bus.StoredMessage{Subject: p.Subject, MsgID: p.MsgID, Data: bytes.Clone(p.Data)}, true, nil
 }
 
 func (b *stageBus) Publish(ctx context.Context, subject, id string, data []byte) (uint64, error) {
@@ -274,7 +297,7 @@ func makeHook(t interface{ Fatal(...any) }, sequence uint64, dedup string, recei
 }
 
 func newTestStage(records *memoryStore, publisher *stageBus) (*Stage, error) {
-	return New(records, publisher, Options{Concurrency: 2, NakDelay: time.Millisecond}, nil)
+	return New(records, newMemoryStore(), publisher, Options{Concurrency: 2, NakDelay: time.Millisecond}, nil)
 }
 
 func decodeRecord(data []byte) (Record, error) {

@@ -241,7 +241,7 @@ func settleProcessMessage(ctx context.Context, engine *Engine, consumer string, 
 	}
 	headers := map[string]string{}
 	for key, values := range msg.Headers() {
-		if len(values) != 0 {
+		if len(values) != 0 && !bus.IsPublishConditionHeader(key) {
 			headers[key] = values[0]
 		}
 	}

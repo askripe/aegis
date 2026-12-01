@@ -133,7 +133,7 @@ func TestF819InitialReportFailuresAreBounded(t *testing.T) {
 			fixtures := newTestFixtures()
 			hold := test.name == "deadline"
 			fixtures.objectPutHook = func(command effectrt.Command, rig *testRig) (testEffectResult, bool) {
-				if command.Args["name"] != "reconcile/all:req-1.json" {
+				if command.Args["name"] != testInitialReportName {
 					return testEffectResult{}, false
 				}
 				return testEffectResult{status: map[bool]string{true: "expired", false: "failed"}[hold], hold: hold,
@@ -164,7 +164,7 @@ func TestF819InitialReportFailuresAreBounded(t *testing.T) {
 		fixtures := newTestFixtures()
 		first := true
 		fixtures.objectPutHook = func(command effectrt.Command, rig *testRig) (testEffectResult, bool) {
-			if command.Args["name"] == "reconcile/all:req-1.json" && first {
+			if command.Args["name"] == testInitialReportName && first {
 				first = false
 				return testEffectResult{status: "failed", err: &effectrt.Error{Class: "transient", Code: "store_unavailable"}}, true
 			}
@@ -182,7 +182,7 @@ func TestF819InitialReportFailuresAreBounded(t *testing.T) {
 	})
 
 	t.Run("expired retry with findings still blocks force repairs", func(t *testing.T) {
-		const reportName = "reconcile/all:req-1.json"
+		const reportName = testInitialReportName
 		fixtures := fiveCategoryFixtures()
 		attempts := 0
 		fixtures.objectPutHook = func(command effectrt.Command, _ *testRig) (testEffectResult, bool) {
@@ -255,7 +255,7 @@ func TestF820RepairsReportFailuresAreBounded(t *testing.T) {
 			fixtures.put("effects", "sent.c7", map[string]any{"target": "youtrack", "op": "comment", "issue": "SRE-1", "sent_at": testBaseTime.Add(-2 * time.Hour).UnixMilli()})
 			hold := test.name == "deadline"
 			fixtures.objectPutHook = func(command effectrt.Command, rig *testRig) (testEffectResult, bool) {
-				if command.Args["name"] != "reconcile/all:req-1.repairs.json" {
+				if command.Args["name"] != testRepairsReportName {
 					return testEffectResult{}, false
 				}
 				return testEffectResult{status: map[bool]string{true: "expired", false: "failed"}[hold], hold: hold,
@@ -272,13 +272,13 @@ func TestF820RepairsReportFailuresAreBounded(t *testing.T) {
 				}
 			}
 			calls := rig.commandsFor("objects.put")
-			if len(calls) != 2 || calls[1].Args["name"] != "reconcile/all:req-1.repairs.json" {
+			if len(calls) != 2 || calls[1].Args["name"] != testRepairsReportName {
 				t.Fatalf("repairs report calls = %#v", calls)
 			}
-			if _, exists := fixtures.objects["reconcile/all:req-1.json"]; !exists {
+			if _, exists := fixtures.objects[testInitialReportName]; !exists {
 				t.Fatal("successful initial report was lost")
 			}
-			if _, exists := fixtures.objects["reconcile/all:req-1.repairs.json"]; exists {
+			if _, exists := fixtures.objects[testRepairsReportName]; exists {
 				t.Fatal("definitely failed repairs report was manufactured")
 			}
 			if len(rig.commandsFor("youtrack.comment")) != 0 {
@@ -293,7 +293,7 @@ func TestF820RepairsReportFailuresAreBounded(t *testing.T) {
 		fixtures.put("effects", "sent.c7", map[string]any{"target": "youtrack", "op": "comment", "issue": "SRE-1", "sent_at": testBaseTime.Add(-2 * time.Hour).UnixMilli()})
 		first := true
 		fixtures.objectPutHook = func(command effectrt.Command, rig *testRig) (testEffectResult, bool) {
-			if command.Args["name"] == "reconcile/all:req-1.repairs.json" && first {
+			if command.Args["name"] == testRepairsReportName && first {
 				first = false
 				return testEffectResult{status: "failed", err: &effectrt.Error{Class: "transient", Code: "store_unavailable"}}, true
 			}

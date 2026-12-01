@@ -206,7 +206,7 @@ func TestRCN3FactCollectionThroughReadOperations(t *testing.T) {
 		fixtures.searchPartial = true
 		rig := newTestRig(t, "reconcile", fixtures, nil)
 		startTestRun(t, rig, "report")
-		report := fixtures.objects["reconcile/all:req-1.json"].content
+		report := fixtures.objects[testInitialReportName].content
 		if report["partial"] != true {
 			t.Fatalf("truncated search did not mark report partial: %#v", report)
 		}
@@ -223,7 +223,7 @@ func TestRCN4FindingCategories(t *testing.T) {
 		fixtures.issues["SRE-12"] = testIssue(testBaseTime.Add(-5*time.Minute).UnixMilli(), testMarker(testHashA, "4868"))
 		rig := newTestRig(t, "reconcile", fixtures, nil)
 		startTestRun(t, rig, "report")
-		report := fixtures.objects["reconcile/all:req-1.json"].content
+		report := fixtures.objects[testInitialReportName].content
 		counts := report["counts"].(map[string]any)
 		if counts["state_mismatch"] != float64(1) {
 			t.Fatalf("wrong mismatch count: %#v", counts)
@@ -245,7 +245,7 @@ func TestRCN4FindingCategories(t *testing.T) {
 		fixtures.put("data", "tkr."+testHashA+".4868", map[string]any{"state": "failed", "data": map[string]any{"fail_reason": "terminal"}})
 		rig := newTestRig(t, "reconcile", fixtures, nil)
 		startTestRun(t, rig, "report")
-		findings := fixtures.objects["reconcile/all:req-1.json"].content["findings"].([]any)
+		findings := fixtures.objects[testInitialReportName].content["findings"].([]any)
 		if len(findings) != 1 {
 			t.Fatalf("got %d findings: %#v", len(findings), findings)
 		}

@@ -6,6 +6,15 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/askripe/aegis/internal/effectrt"
+	"github.com/askripe/aegis/internal/registry"
+)
+
+const (
+	testReportDigest      = "fc92e7cb6f0b559002bf9e903b95cd1c18d9bf19c325556d2e41da1e0c2ed148"
+	testInitialReportName = "reconcile/" + testReportDigest + ".json"
+	testRepairsReportName = "reconcile/" + testReportDigest + ".repairs.json"
 )
 
 func fiveCategoryFixtures() *testFixtures {
@@ -58,7 +67,7 @@ func TestRCN5MarkerIsTheJoinKey(t *testing.T) {
 		fixtures.searchItems = []any{cleared, spoof}
 		rig := newTestRig(t, "reconcile", fixtures, nil)
 		startTestRun(t, rig, "report")
-		findings := fixtures.objects["reconcile/all:req-1.json"].content["findings"].([]any)
+		findings := fixtures.objects[testInitialReportName].content["findings"].([]any)
 		if len(findings) != 0 {
 			t.Fatalf("summary text was used as a marker join: %#v", findings)
 		}
@@ -89,8 +98,40 @@ func TestRCN6ReportFirst(t *testing.T) {
 		if initialPut == -1 || audit == -1 || recheck == -1 || repairsPut == -1 || !(initialPut < audit && audit < recheck && recheck < repairsPut) {
 			t.Fatalf("wrong report/repair order: initial=%d audit=%d recheck=%d repairs=%d", initialPut, audit, recheck, repairsPut)
 		}
-		initial := fixtures.objects["reconcile/all:req-1.json"].content
-		second := fixtures.objects["reconcile/all:req-1.repairs.json"].content
+		var schema *effectrt.Schema
+		for _, manifest := range registry.CoreManifests("test", "v2", testBaseTime) {
+			if manifest.Target == "objects" {
+				var err error
+				schema, err = effectrt.ParseSchema(manifest.Ops["put"].ArgsSchema)
+				if err != nil {
+					t.Fatal(err)
+				}
+				break
+			}
+		}
+		if schema == nil {
+			t.Fatal("objects.put schema is missing")
+		}
+		puts := rig.commandsFor("objects.put")
+		if len(puts) != 2 {
+			t.Fatalf("expected two report puts, got %d", len(puts))
+		}
+		for i, name := range []string{testInitialReportName, testRepairsReportName} {
+			if puts[i].Args["name"] != name {
+				t.Fatalf("object command %d: name=%v, want %s", i, puts[i].Args["name"], name)
+			}
+			if err := schema.Validate(puts[i].Args); err != nil {
+				t.Fatalf("production objects.put schema rejected %s: %v", name, err)
+			}
+		}
+		if run := requireOneReportEvent(t, rig)["run"]; run != "all:req-1" {
+			t.Fatalf("audit run = %v, want the original ID", run)
+		}
+		initial := fixtures.objects[testInitialReportName].content
+		second := fixtures.objects[testRepairsReportName].content
+		if initial["run"] != "all:req-1" || second["run"] != "all:req-1" {
+			t.Fatalf("object payloads lost their original run: %v / %v", initial["run"], second["run"])
+		}
 		if len(initial["repairs"].([]any)) != 0 || len(second["repairs"].([]any)) != 1 {
 			t.Fatalf("wrong initial/final repair lists: %#v / %#v", initial["repairs"], second["repairs"])
 		}
@@ -112,7 +153,7 @@ func TestRCN7ReportSinks(t *testing.T) {
 		if comments := rig.commandsFor("youtrack.comment"); len(comments) != 0 {
 			t.Fatalf("clean run sent %d comments", len(comments))
 		}
-		if _, exists := rig.fixtures.objects["reconcile/all:req-1.repairs.json"]; exists {
+		if _, exists := rig.fixtures.objects[testRepairsReportName]; exists {
 			t.Fatal("clean report run wrote a repairs object")
 		}
 	})
@@ -132,7 +173,7 @@ func TestRCN7ReportSinks(t *testing.T) {
 			t.Fatalf("forced command sent %d replies, want one", len(comments))
 		}
 		text := comments[0].Args["text"].(string)
-		if comments[0].Args["issue"] != "SRE-1" || !strings.Contains(text, "sent_no_done=2") || !strings.Contains(text, "reconcile/all:req-1.repairs.json") || !strings.Contains(text, "7 d") {
+		if comments[0].Args["issue"] != "SRE-1" || !strings.Contains(text, "sent_no_done=2") || !strings.Contains(text, testRepairsReportName) || !strings.Contains(text, "7 d") {
 			t.Fatalf("reply lacks counts, object, or retention: %q", text)
 		}
 	})
@@ -147,7 +188,7 @@ func TestRCN7ReportSinks(t *testing.T) {
 		if _, hasTTL := puts[0].Args["ttl"]; hasTTL {
 			t.Fatalf("report overrides bucket TTL: %#v", puts[0].Args)
 		}
-		object := rig.fixtures.objects["reconcile/all:req-1.json"]
+		object := rig.fixtures.objects[testInitialReportName]
 		if got := object.expiresAt.Sub(object.createdAt); got != 7*24*time.Hour {
 			t.Fatalf("retention is %s, want 7d", got)
 		}
@@ -167,7 +208,7 @@ func TestRCN8Modes(t *testing.T) {
 	t.Run("Check without parameters", func(t *testing.T) {
 		rig := newTestRig(t, "reconcile", fiveCategoryFixtures(), nil)
 		startTestRun(t, rig, "report")
-		report := rig.fixtures.objects["reconcile/all:req-1.json"].content
+		report := rig.fixtures.objects[testInitialReportName].content
 		counts := report["counts"].(map[string]any)
 		for _, category := range []string{"sent_no_done", "link_no_ticket", "marked_no_link", "state_mismatch", "ticket_unbound"} {
 			if counts[category] != float64(1) {
@@ -185,7 +226,7 @@ func TestRCN8Modes(t *testing.T) {
 		if len(rig.publicationsFor("aegis.reconcile.report")) != 1 || len(rig.publicationsFor("aegis.effect.recheck.youtrack")) != 1 || len(rig.publicationsFor("aegis.sig.ticket")) != 1 || len(rig.publicationsFor("aegis.in.youtrack.state")) != 1 || len(rig.commandsFor("youtrack.link_issues")) != 1 || len(rig.commandsFor("youtrack.set_state")) != 2 {
 			t.Fatalf("force did not repair all five categories: %#v", rig.publicationSnapshot())
 		}
-		if _, exists := rig.fixtures.objects["reconcile/all:req-1.repairs.json"]; !exists {
+		if _, exists := rig.fixtures.objects[testRepairsReportName]; !exists {
 			t.Fatal("force run did not write its repairs report")
 		}
 	})
@@ -302,7 +343,7 @@ func TestRCN9RepairPrinciplesAndStateMismatch(t *testing.T) {
 		fixtures.issues["SRE-12"] = testIssue(nil, testMarker(testHashA, "4868"))
 		rig := newTestRig(t, "reconcile", fixtures, nil)
 		startTestRun(t, rig, "force")
-		repairs := rig.fixtures.objects["reconcile/all:req-1.repairs.json"].content["repairs"].([]any)
+		repairs := rig.fixtures.objects[testRepairsReportName].content["repairs"].([]any)
 		if len(repairs) != 1 || repairs[0].(map[string]any)["reason"] != "group_op_pending" {
 			t.Fatalf("group operation was not left for an operator: %#v", repairs)
 		}
@@ -317,7 +358,7 @@ func TestRCN9RepairPrinciplesAndStateMismatch(t *testing.T) {
 		fixtures.put("proc", "proc.command.one", map[string]any{"data": map[string]any{"ticket": "SRE-12"}, "result": map[string]any{"output": map[string]any{"outcome": "compensation_failed", "not_undone": []any{written}}}})
 		rig := newTestRig(t, "reconcile", fixtures, nil)
 		startTestRun(t, rig, "force")
-		repairs := rig.fixtures.objects["reconcile/all:req-1.repairs.json"].content["repairs"].([]any)
+		repairs := rig.fixtures.objects[testRepairsReportName].content["repairs"].([]any)
 		if len(repairs) != 1 || repairs[0].(map[string]any)["reason"] != "partial_write" || repairs[0].(map[string]any)["item"].(map[string]any)["item"] != "write:0" {
 			t.Fatalf("partial write was not reported intact: %#v", repairs)
 		}
@@ -337,7 +378,7 @@ func TestRCN10Bounds(t *testing.T) {
 		}
 		rig := newTestRig(t, "reconcile", fixtures, nil)
 		startTestRun(t, rig, "report")
-		report := rig.fixtures.objects["reconcile/all:req-1.json"].content
+		report := rig.fixtures.objects[testInitialReportName].content
 		if len(report["findings"].([]any)) != 500 || report["partial"] != true || report["counts"].(map[string]any)["sent_no_done"] != float64(800) {
 			t.Fatalf("backlog was not capped at 500 with a full count: findings=%d partial=%v counts=%#v", len(report["findings"].([]any)), report["partial"], report["counts"])
 		}
@@ -357,7 +398,7 @@ func TestRCN10Bounds(t *testing.T) {
 				ytCalls++
 			}
 		}
-		if ytCalls > 3 || !rig.fixtures.objects["reconcile/all:req-1.json"].content["partial"].(bool) {
+		if ytCalls > 3 || !rig.fixtures.objects[testInitialReportName].content["partial"].(bool) {
 			t.Fatalf("made %d YouTrack calls with bound 3", ytCalls)
 		}
 	})

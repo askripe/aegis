@@ -633,7 +633,7 @@ states:
          "repairs":[], "repair_queue":[], "current_repair":null, "repaired":0,
          "sink_failure":null, "pending_sinks":0, "sink_args":{}, "reply_args":{}},
        "calls":[{"slot":"report", "target":"objects.put",
-         "args":{"name":"reconcile/" + data.run + ".json",
+         "args":{"name":"reconcile/" + sha256(data.run) + ".json",
            "content":{"run":data.run, "scope":data.scope, "mode":data.mode, "stopped":(has(data.stopped) ? data.stopped : null),
              "started_at":string(data.started_at), "finished_at":string(data.finished_at),
              "partial":data.partial || size(data.all_findings) > settings.max_findings,
@@ -655,7 +655,7 @@ states:
          event.at - ts_ms(int(data.started_ms)) < duration(settings.max_run)
         ? {"state":"report_initial", "data":data,
            "calls":[{"slot":"report", "target":"objects.put",
-             "args":{"name":"reconcile/" + data.run + ".json",
+             "args":{"name":"reconcile/" + sha256(data.run) + ".json",
                "content":{"run":data.run, "scope":data.scope, "mode":data.mode, "stopped":(has(data.stopped) ? data.stopped : null),
                  "started_at":string(data.started_at), "finished_at":string(data.finished_at),
                  "partial":data.partial, "counts":data.counts, "findings":data.findings, "repairs":[]}},
@@ -667,7 +667,7 @@ states:
              ", marked_no_link=" + string(data.counts.marked_no_link) +
              ", state_mismatch=" + string(data.counts.state_mismatch) +
              ", ticket_unbound=" + string(data.counts.ticket_unbound) +
-             ((has(data.stopped) ? data.stopped : null) != null ? "; collection stopped at " + data.stopped.at + " (" + data.stopped.reason + ")" : "") + "; report reconcile/" + data.run + ".json was not stored."].map(text,
+             ((has(data.stopped) ? data.stopped : null) != null ? "; collection stopped at " + data.stopped.at + " (" + data.stopped.reason + ")" : "") + "; report reconcile/" + sha256(data.run) + ".json was not stored."].map(text,
           [{"subject":"aegis.reconcile.report",
             "data":{"run":data.run, "scope":data.scope, "mode":data.mode, "stopped":(has(data.stopped) ? data.stopped : null),
               "started_at":string(data.started_at), "finished_at":string(data.finished_at),
@@ -739,7 +739,7 @@ states:
                   ", marked_no_link=" + string(data.counts.marked_no_link) +
                   ", state_mismatch=" + string(data.counts.state_mismatch) +
                   ", ticket_unbound=" + string(data.counts.ticket_unbound) +
-                  ((has(data.stopped) ? data.stopped : null) != null ? "; collection stopped at " + data.stopped.at + " (" + data.stopped.reason + ")" : "") + "; report reconcile/" + data.run + ".json is kept for 7 d.",
+                  ((has(data.stopped) ? data.stopped : null) != null ? "; collection stopped at " + data.stopped.at + " (" + data.stopped.reason + ")" : "") + "; report reconcile/" + sha256(data.run) + ".json is kept for 7 d.",
                 "marker":aegis_marker("Comment", ["reconcile", hex16(data.run)]), "marker_kind":"Comment"}
              : {},
            "reply_args":type(data.reply_to) == map
@@ -749,7 +749,7 @@ states:
                   ", marked_no_link=" + string(data.counts.marked_no_link) +
                   ", state_mismatch=" + string(data.counts.state_mismatch) +
                   ", ticket_unbound=" + string(data.counts.ticket_unbound) +
-                  ((has(data.stopped) ? data.stopped : null) != null ? "; collection stopped at " + data.stopped.at + " (" + data.stopped.reason + ")" : "") + "; report reconcile/" + data.run + ".json is kept for 7 d.",
+                  ((has(data.stopped) ? data.stopped : null) != null ? "; collection stopped at " + data.stopped.at + " (" + data.stopped.reason + ")" : "") + "; report reconcile/" + sha256(data.run) + ".json is kept for 7 d.",
                 "marker":aegis_marker("Comment", ["reconcile", hex16(data.run)]), "marker_kind":"Comment"}
              : {}},
          "publish":[{"subject":"aegis.reconcile.report",
@@ -765,7 +765,7 @@ states:
                      ", marked_no_link=" + string(data.counts.marked_no_link) +
                      ", state_mismatch=" + string(data.counts.state_mismatch) +
                      ", ticket_unbound=" + string(data.counts.ticket_unbound) +
-                     ((has(data.stopped) ? data.stopped : null) != null ? "; collection stopped at " + data.stopped.at + " (" + data.stopped.reason + ")" : "") + "; report reconcile/" + data.run + ".json is kept for 7 d.",
+                     ((has(data.stopped) ? data.stopped : null) != null ? "; collection stopped at " + data.stopped.at + " (" + data.stopped.reason + ")" : "") + "; report reconcile/" + sha256(data.run) + ".json is kept for 7 d.",
                    "marker":aegis_marker("Comment", ["reconcile", hex16(data.run)]), "marker_kind":"Comment"},
                  "timeout":duration("10m")}] : []) +
            (type(data.reply_to) == map
@@ -776,7 +776,7 @@ states:
                      ", marked_no_link=" + string(data.counts.marked_no_link) +
                      ", state_mismatch=" + string(data.counts.state_mismatch) +
                      ", ticket_unbound=" + string(data.counts.ticket_unbound) +
-                     ((has(data.stopped) ? data.stopped : null) != null ? "; collection stopped at " + data.stopped.at + " (" + data.stopped.reason + ")" : "") + "; report reconcile/" + data.run + ".json is kept for 7 d.",
+                     ((has(data.stopped) ? data.stopped : null) != null ? "; collection stopped at " + data.stopped.at + " (" + data.stopped.reason + ")" : "") + "; report reconcile/" + sha256(data.run) + ".json is kept for 7 d.",
                    "marker":aegis_marker("Comment", ["reconcile", hex16(data.run)]), "marker_kind":"Comment"},
                  "timeout":duration("10m")}] : []),
          "note":"report_published"}
@@ -927,7 +927,7 @@ states:
                   "only_if":settings.unresolved_states},
              "timeout":duration("5m")}]
          : [{"slot":"repairs_report", "target":"objects.put",
-             "args":{"name":"reconcile/" + data.run + ".repairs.json",
+             "args":{"name":"reconcile/" + sha256(data.run) + ".repairs.json",
                "content":{"run":data.run, "scope":data.scope, "mode":data.mode, "stopped":(has(data.stopped) ? data.stopped : null),
                  "started_at":string(data.started_at), "finished_at":string(event.at),
                  "partial":data.partial || (size(data.repair_queue) > 0 && (data.yt_calls >= data.yt_limit ||
@@ -970,7 +970,7 @@ states:
          event.at - ts_ms(int(data.started_ms)) < duration(settings.max_run)
         ? {"state":"report_repairs", "data":data,
            "calls":[{"slot":"repairs_report", "target":"objects.put",
-             "args":{"name":"reconcile/" + data.run + ".repairs.json",
+             "args":{"name":"reconcile/" + sha256(data.run) + ".repairs.json",
                "content":{"run":data.run, "scope":data.scope, "mode":data.mode, "stopped":(has(data.stopped) ? data.stopped : null),
                  "started_at":string(data.started_at), "finished_at":string(data.finished_at),
                  "partial":data.partial, "counts":data.counts, "findings":data.findings,
@@ -984,7 +984,7 @@ states:
              ", state_mismatch=" + string(data.counts.state_mismatch) +
              ", ticket_unbound=" + string(data.counts.ticket_unbound) +
              ", repair_actions=" + string(size(data.repairs)) +
-             ((has(data.stopped) ? data.stopped : null) != null ? "; collection stopped at " + data.stopped.at + " (" + data.stopped.reason + ")" : "") + "; report reconcile/" + data.run + ".repairs.json was not stored."].map(text,
+             ((has(data.stopped) ? data.stopped : null) != null ? "; collection stopped at " + data.stopped.at + " (" + data.stopped.reason + ")" : "") + "; report reconcile/" + sha256(data.run) + ".repairs.json was not stored."].map(text,
           (size(data.findings) > 0 || settings.report_empty || type(data.reply_to) == map) &&
           (settings.report.issue != "" || type(data.reply_to) == map)
           ? {"state":"sinks", "data":{
@@ -1042,7 +1042,7 @@ states:
                   ", state_mismatch=" + string(data.counts.state_mismatch) +
                   ", ticket_unbound=" + string(data.counts.ticket_unbound) +
                   ", repair_actions=" + string(size(data.repairs)) +
-                  ((has(data.stopped) ? data.stopped : null) != null ? "; collection stopped at " + data.stopped.at + " (" + data.stopped.reason + ")" : "") + "; report reconcile/" + data.run + ".repairs.json is kept for 7 d.",
+                  ((has(data.stopped) ? data.stopped : null) != null ? "; collection stopped at " + data.stopped.at + " (" + data.stopped.reason + ")" : "") + "; report reconcile/" + sha256(data.run) + ".repairs.json is kept for 7 d.",
                 "marker":aegis_marker("Comment", ["reconcile", hex16(data.run)]), "marker_kind":"Comment"} : {},
            "reply_args":type(data.reply_to) == map
              ? {"issue":data.reply_to.issue,
@@ -1052,7 +1052,7 @@ states:
                   ", state_mismatch=" + string(data.counts.state_mismatch) +
                   ", ticket_unbound=" + string(data.counts.ticket_unbound) +
                   ", repair_actions=" + string(size(data.repairs)) +
-                  ((has(data.stopped) ? data.stopped : null) != null ? "; collection stopped at " + data.stopped.at + " (" + data.stopped.reason + ")" : "") + "; report reconcile/" + data.run + ".repairs.json is kept for 7 d.",
+                  ((has(data.stopped) ? data.stopped : null) != null ? "; collection stopped at " + data.stopped.at + " (" + data.stopped.reason + ")" : "") + "; report reconcile/" + sha256(data.run) + ".repairs.json is kept for 7 d.",
                 "marker":aegis_marker("Comment", ["reconcile", hex16(data.run)]), "marker_kind":"Comment"} : {}},
          "calls":(settings.report.issue != ""
              ? [{"slot":"sink", "target":"youtrack.comment",
@@ -1063,7 +1063,7 @@ states:
                      ", state_mismatch=" + string(data.counts.state_mismatch) +
                      ", ticket_unbound=" + string(data.counts.ticket_unbound) +
                      ", repair_actions=" + string(size(data.repairs)) +
-                     ((has(data.stopped) ? data.stopped : null) != null ? "; collection stopped at " + data.stopped.at + " (" + data.stopped.reason + ")" : "") + "; report reconcile/" + data.run + ".repairs.json is kept for 7 d.",
+                     ((has(data.stopped) ? data.stopped : null) != null ? "; collection stopped at " + data.stopped.at + " (" + data.stopped.reason + ")" : "") + "; report reconcile/" + sha256(data.run) + ".repairs.json is kept for 7 d.",
                    "marker":aegis_marker("Comment", ["reconcile", hex16(data.run)]), "marker_kind":"Comment"},
                  "timeout":duration("10m")}] : []) +
            (type(data.reply_to) == map
@@ -1075,7 +1075,7 @@ states:
                      ", state_mismatch=" + string(data.counts.state_mismatch) +
                      ", ticket_unbound=" + string(data.counts.ticket_unbound) +
                      ", repair_actions=" + string(size(data.repairs)) +
-                     ((has(data.stopped) ? data.stopped : null) != null ? "; collection stopped at " + data.stopped.at + " (" + data.stopped.reason + ")" : "") + "; report reconcile/" + data.run + ".repairs.json is kept for 7 d.",
+                     ((has(data.stopped) ? data.stopped : null) != null ? "; collection stopped at " + data.stopped.at + " (" + data.stopped.reason + ")" : "") + "; report reconcile/" + sha256(data.run) + ".repairs.json is kept for 7 d.",
                    "marker":aegis_marker("Comment", ["reconcile", hex16(data.run)]), "marker_kind":"Comment"},
                  "timeout":duration("10m")}] : []),
          "note":"repairs_report_stored"}

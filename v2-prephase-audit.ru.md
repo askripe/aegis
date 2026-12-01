@@ -951,3 +951,24 @@ docker run --rm --pull=never --mount type=bind,source="$PWD",target=/src,readonl
 Текущий gate формирует `run` как `<scope>:<trigger id>` для cron, host-start и запросов. Поставляемая процедура вставляет `run` без кодирования в имена обоих объектов. Временный Docker-пробник взял обе фактически сформированные команды из процедуры и проверил их компилируемой схемой `objects.put` из `registry.CoreManifests`, той же, что использует resolver хоста. `reconcile/all:req-1.json` и `reconcile/all:req-1.repairs.json` отклонены на `$.name`, контрольное имя `reconcile/valid-probe.json` принято с тем же содержимым. В штатном рантайме `args_schema` завершает вызов до отправки команды эффектору. Положительные тесты reconciliation используют двойник, который принимает эти имена. Они подтверждают порядок переходов, но не прохождение штатного storage gate. [Формирование run](procedures/processes/reconcile_gate.yaml) · [Схема объектов](internal/registry/core.go) · [Валидация вызова](internal/effectrt/slots.go)
 
 Предложение к выбору: использовать SHA-256 от исходного `run` в имени обоих объектов, сохранив сам ID запуска, содержимое и message id `rcn:<run>`. Альтернатива требует изменить общий формат имён `REG-14`, включая ограничения на символы и длину. Схема именования пока не выбрана. `Y-3-1767` и `GAP-9` остаются открытыми.
+
+### Решение и повторная проверка
+
+Выбран полный SHA-256 исходного `run` в нижнем регистре hex. Процедура использует `reconcile/<h>.json` и `reconcile/<h>.repairs.json` при записи, повторных попытках, в сводке и ответе. `run` в обоих отчётах, audit event и сигнале завершения сохранён. Message id audit event остаётся `rcn:<run>`. Грамматика имён `REG-14` сохранена. Физические имена в `aegis_blobs` получают дополнительный префикс `reconcile/` от core. [Процедура](procedures/processes/reconcile.yaml) · [RCN-6](openspec/specs/reconciliation/spec.md) · [REG-14](openspec/specs/registry/spec.md)
+
+| Проверка | Результат |
+|---|---|
+| Штатная процедура `force` | `TestRCN6ReportFirst` проверил оба аргумента `objects.put` компилируемой production-схемой, фиксированный SHA-256 для `all:req-1` и порядок initial put → audit → первый repair → repairs put. Оба отчёта и событие сохранили `run: all:req-1`, audit event вышел с ID `rcn:all:req-1`. |
+| Production-адаптер JetStream | Временный Docker-пробник прогнал оба имени через `registry.Core.PutObject` с `natsObjectStore`. Оба объекта сохранены и прочитаны из `aegis_blobs`. Повтор с тем же содержимым вернул тот же `ref`. Попытка записать другое содержимое под тем же именем вернула `name_conflict`. |
+| Окончательный отказ и исчерпание бюджета | `F817`, `F819` и `F820` прошли с новыми именами. При отказе исходной записи тесты подтвердили audit event, `sink_failure`, сообщение об ошибке записи и ноль repair-эффектов. Отказ второго отчёта сохранил результат выполненных действий. |
+
+```sh
+docker run --rm --pull=never --mount type=bind,source="$PWD",target=/src,readonly \
+  -w /src golang:1.26.10-alpine sh -ec '
+    go test -count=1 -v -run "Test(RCN[678]|F817|F819|F820|F860|REG14BuiltInCoreTargets)" ./internal/modules/reconcile ./internal/registry
+    go test -count=1 ./internal/modules/reconcile ./internal/registry
+    go test -count=1 -run "^Test(CoreObjectsPutConsumerIsSerialized|CoreReturnedFailuresSurviveManifestConversion)$" ./cmd/aegis
+  '
+```
+
+Целевые тесты, полные наборы `internal/modules/reconcile` и `internal/registry`, проверки core в `cmd/aegis` и отдельный пробник JetStream прошли в Docker. GAP-9 закрыт. Остановились перед Y-3-1768.

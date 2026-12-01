@@ -24,7 +24,7 @@ func scansOf(rig *testRig, alias, prefix string) int {
 
 func reportFindings(t *testing.T, fixtures *testFixtures, category string) []map[string]any {
 	t.Helper()
-	report, ok := fixtures.objects["reconcile/all:req-1.json"]
+	report, ok := fixtures.objects[testInitialReportName]
 	if !ok {
 		t.Fatal("no report object")
 	}

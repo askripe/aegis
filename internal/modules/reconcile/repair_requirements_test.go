@@ -237,7 +237,7 @@ func TestRCN14RepairOfSentNoDone(t *testing.T) {
 		if _, exists := fixtures.buckets["effects"]["done.c7"]; exists {
 			t.Fatal("run wrote done.c7")
 		}
-		repairs := fixtures.objects["reconcile/all:req-1.repairs.json"].content["repairs"].([]any)
+		repairs := fixtures.objects[testRepairsReportName].content["repairs"].([]any)
 		if len(repairs) != 1 || repairs[0].(map[string]any)["action"] != "recheck" {
 			t.Fatalf("recheck was not recorded without waiting: %#v", repairs)
 		}
@@ -277,7 +277,7 @@ func TestRCN15RepairOfLinkNoTicket(t *testing.T) {
 		if signals := rig.publicationsFor("aegis.sig.ticket"); len(signals) != 0 {
 			t.Fatalf("missing ticket process received a retry: %#v", signals)
 		}
-		repairs := fixtures.objects["reconcile/all:req-1.repairs.json"].content["repairs"].([]any)
+		repairs := fixtures.objects[testRepairsReportName].content["repairs"].([]any)
 		if len(repairs) != 1 || repairs[0].(map[string]any)["reason"] != "no_ticket_process" {
 			t.Fatalf("missing process was not left for a human: %#v", repairs)
 		}

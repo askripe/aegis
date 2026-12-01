@@ -116,7 +116,7 @@ func testRCN7ConfiguredEmptySink(t *testing.T) {
 			t.Fatalf("report_empty did not use the configured sink: %#v", comments)
 		}
 		text := comments[0].Args["text"].(string)
-		if !strings.Contains(text, "reconcile/all:req-1.json") || !strings.Contains(text, "7 d") {
+		if !strings.Contains(text, testInitialReportName) || !strings.Contains(text, "7 d") {
 			t.Fatalf("empty report text lacks object or retention: %q", text)
 		}
 	})
@@ -177,7 +177,7 @@ func testRCN10MaxRun(t *testing.T) {
 		if err := rig.releaseHeld(); err != nil {
 			t.Fatal(err)
 		}
-		report := fixtures.objects["reconcile/all:req-1.json"].content
+		report := fixtures.objects[testInitialReportName].content
 		if report["partial"] != true {
 			t.Fatalf("max_run did not produce a partial report: %#v", report)
 		}
@@ -197,7 +197,7 @@ func testRCN10RepairDeadline(t *testing.T) {
 		if rechecks := rig.publicationsFor("aegis.effect.recheck.youtrack"); len(rechecks) != 0 {
 			t.Fatalf("repair was emitted at the max_run boundary: %#v", rechecks)
 		}
-		report := fixtures.objects["reconcile/all:req-1.repairs.json"].content
+		report := fixtures.objects[testRepairsReportName].content
 		if report["partial"] != true || report["counts"] == nil || report["findings"] == nil {
 			t.Fatalf("deadline repairs report is incomplete: %#v", report)
 		}
@@ -227,7 +227,7 @@ func testRCN11NoRoomForRetry(t *testing.T) {
 		if calls := rig.commandsFor("youtrack.get_issue"); len(calls) != 1 {
 			t.Fatalf("read was retried without max_run room: %d calls", len(calls))
 		}
-		if !fixtures.objects["reconcile/all:req-1.json"].content["partial"].(bool) {
+		if !fixtures.objects[testInitialReportName].content["partial"].(bool) {
 			t.Fatal("unretried read did not make the report partial")
 		}
 	})

@@ -56,7 +56,7 @@ func TestF1068PartialReportNamesWhereCollectionStopped(t *testing.T) {
 		if fmt.Sprint(counts["sent_no_done"]) != "0" {
 			t.Fatalf("a cut before the end of the done. scan counted sent_no_done: %#v", counts)
 		}
-		report := fixtures.objects["reconcile/all:req-1.json"]
+		report := fixtures.objects[testInitialReportName]
 		requireStopped(t, "stored report", report.content["stopped"], "scan_done", "collection_budget")
 		if findings := reportFindings(t, fixtures, "sent_no_done"); len(findings) != 0 {
 			t.Fatalf("stored report lists sent_no_done from unread done pages: %#v", findings)
@@ -100,7 +100,7 @@ func TestF1068PartialReportNamesWhereCollectionStopped(t *testing.T) {
 			t.Fatalf("force run state %s result %#v", record.State, record.Result)
 		}
 		requireStopped(t, "force result", record.Result["stopped"], "scan_done", "collection_budget")
-		repairs := fixtures.objects["reconcile/all:req-1.repairs.json"]
+		repairs := fixtures.objects[testRepairsReportName]
 		requireStopped(t, "repairs report", repairs.content["stopped"], "scan_done", "collection_budget")
 		if rechecks := rig.publicationsFor("aegis.effect.recheck.youtrack"); len(rechecks) != 0 {
 			t.Fatalf("a cut force run rechecked a send whose done. page was not read: %#v", rechecks)
@@ -125,7 +125,7 @@ func TestF1068PartialReportNamesWhereCollectionStopped(t *testing.T) {
 		if stopped, present := record.Result["stopped"]; !present || stopped != nil {
 			t.Fatalf("complete result stopped = %#v (present %v), want null", stopped, present)
 		}
-		report := fixtures.objects["reconcile/all:req-1.json"]
+		report := fixtures.objects[testInitialReportName]
 		if stopped, present := report.content["stopped"]; !present || stopped != nil {
 			t.Fatalf("complete stored report stopped = %#v (present %v), want null", stopped, present)
 		}

@@ -46,7 +46,7 @@ func TestF1067EveryCutNamesWhereCollectionStopped(t *testing.T) {
 			requirePartialBudgetStop(t, rig, test.note)
 			record := rig.record("all:req-1")
 			requireStopped(t, "result", record.Result["stopped"], test.state, "read_failed")
-			report := fixtures.objects["reconcile/all:req-1.json"]
+			report := fixtures.objects[testInitialReportName]
 			requireStopped(t, "stored report", report.content["stopped"], test.state, "read_failed")
 			requireReplyNamesStop(t, rig, test.state, "read_failed")
 		})
@@ -117,7 +117,7 @@ func TestF1067EveryCutNamesWhereCollectionStopped(t *testing.T) {
 				t.Fatalf("issue reads = %d, want %d", got, test.issues)
 			}
 			requireStopped(t, "result", record.Result["stopped"], test.at, "yt_limit")
-			report := fixtures.objects["reconcile/all:req-1.json"]
+			report := fixtures.objects[testInitialReportName]
 			if report.content["partial"] != true {
 				t.Fatalf("stored report partial = %#v, want true", report.content["partial"])
 			}

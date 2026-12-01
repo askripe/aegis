@@ -10,7 +10,7 @@ import (
 
 func failInitialReport(fixtures *testFixtures) {
 	fixtures.objectPutHook = func(command effectrt.Command, rig *testRig) (testEffectResult, bool) {
-		if command.Args["name"] != "reconcile/all:req-1.json" {
+		if command.Args["name"] != testInitialReportName {
 			return testEffectResult{}, false
 		}
 		return testEffectResult{status: "failed", err: &effectrt.Error{Class: "precondition", Code: "name_conflict"}}, true
@@ -19,7 +19,7 @@ func failInitialReport(fixtures *testFixtures) {
 
 func failRepairsReport(fixtures *testFixtures) {
 	fixtures.objectPutHook = func(command effectrt.Command, rig *testRig) (testEffectResult, bool) {
-		if command.Args["name"] != "reconcile/all:req-1.repairs.json" {
+		if command.Args["name"] != testRepairsReportName {
 			return testEffectResult{}, false
 		}
 		return testEffectResult{status: "failed", err: &effectrt.Error{Class: "precondition", Code: "storage_denied"}}, true
@@ -97,7 +97,7 @@ func TestF817ReportWriteFailureStillPublishesAndAnswers(t *testing.T) {
 		if len(comments) != 1 || comments[0].Args["issue"] != "SRE-1" {
 			t.Fatalf("reply comments = %#v, want one on SRE-1", comments)
 		}
-		requireNotStoredText(t, comments[0], "reconcile/all:req-1.json")
+		requireNotStoredText(t, comments[0], testInitialReportName)
 		requireSinkFailure(t, rig, "report", "precondition", "name_conflict")
 	})
 
@@ -116,7 +116,7 @@ func TestF817ReportWriteFailureStillPublishesAndAnswers(t *testing.T) {
 			t.Fatalf("comments = %#v, want summary and reply", comments)
 		}
 		for _, comment := range comments {
-			requireNotStoredText(t, comment, "reconcile/all:req-1.json")
+			requireNotStoredText(t, comment, testInitialReportName)
 		}
 		requireSinkFailure(t, rig, "report", "precondition", "name_conflict")
 	})
@@ -149,7 +149,7 @@ func TestF817ReportWriteFailureStillPublishesAndAnswers(t *testing.T) {
 		if len(comments) != 1 {
 			t.Fatalf("reply comments = %#v, want one", comments)
 		}
-		requireNotStoredText(t, comments[0], "reconcile/all:req-1.json")
+		requireNotStoredText(t, comments[0], testInitialReportName)
 		if strings.Contains(comments[0].Args["text"].(string), "repair_actions=") {
 			t.Fatalf("reply after a failed report names repairs: %q", comments[0].Args["text"])
 		}
@@ -171,11 +171,11 @@ func TestF817ReportWriteFailureStillPublishesAndAnswers(t *testing.T) {
 		if len(comments) != 1 {
 			t.Fatalf("reply comments = %#v, want one", comments)
 		}
-		requireNotStoredText(t, comments[0], "reconcile/all:req-1.repairs.json")
+		requireNotStoredText(t, comments[0], testRepairsReportName)
 		if !strings.Contains(comments[0].Args["text"].(string), "repair_actions=1") {
 			t.Fatalf("reply after a failed repairs report lacks the repair count: %q", comments[0].Args["text"])
 		}
-		if _, stored := fixtures.objects["reconcile/all:req-1.json"]; !stored {
+		if _, stored := fixtures.objects[testInitialReportName]; !stored {
 			t.Fatal("initial report object was not stored")
 		}
 		requireSinkFailure(t, rig, "repairs_report", "precondition", "storage_denied")

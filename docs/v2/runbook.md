@@ -64,6 +64,8 @@ The command republishes every `aegis.youtrack` message above the ack floor of th
 
 Use `/aegis check` (or `/aegis check <scope>`) for a report covering all five categories: `sent_no_done`, `link_no_ticket`, `marked_no_link`, `state_mismatch`, and `ticket_unbound`. A successfully stored report lives in `aegis_blobs` for seven days.
 
+The requested object names are `reconcile/<h>.json` and `reconcile/<h>.repairs.json`, where `<h>` is the full lowercase hexadecimal SHA-256 of the original run ID. When looking up a report in `aegis_blobs`, prefix the name from the summary with `reconcile/`, the caller namespace used by `objects.put`. The report payload and `rcn:<run>` audit identity keep the original run ID. [RCN-6](../../openspec/specs/reconciliation/spec.md) · [REG-14](../../openspec/specs/registry/spec.md)
+
 Use the explicit repair form:
 
 ```text

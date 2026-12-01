@@ -72,7 +72,7 @@ func TestReconcileReducedFactsScaleAndBudget(t *testing.T) {
 		rig := newTestRig(t, "reconcile", fixtures, nil)
 		startTestRun(t, rig, "report")
 		requireScaleRunFinished(t, rig, maximum, true)
-		report := fixtures.objects["reconcile/all:req-1.json"].content
+		report := fixtures.objects[testInitialReportName].content
 		if report["partial"] != true {
 			t.Fatalf("scale report is not partial: %#v", report)
 		}
@@ -113,7 +113,7 @@ func TestReconcileReducedFactsScaleAndBudget(t *testing.T) {
 		if len(rig.publicationsFor("aegis.reconcile.report")) != 1 || len(rig.publicationsFor("aegis.sig.reconcile_gate")) != 1 {
 			t.Fatal("small control did not emit exactly one report and gate-finished signal")
 		}
-		if _, ok := rig.fixtures.objects["reconcile/all:req-1.repairs.json"]; !ok {
+		if _, ok := rig.fixtures.objects[testRepairsReportName]; !ok {
 			t.Fatal("small control did not write its repairs report")
 		}
 	})

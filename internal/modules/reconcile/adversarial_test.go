@@ -112,7 +112,7 @@ func testRCN3TicketProcessReadFailure(t *testing.T) {
 		fixtures.results["store.get"] = []testEffectResult{{status: "failed", err: &effectrt.Error{Class: "transient", Code: "read_failed"}}}
 		rig := newTestRig(t, "reconcile", fixtures, nil)
 		startTestRun(t, rig, "report")
-		report := fixtures.objects["reconcile/all:req-1.json"].content
+		report := fixtures.objects[testInitialReportName].content
 		if report["partial"] != true {
 			t.Fatalf("failed ticket process read was hidden by a complete report: %#v", report)
 		}
@@ -129,7 +129,7 @@ func testRCN5ClosedLinkMarkerHash(t *testing.T) {
 		fixtures.issues["SRE-12"] = testIssue(nil, testMarker(testHashB, "4868"))
 		rig := newTestRig(t, "reconcile", fixtures, nil)
 		startTestRun(t, rig, "report")
-		report := fixtures.objects["reconcile/all:req-1.json"].content
+		report := fixtures.objects[testInitialReportName].content
 		for _, raw := range report["findings"].([]any) {
 			finding := raw.(map[string]any)
 			if finding["category"] == "state_mismatch" {
@@ -148,7 +148,7 @@ func testRCN6LostRepairsWriteAnswer(t *testing.T) {
 		var firstContent map[string]any
 		fixtures.objectPutHook = func(command effectrt.Command, rig *testRig) (testEffectResult, bool) {
 			name, _ := command.Args["name"].(string)
-			if name != "reconcile/all:req-1.repairs.json" {
+			if name != testRepairsReportName {
 				return testEffectResult{}, false
 			}
 			content, _ := command.Args["content"].(map[string]any)
@@ -165,7 +165,7 @@ func testRCN6LostRepairsWriteAnswer(t *testing.T) {
 		}
 		rig := newTestRig(t, "reconcile", fixtures, nil)
 		startTestRun(t, rig, "force")
-		if _, exists := fixtures.objects["reconcile/all:req-1.repairs.json"]; !exists {
+		if _, exists := fixtures.objects[testRepairsReportName]; !exists {
 			t.Fatal("repairs object is missing after its lost answer")
 		}
 		if puts := rig.commandsFor("objects.put"); len(puts) != 3 {
@@ -183,11 +183,11 @@ func testRCN9EveryPartialWriteItem(t *testing.T) {
 		fixtures.put("proc", "proc.command.one", map[string]any{"data": map[string]any{"ticket": "SRE-12"}, "result": map[string]any{"output": map[string]any{"outcome": "compensation_failed", "not_undone": []any{first, second}}}})
 		rig := newTestRig(t, "reconcile", fixtures, nil)
 		startTestRun(t, rig, "force")
-		initial := fixtures.objects["reconcile/all:req-1.json"].content
+		initial := fixtures.objects[testInitialReportName].content
 		if initial["counts"].(map[string]any)["state_mismatch"] != float64(1) {
 			t.Fatalf("partial group operation should produce one finding: %#v", initial)
 		}
-		repairs := fixtures.objects["reconcile/all:req-1.repairs.json"].content["repairs"].([]any)
+		repairs := fixtures.objects[testRepairsReportName].content["repairs"].([]any)
 		if len(repairs) != 1 {
 			t.Fatalf("got %d partial-write repair records, want one group operation: %#v", len(repairs), repairs)
 		}
@@ -234,7 +234,7 @@ func testRCN10CollectionDeadlineBranches(t *testing.T) {
 		if scans != 1 {
 			t.Fatalf("command collection continued after max_run with %d pages", scans)
 		}
-		if fixtures.objects["reconcile/all:req-1.json"].content["partial"] != true {
+		if fixtures.objects[testInitialReportName].content["partial"] != true {
 			t.Fatal("deadline-stopped command collection was not partial")
 		}
 	})
@@ -258,7 +258,7 @@ func testRCN10CollectionDeadlineBranches(t *testing.T) {
 		if calls := rig.commandsFor("youtrack.search_issues"); len(calls) != 0 {
 			t.Fatalf("YouTrack collection started after max_run: %#v", calls)
 		}
-		if fixtures.objects["reconcile/all:req-1.json"].content["partial"] != true {
+		if fixtures.objects[testInitialReportName].content["partial"] != true {
 			t.Fatal("deadline-stopped ticket process collection was not partial")
 		}
 	})
@@ -279,7 +279,7 @@ func testRCN10CollectionDeadlineBranches(t *testing.T) {
 		if calls := rig.commandsFor("youtrack.get_issue"); len(calls) != 0 {
 			t.Fatalf("get_issue was armed after max_run: %#v", calls)
 		}
-		if fixtures.objects["reconcile/all:req-1.json"].content["partial"] != true {
+		if fixtures.objects[testInitialReportName].content["partial"] != true {
 			t.Fatal("deadline-stopped search was not partial")
 		}
 	})
@@ -296,7 +296,7 @@ func testRCN15TransitionErrorProcess(t *testing.T) {
 		if signals := rig.publicationsFor("aegis.sig.ticket"); len(signals) != 0 {
 			t.Fatalf("transition-error ticket process received retry_create: %#v", signals)
 		}
-		repairs := fixtures.objects["reconcile/all:req-1.repairs.json"].content["repairs"].([]any)
+		repairs := fixtures.objects[testRepairsReportName].content["repairs"].([]any)
 		if len(repairs) != 1 || repairs[0].(map[string]any)["reason"] != "no_ticket_process" {
 			t.Fatalf("transition error was not left for a human: %#v", repairs)
 		}
@@ -319,7 +319,7 @@ func testRCN16DuplicateFacts(t *testing.T) {
 		fixtures.searchItems = []any{marked}
 		rig := newTestRig(t, "reconcile", fixtures, nil)
 		startTestRun(t, rig, "force")
-		report := fixtures.objects["reconcile/all:req-1.json"].content
+		report := fixtures.objects[testInitialReportName].content
 		if report["counts"].(map[string]any)["marked_no_link"] != float64(1) {
 			t.Fatalf("duplicate issue facts duplicated the finding: %#v", report)
 		}

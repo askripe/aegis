@@ -87,16 +87,18 @@ func TestREG14BuiltInCoreTargets(t *testing.T) {
 	t.Run("Reconciliation report stored without ttl", func(t *testing.T) {
 		objects := newMemoryObjects()
 		core := Core{Objects: objects, Now: func() time.Time { return testStarted }}
-		args := json.RawMessage(`{"name":"reconcile/r-20261123.json","content":{"run":"r-20261123","ok":true}}`)
+		const reportPrefix = "reconcile/fc92e7cb6f0b559002bf9e903b95cd1c18d9bf19c325556d2e41da1e0c2ed148"
+		const reportName = reportPrefix + ".json"
+		args := json.RawMessage(`{"name":"` + reportName + `","content":{"run":"all:req-1","ok":true}}`)
 		output, err := core.PutObject(context.Background(), "reconcile", args)
 		requireNoError(t, err)
-		const name = "reconcile/reconcile/r-20261123.json"
+		const name = "reconcile/" + reportName
 		if output.Outcome != "stored" || output.Ref.Name != name || output.Ref.Bucket != BlobBucket {
 			t.Fatalf("object output = %+v", output)
 		}
 		info, content, err := objects.Read(context.Background(), name)
 		requireNoError(t, err)
-		if string(content) != `{"run":"r-20261123","ok":true}` || info.Metadata["expires_at"] != testStarted.Add(DefaultObjectTTL).Format("2006-01-02T15:04:05.000Z") {
+		if string(content) != `{"run":"all:req-1","ok":true}` || info.Metadata["expires_at"] != testStarted.Add(DefaultObjectTTL).Format("2006-01-02T15:04:05.000Z") {
 			t.Fatalf("stored object = %s metadata=%+v", content, info.Metadata)
 		}
 		_, err = core.PutObject(context.Background(), "reconcile", args)
@@ -104,8 +106,14 @@ func TestREG14BuiltInCoreTargets(t *testing.T) {
 		if objects.createCount() != 1 {
 			t.Fatalf("same name/content caused %d writes", objects.createCount())
 		}
-		_, err = core.PutObject(context.Background(), "reconcile", json.RawMessage(`{"name":"reconcile/r-20261123.json","content":{"changed":true}}`))
+		_, err = core.PutObject(context.Background(), "reconcile", json.RawMessage(`{"name":"`+reportName+`","content":{"changed":true}}`))
 		requireCallError(t, err, "precondition", "name_conflict")
+		const repairsName = reportPrefix + ".repairs.json"
+		repairs, err := core.PutObject(context.Background(), "reconcile", json.RawMessage(`{"name":"`+repairsName+`","content":{"run":"all:req-1","repairs":[]}}`))
+		requireNoError(t, err)
+		if repairs.Ref.Name != "reconcile/"+repairsName || repairs.Outcome != "stored" {
+			t.Fatalf("repairs object output = %+v", repairs)
+		}
 		copyOutput, err := core.PutObject(context.Background(), "reconcile", json.RawMessage(`{"name":"copy.json","content_ref":"`+name+`"}`))
 		requireNoError(t, err)
 		if copyOutput.Ref.SHA256 != output.Ref.SHA256 || copyOutput.Ref.Name != "reconcile/copy.json" {

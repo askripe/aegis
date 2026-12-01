@@ -202,12 +202,12 @@ func TestF1120RecordWithoutStoppedFinishes(t *testing.T) {
 		{name: "seeded at report_initial", run: replyRun(), state: "report_initial",
 			members: []string{"stopped"}, sentNoDone: "1",
 			holdCommand: func(command effectrt.Command) bool {
-				return command.Op == "put" && command.Args["name"] == "reconcile/all:req-1.json"
+				return command.Op == "put" && command.Args["name"] == testInitialReportName
 			}},
 		{name: "force run seeded at report_initial", run: forceReply(), state: "report_initial",
 			members: []string{"stopped"}, sentNoDone: "1",
 			holdCommand: func(command effectrt.Command) bool {
-				return command.Op == "put" && command.Args["name"] == "reconcile/all:req-1.json"
+				return command.Op == "put" && command.Args["name"] == testInitialReportName
 			}},
 	} {
 		t.Run(test.name, func(t *testing.T) {

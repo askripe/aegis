@@ -43,7 +43,7 @@ func expiredScanCases() []expiredScanCase {
 				f.put("effects", fmt.Sprintf("sent.c%d", i+1), map[string]any{"target": "youtrack", "op": "comment", "issue": "SRE-1", "sent_at": testBaseTime.Add(-time.Hour).UnixMilli()})
 			}
 		}, check: func(t *testing.T, rig *testRig, double bool) {
-			if !double && fmt.Sprint(rig.fixtures.objects["reconcile/all:req-1.json"].content["counts"].(map[string]any)["sent_no_done"]) != "2" {
+			if !double && fmt.Sprint(rig.fixtures.objects[testInitialReportName].content["counts"].(map[string]any)["sent_no_done"]) != "2" {
 				t.Fatal("sent retry duplicated or dropped accumulated facts")
 			}
 		}},
@@ -53,7 +53,7 @@ func expiredScanCases() []expiredScanCase {
 				f.put("effects", fmt.Sprintf("done.c%d", i+1), map[string]any{"outcome": "ok"})
 			}
 		}, check: func(t *testing.T, rig *testRig, double bool) {
-			if !double && fmt.Sprint(rig.fixtures.objects["reconcile/all:req-1.json"].content["counts"].(map[string]any)["sent_no_done"]) != "0" {
+			if !double && fmt.Sprint(rig.fixtures.objects[testInitialReportName].content["counts"].(map[string]any)["sent_no_done"]) != "0" {
 				t.Fatal("done direct-key subtraction left an open sent fact")
 			}
 		}},
@@ -63,7 +63,7 @@ func expiredScanCases() []expiredScanCase {
 				f.put("proc", fmt.Sprintf("proc.command.c%d", i+1), map[string]any{"data": map[string]any{"ticket": "SRE-1"}, "result": map[string]any{"output": map[string]any{"outcome": "compensation_failed", "not_undone": []any{written}}}})
 			}
 		}, check: func(t *testing.T, rig *testRig, double bool) {
-			if !double && fmt.Sprint(rig.fixtures.objects["reconcile/all:req-1.json"].content["counts"].(map[string]any)["state_mismatch"]) != "2" {
+			if !double && fmt.Sprint(rig.fixtures.objects[testInitialReportName].content["counts"].(map[string]any)["state_mismatch"]) != "2" {
 				t.Fatal("command retry duplicated or dropped compensation facts")
 			}
 		}},
@@ -144,7 +144,7 @@ func TestReconcileExpiredScanPagesRetryPerCursor(t *testing.T) {
 							}
 						}
 					}
-					report := fixtures.objects["reconcile/all:req-1.json"].content
+					report := fixtures.objects[testInitialReportName].content
 					if report["partial"] != double {
 						t.Fatalf("report partial=%v, want %v: %#v", report["partial"], double, report)
 					}
@@ -176,7 +176,7 @@ func TestF826TicketProcessRetriesIdenticalRecord(t *testing.T) {
 			if len(calls) != 3 || !reflect.DeepEqual(calls[1].Args, calls[2].Args) || calls[1].CmdID == calls[2].CmdID {
 				t.Fatalf("ticket-process retry calls = %#v", calls)
 			}
-			report := fixtures.objects["reconcile/all:req-1.json"].content
+			report := fixtures.objects[testInitialReportName].content
 			if report["partial"] != double {
 				t.Fatalf("ticket-process report partial=%v, want %v", report["partial"], double)
 			}
@@ -208,7 +208,7 @@ func TestF827IssueReadRetriesIdenticalIssue(t *testing.T) {
 			if len(calls) != 3 || !reflect.DeepEqual(calls[1].Args, calls[2].Args) || calls[1].CmdID == calls[2].CmdID {
 				t.Fatalf("issue retry calls = %#v", calls)
 			}
-			report := fixtures.objects["reconcile/all:req-1.json"].content
+			report := fixtures.objects[testInitialReportName].content
 			if report["partial"] != double {
 				t.Fatalf("issue report partial=%v, want %v", report["partial"], double)
 			}

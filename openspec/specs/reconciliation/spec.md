@@ -133,11 +133,9 @@ link hash and episode) and the ticket id; summary text (`AEGIS-<episode>`) and d
 
 ### Requirement: RCN-6 — Report first
 
-Every run SHALL prepare one report `{run, scope, mode, started_at, finished_at, partial, counts, findings[≤ 500], repairs[], stopped}` and attempt to write it to `aegis_blobs` with `objects.put {name: "reconcile/<run>.json"}` (`REG-14`). Once that write succeeds, the run SHALL publish the report on `aegis.reconcile.report` with message id `rcn:<run>`. A `force` run SHALL wait for both confirmed storage and publication of the audit event before producing repair effects. It SHALL then repair under `RCN-9` and `RCN-14`–`RCN-17`, attempt to store `reconcile/<run>.repairs.json` with the actions and their results, and report repair counts in the reply. In `report` mode, the initial put SHALL be the only storage write besides report and reply sends.
+Every run SHALL prepare one report `{run, scope, mode, started_at, finished_at, partial, counts, findings[≤ 500], repairs[], stopped}` and attempt to write it to `aegis_blobs` with `objects.put {name: "reconcile/<h>.json"}` (`REG-14`), where `h` is the full lowercase hexadecimal SHA-256 of the UTF-8 bytes of the original `run`. Once that write succeeds, the run SHALL publish the report on `aegis.reconcile.report` with message id `rcn:<run>`. A `force` run SHALL wait for both confirmed storage and publication of the audit event before producing repair effects. It SHALL then repair under `RCN-9` and `RCN-14`–`RCN-17`, attempt to store `reconcile/<h>.repairs.json` with the actions and their results, and report repair counts in the reply. Both object payloads and the audit event SHALL carry the original `run` verbatim. Retries SHALL use the same object name and content. In `report` mode, the initial put SHALL be the only storage write besides report and reply sends.
 
 If the initial put fails definitively or the retry budget expires (`RCN-7`), the run SHALL still queue the original report as an audit event and SHALL perform zero repairs. The audit event carries the collected report and its collection `partial` flag. Its publication does not confirm Object Store persistence. No module SHALL be required to consume it, and its retention follows `IF-14`. `stopped` SHALL be null unless collection recorded where it stopped, in which case it SHALL contain `{at, reason}`.
-
-**Open conformance gap (`GAP-9`).** See [traceability](../../../docs/v2/traceability.md) for the conflict between report names derived from `run` and the `REG-14` object-name grammar.
 
 #### Scenario: Repair waits for the report
 - **GIVEN** `mode: force`
@@ -156,7 +154,7 @@ through `youtrack.comment`, not merged, AGG-1); a run with zero findings SHALL s
 true or the run carries `reply_to`. A run with `reply_to` SHALL reply to it with the summary (and in mode `force` the
 repair counts when the repair phase ran) through `youtrack.comment` on the command's issue (`Comment` marker of YTE-2, not merged, AGG-1). Report and reply sends SHALL use bounded attempts; a definite sink failure SHALL end that send. A transient, timeout or expired report put MAY retry with the same name and content while `max_run` still allows a retry (`RCN-10`).
 
-After terminal failure of the initial put (`RCN-6`), any configured summary or requested reply SHALL report that the report was not stored, without advertising its retention or claiming repairs. The run SHALL finish with `partial: true`, `repaired: 0` and `sink_failure {slot: "report", class, code}` in its result and gate-finished signal. The finished outcome log SHALL also report the sink failure (`RCN-12`). Storage may remain unconfirmed when an answer is lost. If only the repairs-report put fails, the summary and reply SHALL retain the already performed repair counts and report that the repairs object was not stored.
+Summaries and replies SHALL use the object names defined by `RCN-6`. After terminal failure of the initial put, any configured summary or requested reply SHALL report that the report was not stored, without advertising its retention or claiming repairs. The run SHALL finish with `partial: true`, `repaired: 0` and `sink_failure {slot: "report", class, code}` in its result and gate-finished signal. The finished outcome log SHALL also report the sink failure (`RCN-12`). Storage may remain unconfirmed when an answer is lost. If only the repairs-report put fails, the summary and reply SHALL retain the already performed repair counts and report that the repairs object was not stored.
 
 The report object SHALL live 7 d in `aegis_blobs`: its retention is the bucket TTL of `aegis_blobs` (7 d, IF-14), the
 `objects.put` call SHALL pass no `ttl` longer than the bucket's, and summaries and replies that reference a successfully stored report object SHALL state that it is kept for 7 d. A report older than 7 d is gone; the `aegis.reconcile.report` event and the
@@ -176,7 +174,7 @@ The report object SHALL live 7 d in `aegis_blobs`: its retention is the bucket T
 - **THEN** the result and gate-finished signal SHALL mark the run partial with `sink_failure.slot: "report"`, and any requested reply SHALL report that the object was not stored
 
 #### Scenario: Report retention
-- **GIVEN** run `all:<due>` wrote `reconcile/all:<due>.json` to `aegis_blobs`
+- **GIVEN** run `all:<due>` wrote its `reconcile/<h>.json` report to `aegis_blobs` under `RCN-6`
 - **WHEN** 7 d have passed since the write
 - **THEN** the object SHALL have been removed by the `aegis_blobs` bucket TTL and no component SHALL delete it earlier
 

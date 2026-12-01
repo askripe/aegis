@@ -40,7 +40,7 @@ func PolicyForKind(kind string) (KeyPolicy, bool) {
 			CreateOnly: []string{"member.", "memberc."},
 			CASOnly:    true,
 		},
-		KindRecords:  {Prefixes: []string{"record."}},
+		KindRecords:  {Prefixes: []string{"record."}, CreateOnly: []string{"record."}},
 		KindProc:     {Prefixes: []string{"proc."}},
 		KindEffects:  {Prefixes: []string{"done.", "sent.", "mark.", "defer.", "pre.", "cancel.", "bridge."}},
 		KindOutbox:   {AnyWithDot: true},

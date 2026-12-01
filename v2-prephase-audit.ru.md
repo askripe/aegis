@@ -858,3 +858,25 @@ docker run --rm --pull=never --mount type=bind,source="$PWD",target=/src,readonl
 | Чистая установка и shadow | `TestV2CleanInstallBootstrap`, `TestV2CleanInstallWorkflow` и `TestV2ShadowHostRunsThroughProductionComposition` прошли. В lifecycle два эпизода и два issue, включая закрытие и новое открытие. |
 
 GAP-1 закрыт для чистой установки. Прогоны использовали локальный JetStream 2.11.4 и HTTP-двойники. Семидневный срок имитирован удалением record в стенде. Проверка полного 30-дневного срока и восстановление из резервной копии в прогон не входили. Автоматического удаления журнала нет, условия сохранности и восстановления указаны в [runbook](docs/v2/runbook.md). Остановились перед Y-3-1763.
+
+## Y-3-1763 — неизменяемость records по MOD-6 и STR-2
+
+| Путь | Результат аудита |
+|---|---|
+| `stage-ingest` и `shadow-stage-ingest` | Единственный штатный v2-писатель webhook records вызывает `Create`. При `ErrExists` он сравнивает содержимое. Совпадение продолжает обработку, расхождение сохраняет record и уходит в dead letter. [Код ingest](internal/ingest/stage.go) |
+| Ordered runner в v2-хосте | Штатный набор использует `store: records` для чтения в `modules/records.yaml`. Настраиваемый `store_put` поддерживает `Create` и `Put`. До исправления `mode: overwrite` мог перезаписать records через тот же адаптер. [Подключение в хосте](cmd/aegis/v2_host.go) · [Реализация шага](internal/runner/exec.go) · [Чтение records](procedures/now/modules/records.yaml) |
+| Нативные процессы и вспомогательные роли | Пишут в свои KV или Object Store. `record:` в описаниях процессов указывает на состояние в data или proc, журнал `ingest.` также находится в data. В v2 роль теперь отклоняет конфигурацию, в которой её records-бакет назначен ещё одному открытому ей KV store. [Политики ключей](internal/store/policy.go) · [Выбор бакетов](internal/natsx/v2_ensure.go) |
+| Legacy-вход v1 | `amhandler` использует `Create`. Legacy-адаптер с отдельной конфигурацией сохранён для совместимости. Прямые административные операции JetStream и истечение TTL принадлежат платформе. [Обработчик v1](internal/amhandler/handler.go) · [Подключение v1](internal/natsx/ensure.go) |
+
+В v2 `Put` и `Update` теперь возвращают `ErrCreateOnly`, а `Delete` сохраняет отказ `ErrDeleteNotAllowed`. Тест проверяет старое значение, его KV revision и состояние backing stream после всех запрещённых операций. Два сквозных сценария трассировки переведены на сигнатуру `ingest.New` с журналом из Y-3-1762, чтобы они собирались и проверяли штатный путь. [Тесты хранилища](internal/natsx/store_test.go) · [OpenSpec](openspec/specs/storage/spec.md)
+
+```sh
+docker run --rm --pull=never --mount type=bind,source="$PWD",target=/src,readonly \
+  -w /src golang:1.26.10 sh -ec '
+    go test -run "^$" ./...
+    go test -count=1 ./internal/store ./internal/ingest ./internal/runner ./internal/e2e
+    go test -count=1 -v -run "Test(MOD6V2Records|StoreCreateOnce|StorePut|STR2RevisionConditionedDelete|IF14StoreCompatibilityAtStartup|IF14StoreTableDefaults)" ./internal/natsx
+  '
+```
+
+Все три команды завершились с кодом 0. Проверены компиляция всего корневого модуля, неизменность существующей записи, невозможность `Put` для отсутствующего ключа, отказ общей конфигурации records и outbox, сохранение ревизионного удаления для других бакетов и сквозные сценарии ingestion. GAP-2 закрыт. Следующий пункт не начат.

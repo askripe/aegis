@@ -17,12 +17,18 @@ Records SHALL be stored in the file-backed KV bucket named by `nats.records_buck
 
 ### Requirement: MOD-6 — Immutable records
 
-Record persistence SHALL be create-only. The core SHALL NOT update or delete a record after creation.
+Record persistence SHALL be create-only. The v2 records adapter SHALL reject `Put` and `Update` with `ErrCreateOnly` and `Delete` with `ErrDeleteNotAllowed` for valid records keys. This policy applies to the stage and to ordered procedures that access the records bucket. A v2 role SHALL reject a configuration that assigns its records bucket to another KV store opened by that role. The platform-managed seven-day expiry in `MOD-5` still applies. An expired record MAY be recreated under its original key from the retained hook as specified in `ING-9`.
 
 #### Scenario: Existing record key
 
 - **WHEN** record creation uses a key that already exists
 - **THEN** the operation SHALL report existence and SHALL NOT overwrite the value
+
+#### Scenario: Procedure tries to overwrite a record
+
+- **GIVEN** a v2 record exists at revision R
+- **WHEN** an ordered procedure calls `Put` or a store caller calls `Update` at R
+- **THEN** the call SHALL return `ErrCreateOnly` and the stored value and revision SHALL remain unchanged
 
 ### Requirement: IF-1 — Store-to-bucket mapping
 
@@ -191,7 +197,7 @@ The Store contract SHALL provide `Update(key, value, revision)` that writes only
 
 ### Requirement: STR-2 — Revision-conditioned delete
 
-The Store contract SHALL provide `Delete(key, revision)` that removes the key only at that revision and otherwise returns `ErrRevision`; it SHALL NOT be used on the records bucket (`MOD-6`).
+For stores that permit deletion, `Delete(key, revision)` SHALL remove the key only at that revision and otherwise return `ErrRevision`. The v2 records adapter SHALL reject deletion under `MOD-6` even at the current revision.
 
 #### Scenario: Timer re-armed before delete
 

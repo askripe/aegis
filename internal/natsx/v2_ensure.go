@@ -154,6 +154,12 @@ func validateV2Config(cfg *Config) error {
 			return fmt.Errorf("natsx: physical bucket override for unknown or non-KV store %q", kind)
 		}
 	}
+	records := bucketName(*cfg, store.KindRecords)
+	for _, kind := range roleKinds(*cfg) {
+		if kind != store.KindRecords && bucketName(*cfg, kind) == records {
+			return fmt.Errorf("natsx: records bucket %q cannot also back the %s store", records, kind)
+		}
+	}
 	return nil
 }
 

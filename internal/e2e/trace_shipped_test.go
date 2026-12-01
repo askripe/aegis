@@ -317,7 +317,7 @@ func TestTask93OneTraceFullHookPathShippedModules(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	stage, err := ingest.New(hostConn.Records(), hostConn.BusV2(), ingest.Options{
+	stage, err := ingest.New(hostConn.Records(), hostConn.Data(), hostConn.StreamPublisher(), ingest.Options{
 		SubjectPrefix: "aegis.", ConsumerName: "stage-ingest", Concurrency: 1, Telemetry: hostTelemetry,
 	}, discardLogger())
 	if err != nil {

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/askripe/aegis/internal/store"
@@ -113,6 +114,65 @@ func TestStoreCreateOnce(t *testing.T) {
 			}
 		}
 	})
+}
+
+func TestMOD6V2RecordsAreImmutable(t *testing.T) {
+	conn, server, _ := openV2Test(t, RoleHost, nil)
+	ctx := context.Background()
+	js := inspect(t, server)
+	records := conn.Records()
+	const key = "record.immutable"
+	original, replacement := []byte(`{"body":{"alerts":[]}}`), []byte(`{"body":{}}`)
+	revision, err := records.Create(ctx, key, original)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stream, err := js.Stream(ctx, "KV_aegis_records")
+	if err != nil {
+		t.Fatal(err)
+	}
+	before, err := stream.Info(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := records.Create(ctx, key, replacement); !errors.Is(err, store.ErrExists) {
+		t.Fatalf("Create on existing key = %v, want ErrExists", err)
+	}
+	if _, err := records.Put(ctx, key, replacement); !errors.Is(err, store.ErrCreateOnly) {
+		t.Fatalf("Put on existing key = %v, want ErrCreateOnly", err)
+	}
+	if _, err := records.Put(ctx, "record.absent", replacement); !errors.Is(err, store.ErrCreateOnly) {
+		t.Fatalf("Put on absent key = %v, want ErrCreateOnly", err)
+	}
+	if _, err := records.Update(ctx, key, replacement, revision); !errors.Is(err, store.ErrCreateOnly) {
+		t.Fatalf("Update at the current revision = %v, want ErrCreateOnly", err)
+	}
+	if err := records.Delete(ctx, key, revision); !errors.Is(err, store.ErrDeleteNotAllowed) {
+		t.Fatalf("Delete at the current revision = %v, want ErrDeleteNotAllowed", err)
+	}
+	entry, err := records.Get(ctx, key)
+	if err != nil || entry.Revision != revision || !bytes.Equal(entry.Value, original) {
+		t.Fatalf("record changed: entry=%+v, err=%v", entry, err)
+	}
+	after, err := stream.Info(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if after.State.LastSeq != before.State.LastSeq || after.State.Msgs != before.State.Msgs {
+		t.Fatalf("rejected writes changed the bucket: before=%+v after=%+v", before.State, after.State)
+	}
+}
+
+func TestMOD6V2RecordsBucketCannotBackMutableStore(t *testing.T) {
+	for _, cfg := range []Config{
+		{Role: RoleHost, RecordsBucket: "aegis_outbox"},
+		{Role: RoleHost, Buckets: map[string]string{store.KindOutbox: "shared", store.KindRecords: "shared"}},
+	} {
+		err := validateV2Config(&cfg)
+		if err == nil || !strings.Contains(err.Error(), "cannot also back the outbox store") {
+			t.Fatalf("shared records and outbox bucket was not rejected: %v", err)
+		}
+	}
 }
 
 // TestStorePut verifies mutable link writes and key validation.

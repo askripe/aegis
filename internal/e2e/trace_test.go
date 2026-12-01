@@ -276,7 +276,7 @@ func TestTask93OneTraceFullHookPath(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	stage, err := ingest.New(conn.Records(), conn.BusV2(), ingest.Options{SubjectPrefix: "aegis.", ConsumerName: "stage-ingest", Concurrency: 1}, slog.New(slog.DiscardHandler))
+	stage, err := ingest.New(conn.Records(), conn.Data(), conn.StreamPublisher(), ingest.Options{SubjectPrefix: "aegis.", ConsumerName: "stage-ingest", Concurrency: 1}, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
 	}

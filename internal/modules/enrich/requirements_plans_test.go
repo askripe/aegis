@@ -17,6 +17,8 @@ func TestENR06FirstFiringGetsFullContext(t *testing.T) {
 			t.Fatalf("instance = %v", record.Data["instance"])
 		}
 		plan := planFor(t, record, "full")
+		requireDecision(t, record, "started", "")
+		requireLogReason(t, r, "process transition", "started")
 		if plan["variant"] != "full" || plan["outcome"] != nil {
 			t.Fatalf("new plan = %#v", plan)
 		}
@@ -54,6 +56,8 @@ func TestENR06FirstFiringGetsFullContext(t *testing.T) {
 		}
 		r.mustRespond(note, "ok", completeOutput(note), nil, mustTime(t, "2026-11-22T10:02:00Z"))
 		record = r.requireRecord("SRE-1")
+		requireDecision(t, record, "done", "")
+		requireLogReason(t, r, "process transition", "done")
 		if planFor(t, record, "full")["outcome"] != "complete" || len(record.Data["pending"].(map[string]any)) != 0 {
 			t.Fatalf("completed record = %#v", record.Data)
 		}

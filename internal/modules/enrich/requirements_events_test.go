@@ -127,6 +127,7 @@ func TestENR03RepeatCandidates(t *testing.T) {
 		r.mustDeliver("aegis.ticket.repeat", "ticket-repeat:SRE-15:1", event, mustTime(t, "2026-11-22T10:00:00Z"))
 		record := r.requireRecord("SRE-15")
 		requireDecision(t, record, "skipped", "snoozed")
+		requireLogReason(t, r, "process transition", "snoozed")
 		if len(record.Data["plans"].(map[string]any)) != 0 || number64(record.Data["slices"]) != 0 || number64(record.Data["last_anchor_ms"]) != 0 || number64(record.Data["suppressed"]) != 0 {
 			t.Fatalf("snoozed repeat changed state: %#v", record.Data)
 		}

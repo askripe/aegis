@@ -185,8 +185,6 @@ func TestF801F803RefreshPrecedesSourceIndexing(t *testing.T) {
 		requireNoNewCommands(t, r)
 	})
 
-	// F-802 (E-53, answer (b)): a refresh on a root without a plan records
-	// decision skipped with reason no_plan and issues no call.
 	t.Run("planless valid refresh skips no_plan", func(t *testing.T) {
 		r := newEnrichRig(t, testSettings())
 		r.seedRecord("SRE-F803", "open", "running", map[string]any{
@@ -194,7 +192,12 @@ func TestF801F803RefreshPrecedesSourceIndexing(t *testing.T) {
 		}, nil)
 		at := mustTime(t, "2026-11-22T10:30:00Z")
 		r.mustDeliver("aegis.enrich.refresh", "sig:refresh:SRE-F803", map[string]any{"ticket": "SRE-F803", "by": "ivanov"}, at)
-		requireDecision(t, r.requireRecord("SRE-F803"), "skipped", "no_plan")
+		record := r.requireRecord("SRE-F803")
+		requireDecision(t, record, "skipped", "no_plan")
+		requireLogReason(t, r, "process transition", "no_plan")
+		if len(record.Data["plans"].(map[string]any)) != 0 {
+			t.Fatalf("planless refresh wrote a plan: %#v", record.Data["plans"])
+		}
 		requireNoNewCommands(t, r)
 	})
 

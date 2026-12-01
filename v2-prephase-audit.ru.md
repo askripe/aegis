@@ -972,3 +972,24 @@ docker run --rm --pull=never --mount type=bind,source="$PWD",target=/src,readonl
 ```
 
 Целевые тесты, полные наборы `internal/modules/reconcile` и `internal/registry`, проверки core в `cmd/aegis` и отдельный пробник JetStream прошли в Docker. GAP-9 закрыт. Остановились перед Y-3-1768.
+
+## Y-3-1768 — причины решений enrichment
+
+Сверены все ветви `data.decision.reason` в генераторе и поставляемом YAML. Полный набор состоит из `no_profile`, `out_of_scope`, `disabled`, `not_in_pilot`, `min_interval`, `max_slices`, `in_flight`, `resolved_notification`, `legacy`, `bad_event`, `missing_label`, `no_plan`, `snoozed` и пустой строки. Причины item-level не добавлялись в этот набор. `ENR-22` также описывает обычное ожидание, при котором решение сохраняется, а transition log получает `done`. [ENR-2, ENR-13 и ENR-22](openspec/specs/enrichment/spec.md)
+
+| Сценарий | Результат проверки |
+|---|---|
+| Валидный refresh существующего root без плана | `skipped/no_plan` в записи и `no_plan` в transition log. Планов и новых вызовов нет. Для legacy сохранена причина `legacy`. |
+| Repeat с `snoozed: true` | `skipped/snoozed` в записи и `snoozed` в transition log. Планов и вызовов нет, счётчик подавлений и anchor не меняются. Тест `TEV-5` проверил, что `ticket` выпускает этот флаг. |
+| Обычный full-план | Запуск `started` и завершение `done`, в обоих случаях пустой `data.decision.reason`, в логах `started` и `done`. План завершается с `outcome: complete`. |
+| Ожидание ниже порога | Сохранённое решение осталось прежним, лог получил `done`. При ожидании выше порога существующая проверка по-прежнему фиксирует `render_wait`. |
+| Генератор | Запущен `python3 -I` в контейнере `python:3` на временной копии `gen_definition.py` с read-only монтированием репозитория. `cmp` подтвердил побайтное равенство с поставляемым `enrich.yaml`. SHA-256 обоих файлов `23892021293d8ef444bb1704b8fa8b472acf608a7cb11394930cc36819f14133`. |
+
+```sh
+docker run --rm --pull=never --mount type=bind,source="$PWD",target=/src,readonly \
+  -w /src golang:1.26.10-alpine \
+  go test -count=1 -v -run 'Test(ENR03RepeatCandidates|ENR06FirstFiringGetsFullContext|ENR22Observability|F801F803RefreshPrecedesSourceIndexing|WFRenderWaitThresholdOnRealEngine|TEV_5_TicketRepeatEvent)' \
+  ./internal/modules/enrich ./internal/modules/ticket
+```
+
+Целевые тесты, полные наборы Go-тестов `internal/modules/enrich` и `internal/modules/ticket` и отдельная проверка генератора прошли в Docker. GAP-10 закрыт. Остановились перед Y-3-1769.

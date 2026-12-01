@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"log/slog"
+	"reflect"
 	"strings"
 	"sync"
 	"testing"
@@ -307,8 +308,13 @@ func TestWFRenderWaitThresholdOnRealEngine(t *testing.T) {
 	if panelCommand == nil {
 		t.Fatalf("no panel command with rendering enabled: %#v", commands)
 	}
-	// A wait past the threshold fails the item with rate_limited render_wait.
-	r.sendWaiting(*panelCommand, mustTime(t, "2026-11-22T10:11:00Z"), at, 1)
+	before := r.requireRecord("T-wait").Data["decision"]
+	r.sendWaiting(*panelCommand, at.Add(9*time.Minute), at, 1)
+	if got := r.requireRecord("T-wait").Data["decision"]; !reflect.DeepEqual(got, before) {
+		t.Fatalf("short render wait changed decision: before=%#v after=%#v", before, got)
+	}
+	requireLogReason(t, r, "process transition", "done")
+	r.sendWaiting(*panelCommand, at.Add(11*time.Minute), at, 2)
 	pending, _ := r.record("T-wait").Data["pending"].(map[string]any)
 	entry, _ := pending["p-flow"].(map[string]any)
 	if entry == nil || entry["outcome"] != "failed" || entry["code"] != "render_wait" {

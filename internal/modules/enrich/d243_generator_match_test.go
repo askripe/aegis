@@ -9,7 +9,7 @@ import (
 )
 
 // TestEnrichDefinitionMatchesGenerator checks that the shipped enrichment definition implementing
-// ENR-6, ENR-17 and ENR-26 matches the generator byte for byte.
+// ENR-6, ENR-17, ENR-22 and ENR-26 matches the generator byte for byte.
 func TestEnrichDefinitionMatchesGenerator(t *testing.T) {
 	python, err := exec.LookPath("python3")
 	if err != nil {

@@ -74,6 +74,11 @@ reason `bad_event`.
 - **WHEN** a refresh arrives for a ticket without an `enrich` root (the command's own check, CMD-8, raced the end of the root)
 - **THEN** it SHALL be dropped `no_process` by the runtime and nothing SHALL be posted
 
+#### Scenario: Refresh on a root without a plan
+- **GIVEN** a non-legacy `enrich` root exists with no stored plan
+- **WHEN** a valid refresh arrives
+- **THEN** the transition SHALL issue no call, keep the plan set empty and record `skipped` with reason `no_plan` (`ENR-22`)
+
 #### Scenario: Repeat without the snoozed member
 - **WHEN** a v1-shaped `aegis.ticket.repeat` without `snoozed` arrives
 - **THEN** it SHALL be handled as `snoozed: false`
@@ -84,7 +89,7 @@ Change (against add-alert-enrichment ENR-3): adds the `snoozed` rule; the rest i
 
 A repeat event with `status` `firing` and `snoozed` not `true` SHALL be a repeat candidate. A repeat event with
 `snoozed` `true` SHALL NOT be a repeat candidate: it SHALL record decision `skipped` with reason `snoozed` and SHALL NOT
-change `slices`, `last_anchor_ms` or `suppressed`. A repeat event with any other `status` SHALL NOT be a repeat
+change `slices`, `last_anchor_ms` or `suppressed`. An unsnoozed repeat event with `status` other than `firing` SHALL NOT be a repeat
 candidate: it SHALL record decision `skipped` with reason `resolved_notification` and SHALL NOT change `slices`,
 `last_anchor_ms` or `suppressed`. While no plan `full` exists, a created event or a repeat candidate SHALL be handled
 by the first-firing policy (ENR-6); once plan `full` exists, a created event SHALL make no call. A non-candidate repeat
@@ -236,7 +241,7 @@ The `enrich` definition SHALL declare no `close_on` (EFR-21); the root SHALL end
 - **THEN** the transition SHALL cancel both slots, set `plans["slice-1"].outcome` to `abandoned_closed`, post no comment and reach `closed`
 
 ### Requirement: ENR-13 — Immutable plan in the root record
-All enrichment state SHALL be kept in the `data` of the root record and nowhere else. The fields are `instance`, `profile`, `settings_revision`, `slices`, `last_anchor_ms`, `suppressed`, `cap_posted`, `status`, `plans`, extended by `suppressed_total` (ENR-7), `legacy` (ENR-3), `renders` (ENR-15), the transient `pending` (ENR-28) and the observability field `decision` (ENR-22), which is overwritten on every transition and is not state. `data.instance` SHALL be `hex16("enr:v1:" + event.id)` of the event that created the root and SHALL never change. `plans[seq]`, with `seq` ∈ `full`, `slice-<n>`, `cap`, SHALL hold `variant`, `items` (`id`, `kind`, `slot`, `title`, panel `attachment`), `from_ms`, `to_ms`, `anchor_ms`, `suppressed_before` and `outcome`. A plan SHALL be written by the first transition of its sequence, in the same commit as its calls (EFR-8), and no later transition SHALL change any field of it except setting `outcome` once. A plan's sequence is done when its `outcome` is set. Transitions that handle results of a sequence SHALL read the plan, not `settings`. The record SHALL stay below the runtime record cap (EFR-23).
+All enrichment state SHALL be kept in the `data` of the root record and nowhere else. The fields are `instance`, `profile`, `settings_revision`, `slices`, `last_anchor_ms`, `suppressed`, `cap_posted`, `status`, `plans`, extended by `suppressed_total` (ENR-7), `legacy` (ENR-3), `renders` (ENR-15), the transient `pending` (ENR-28) and the observability field `decision` (ENR-22). `data.instance` SHALL be `hex16("enr:v1:" + event.id)` of the event that created the root and SHALL never change. `plans[seq]`, with `seq` ∈ `full`, `slice-<n>`, `cap`, SHALL hold `variant`, `items` (`id`, `kind`, `slot`, `title`, panel `attachment`), `from_ms`, `to_ms`, `anchor_ms`, `suppressed_before` and `outcome`. A plan SHALL be written by the first transition of its sequence, in the same commit as its calls (EFR-8), and no later transition SHALL change any field of it except setting `outcome` once. A plan's sequence is done when its `outcome` is set. Transitions that handle results of a sequence SHALL read the plan, not `settings`. The record SHALL stay below the runtime record cap (EFR-23).
 
 #### Scenario: settings changed mid-run
 - **GIVEN** plan `full` was written under settings revision R4 and two item results are outstanding
@@ -343,7 +348,21 @@ The process SHALL rely on the runtime's result matching (EFR-12): a result that 
 - **AND** `suppressed` SHALL be 1
 
 ### Requirement: ENR-22 — Observability
-Every transition SHALL return the transition output `note` (EFR-4), which the runtime logs as `reason` of `process transition` (EFR-20): the `reason` below when it is non-empty, otherwise the `decision` (for example `started`, `done`). Every transition SHALL also overwrite `data.decision` (the last-transition observability field of ENR-13) = `{seq, decision, reason, outcome}` with `decision` ∈ `started`, `skipped`, `rejected`, `done`, `failed` and `reason` ∈ `no_profile`, `out_of_scope`, `disabled`, `not_in_pilot`, `min_interval`, `max_slices`, `in_flight`, `resolved_notification`, `legacy`, `bad_event`, `missing_label`, or empty. Plan outcomes SHALL be one of `complete`, `partial`, `partial_timeout`, `failed`, `uncertain`, `abandoned_closed`. The record SHALL NOT contain tokens, image bytes or raw annotation text.
+Enrichment transitions SHALL write `data.decision = {seq, decision, reason, outcome}` (`ENR-13`). The decision SHALL be one of `started`, `skipped`, `rejected`, `done`, `failed`. The reason SHALL be one of `no_profile`, `out_of_scope`, `disabled`, `not_in_pilot`, `min_interval`, `max_slices`, `in_flight`, `resolved_notification`, `legacy`, `bad_event`, `missing_label`, `no_plan`, `snoozed`, or the empty string. The transition output `note` (`EFR-4`) SHALL be the non-empty reason when present, or the decision otherwise. The runtime logs that note as `reason` of `process transition` (`EFR-20`). A waiting transition with the **defer** reaction (`ENR-17`) SHALL retain `data.decision` and return `note: "done"`.
+
+Plan outcomes SHALL be one of `complete`, `partial`, `partial_timeout`, `failed`, `uncertain`, `abandoned_closed`. The record SHALL NOT contain tokens, image bytes or raw annotation text.
+
+#### Scenario: Refresh without a plan is observable
+- **WHEN** an existing non-legacy root with no plan handles a valid refresh under `ENR-2`
+- **THEN** its decision SHALL be `skipped` with reason `no_plan`, also logged as the transition reason
+
+#### Scenario: Snoozed repeat is observable
+- **WHEN** a repeat with `snoozed: true` under `TEV-5` is handled under `ENR-3`
+- **THEN** its decision SHALL be `skipped` with reason `snoozed`, also logged as the transition reason
+
+#### Scenario: Ordinary plan is observable
+- **WHEN** a normal `full` plan starts and then completes successfully
+- **THEN** its decisions SHALL be `started` and `done` with an empty reason, and the respective log reasons SHALL be `started` and `done`
 
 #### Scenario: skipped repeat is visible
 - **GIVEN** `cap_posted` is true

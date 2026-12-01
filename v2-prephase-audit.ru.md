@@ -937,3 +937,17 @@ docker run --rm --pull=never --mount type=bind,source="$PWD",target=/src,readonl
 | Чистый bootstrap | Первый прогон обнаружил, что добавленная проверка фильтров читала структуру до запроса к JetStream. После исправления порядка `TestV2CleanInstallBootstrap` прошёл отдельно за 59,37 с. `provision` создал `proc-closure`. На старте и после рестарта проверены фильтр state, ожидающий pull, сохранение durable и отсутствие legacy `closure`. |
 
 Изменены спецификации и тесты. Поставляемые переходы и код запуска проверены на локальном JetStream с HTTP-двойниками. Миграционный cleanup `MIG-7` не выполнялся. GAP-7 и GAP-8 закрыты. Остановились перед Y-3-1767.
+
+## Y-3-1767 — отказ записи отчёта и блокер штатного пути
+
+В `RCN-6/7` зафиксировано условие допуска ремонта: исходный отчёт подтверждён Object Store, audit event опубликован. При окончательном отказе или исчерпании бюджета исходный отчёт остаётся содержимым audit event, а итог запуска содержит `partial: true`, `repaired: 0` и `sink_failure`. Настроенная сводка и запрошенный ответ сообщают об отсутствии подтверждённого отчёта. Отказ записи второго отчёта сохраняет уже полученные результаты ремонта. [RCN-6 и RCN-7](openspec/specs/reconciliation/spec.md)
+
+Целевой тест `TestF819InitialReportFailuresAreBounded` дополнен `force`-сценарием с пятью findings. После первого `transient` retry использует то же имя и содержимое. После `expired/lost_answer` на границе бюджета нет ремонта ни одной категории и нет записи отчёта в тестовом хранилище. Один audit event совпадает с исходным содержимым. Сводка и ответ сообщают об ошибке записи, без срока хранения и количества якобы выполненных ремонтов. Результат запуска, сигнал gate и итоговый лог несут один `sink_failure`. [Тесты sink](internal/modules/reconcile/sink_failure_test.go)
+
+В Docker на `golang:1.26.10-alpine` прошли целевые `RCN-6/7`, `F817–820`, `F860`, `F925`, полные пакеты `internal/modules/reconcile` и `internal/registry`, а также `TestCoreObjectsPutConsumerIsSerialized` и `TestCoreReturnedFailuresSurviveManifestConversion` в `cmd/aegis`.
+
+### Блокер REG-14
+
+Текущий gate формирует `run` как `<scope>:<trigger id>` для cron, host-start и запросов. Поставляемая процедура вставляет `run` без кодирования в имена обоих объектов. Временный Docker-пробник взял обе фактически сформированные команды из процедуры и проверил их компилируемой схемой `objects.put` из `registry.CoreManifests`, той же, что использует resolver хоста. `reconcile/all:req-1.json` и `reconcile/all:req-1.repairs.json` отклонены на `$.name`, контрольное имя `reconcile/valid-probe.json` принято с тем же содержимым. В штатном рантайме `args_schema` завершает вызов до отправки команды эффектору. Положительные тесты reconciliation используют двойник, который принимает эти имена. Они подтверждают порядок переходов, но не прохождение штатного storage gate. [Формирование run](procedures/processes/reconcile_gate.yaml) · [Схема объектов](internal/registry/core.go) · [Валидация вызова](internal/effectrt/slots.go)
+
+Предложение к выбору: использовать SHA-256 от исходного `run` в имени обоих объектов, сохранив сам ID запуска, содержимое и message id `rcn:<run>`. Альтернатива требует изменить общий формат имён `REG-14`, включая ограничения на символы и длину. Схема именования пока не выбрана. `Y-3-1767` и `GAP-9` остаются открытыми.

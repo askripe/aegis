@@ -26,7 +26,7 @@ The `ING-4`, `RV-3`, `RV-8` and `CLM-12` timestamp rules are covered by `interna
 |---|---|---|
 | GAP-5 | MIG-6 | The cutover test verifies the F+1 delivery position with a native v2 alert. Native linking validates schema_version 2; consuming from F+1 does not establish that a historical v1 alert is processed. Legacy payload compatibility remains open for cutover. |
 | GAP-6 | MIG-5, MIG-9 | This audit has local clean-install evidence. It does not confirm the v1/v2 corpus comparison with three ingress replicas or the production run after cutover. These are migration evidence gaps. |
-| GAP-9 | RCN-6, RCN-7, REG-14 | RCN-6 requires an Object Store report for every run. When the initial objects.put fails definitively or reaches its reporting budget, the reconcile process can publish the audit event, report a sink failure and end without a stored report or repairs. The reporting guarantee needs an explicit failure boundary. |
+| GAP-9 | RCN-1, RCN-6, RCN-7, REG-14 | The failure boundary is specified and tested. The shipped workflow derives names such as `reconcile/all:req-1.json` and `reconcile/all:req-1.repairs.json` from run IDs that contain a colon. The production `objects.put` schema rejects both names as `args_schema`. The component tests' object-store double accepts the names, so their successful storage does not establish a working production repair path. The object-name contract needs a decision. |
 | GAP-10 | ENR-2, ENR-22, TEV-5 | The ENR-22 closed decision reason list omits no_plan for a valid refresh with no stored plan and snoozed for a suppressed repeat. Both reasons are emitted by the shipped enrichment definition. The observable reason vocabulary needs reconciliation. |
 
 ## Imported evidence

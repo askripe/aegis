@@ -2,6 +2,7 @@ package reconcile
 
 import (
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -177,6 +178,65 @@ func TestF819InitialReportFailuresAreBounded(t *testing.T) {
 		}
 		if rig.record("all:req-1").Result["partial"] != false {
 			t.Fatalf("successful report retry is partial: %#v", rig.record("all:req-1").Result)
+		}
+	})
+
+	t.Run("expired retry with findings still blocks force repairs", func(t *testing.T) {
+		const reportName = "reconcile/all:req-1.json"
+		fixtures := fiveCategoryFixtures()
+		attempts := 0
+		fixtures.objectPutHook = func(command effectrt.Command, _ *testRig) (testEffectResult, bool) {
+			if command.Args["name"] != reportName {
+				return testEffectResult{}, false
+			}
+			attempts++
+			if attempts == 1 {
+				return testEffectResult{status: "failed", err: &effectrt.Error{Class: "transient", Code: "store_unavailable"}}, true
+			}
+			return testEffectResult{status: "expired", hold: true, err: &effectrt.Error{Class: "expired", Code: "lost_answer"}}, true
+		}
+		rig := newTestRig(t, "reconcile", fixtures, func(settings map[string]any) {
+			settings["report"] = map[string]any{"issue": "SRE-9"}
+		})
+		run := testRun("force")
+		run["reply_to"] = map[string]any{"source": "youtrack", "issue": "SRE-1", "comment_id": "8-9"}
+		if err := rig.start("aegis.reconcile.run", "rcn-run:all:req-1", run); err != nil {
+			t.Fatal(err)
+		}
+		if got := rig.publicationsFor("aegis.reconcile.report"); len(got) != 0 {
+			t.Fatalf("audit was emitted before the initial put was settled: %#v", got)
+		}
+		rig.now = rig.now.Add(16 * time.Minute)
+		if err := rig.releaseHeld(); err != nil {
+			t.Fatal(err)
+		}
+		puts := rig.commandsFor("objects.put")
+		if len(puts) != 2 || puts[0].CmdID == puts[1].CmdID || !reflect.DeepEqual(puts[0].Args, puts[1].Args) || len(fixtures.objects) != 0 {
+			t.Fatalf("unexpected writes after retry expiry: puts=%#v, objects=%#v", puts, fixtures.objects)
+		}
+		audit := requireOneReportEvent(t, rig)
+		if findings, _ := audit["findings"].([]any); len(findings) != 5 || !reflect.DeepEqual(audit, puts[0].Args["content"]) {
+			t.Fatalf("audit does not match the attempted report with five findings: %#v", audit)
+		}
+		for _, subject := range []string{"aegis.effect.recheck.youtrack", "aegis.sig.ticket", "aegis.in.youtrack.state", "aegis.cmd.youtrack.link_issues", "aegis.cmd.youtrack.set_state"} {
+			if got := rig.publicationsFor(subject); len(got) != 0 {
+				t.Fatalf("report expiry allowed repair on %s: %#v", subject, got)
+			}
+		}
+		comments := rig.commandsFor("youtrack.comment")
+		if len(comments) != 2 || comments[0].Args["issue"] == comments[1].Args["issue"] {
+			t.Fatalf("expected a summary and a separate reply: %#v", comments)
+		}
+		for _, comment := range comments {
+			requireNotStoredText(t, comment, reportName)
+			if strings.Contains(comment.Args["text"].(string), "repair_actions=") {
+				t.Fatalf("report failure claimed repair actions: %q", comment.Args["text"])
+			}
+		}
+		requireSinkFailure(t, rig, "report", "expired", "lost_answer")
+		result := rig.record("all:req-1").Result
+		if result["repaired"] != int64(0) || !reflect.DeepEqual(runSinkFailureLog(t, rig), result["sink_failure"]) {
+			t.Fatalf("expected no repairs and a matching logged failure: %#v", result)
 		}
 	})
 }

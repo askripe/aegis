@@ -34,3 +34,28 @@ Y-3-1770. Исходный срез `7da9f81` в рабочей `v2`, 989 отс
 - Y-3-1770. Git подтвердил число и границы текущих исключений. Сверены входящие ссылки и читатели данных. Зафиксированы места обязательной замены перед удалением исторических targets.
 - Y-3-1771. Записать SHA checkpoint-коммита и итоговый tree ID. Проверить, что из него исчезли ровно перечисленные исключения, включая этот инвентарь, и сохранены режимы остальных файлов. Проверить ссылки, целевые тесты связанных конфигураций и base/shadow render.
 - Y-3-1772. Извлечь тот же tree ID в отдельный каталог. Полные Go-тесты корня и `tools/celcheck`, сравнение Python-генератора с shipped YAML, parse рендеров, bootstrap и workflow, проверка всех закрытых GAP, сверка ID и сканирование дерева на внутренние привязки. Результат записать здесь и в журнале аудита.
+
+## Сборка Y-3-1771
+
+Список исключений и замен согласован. Checkpoint `e54f9b5969eedc8a645dddfd39801b3cf4c61af6`. Кандидат `03e6d10639b15643ece70bfdb1e468dfa29688e3`. Из 991 пути checkpoint в кандидате 903. Удалено ровно 88 утверждённых путей. Для всех оставшихся файлов совпадают путь, Git mode и blob SHA. Во временной копии кандидата проверены 386 относительных ссылок, включая 21 якорь. Kustomize 5.4.2 создал 18 объектов base и два shadow.
+
+Воспроизведение из корня репозитория в Bash:
+
+```bash
+set -euo pipefail
+checkpoint=e54f9b5969eedc8a645dddfd39801b3cf4c61af6
+candidate_work=$(mktemp -d /tmp/aegis-v2-t3.XXXXXX)
+excluded_paths=(
+  production-update-plan.md production-update-record.md verification/deployment/
+  v2-prephase-plan.ru.md v2-prephase-audit.ru.md v2-transformation-plan.ru.md
+  v2-transformation-facts.ru.md v2-spec-consistency.ru.md v2-spec-decisions.ru.md
+  v2-spec-provenance.ru.md v2-publication-plan.md v2-t3-ing-9-design.ru.md v2-t3-release-tree.ru.md
+  openspec/changes/add-aegis-v2/ openspec/changes/add-alert-enrichment/
+  docs/v2/spec-id-ledger.md procedures/later/ procedures/templates/runbook-procedure.later.yaml
+)
+git ls-tree -r --name-only -z "$checkpoint" -- "${excluded_paths[@]}" > "$candidate_work/excluded"
+export GIT_INDEX_FILE="$candidate_work/index"
+git read-tree "$checkpoint"
+git update-index --force-remove -z --stdin < "$candidate_work/excluded"
+git write-tree
+```

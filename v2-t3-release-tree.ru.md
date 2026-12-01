@@ -54,8 +54,17 @@ excluded_paths=(
   docs/v2/spec-id-ledger.md procedures/later/ procedures/templates/runbook-procedure.later.yaml
 )
 git ls-tree -r --name-only -z "$checkpoint" -- "${excluded_paths[@]}" > "$candidate_work/excluded"
-export GIT_INDEX_FILE="$candidate_work/index"
-git read-tree "$checkpoint"
-git update-index --force-remove -z --stdin < "$candidate_work/excluded"
-git write-tree
+GIT_INDEX_FILE="$candidate_work/index" git read-tree "$checkpoint"
+GIT_INDEX_FILE="$candidate_work/index" git update-index --force-remove -z --stdin < "$candidate_work/excluded"
+GIT_INDEX_FILE="$candidate_work/index" git write-tree
 ```
+
+## Пересборка в Y-3-1772
+
+Первый полный прогон обнаружил тестовые векторы, связанные со старыми значениями проекта и длиной URL. Checkpoint `6c320f280a75c2e856e56ecc365bfc3526977ca4` поправил фиксированные хеши dedup и command identity, длину UTF-8 JSON и соответствующие строки трассировки. Точечный перепрогон прошёл. Из нового checkpoint тем же списком из 88 исключений получен кандидат `8b64e679e085b65df988a71157b434bdf0b41344`. Для него действует приведённый рецепт с новым значением `checkpoint`.
+
+Отдельная выгрузка этого дерева содержит 903 файла. Сверены режимы и blob SHA. Проверены 386 относительных ссылок, включая 21 якорь, 25 capabilities, все 473 ID заголовков, 919 сценариев и 22 зарезервированных ID. Из 473 ID два помечены справочными. Проверка известных внутренних привязок и маркеров приватных ключей пройдена. Два совпадения общего текста о приватных ключах находятся в самих тестах, проверяющих отсутствие этих маркеров.
+
+Kustomize 5.4.2 и YAML-парсер подтвердили 18 уникальных base-объектов и два shadow-объекта. Рендер base сохранил три ingress и два host. Python-генератор воспроизвёл `enrich.yaml` побайтно с SHA-256 `23892021293d8ef444bb1704b8fa8b472acf608a7cb11394930cc36819f14133`.
+
+Проверены все 42 пакета корневого модуля с тестами и отдельный модуль `tools/celcheck`. `cmd/aegis` прошёл полным отдельным прогоном после таймаута admin listener в общем прогоне того же архива. Подтверждены bootstrap, workflow с новым эпизодом, восстановление после потери PubAck и регрессии по закрытым GAP. [Журнал проверок](v2-prephase-audit.ru.md)
